@@ -673,10 +673,17 @@ function PriceChartComponent({
               ))}
             </div>
           ) : null}
-          {missingTokens.length > 0 ? (
+            {missingTokens.length > 0 ? (
               <p className="text-xs text-muted-foreground">
                 Saved strategy on {missingTokens.length} token
                 {missingTokens.length === 1 ? "" : "s"} not in the watchlist;
+                add the token to draw its band.
+              </p>
+            ) : null}
+            {missingJsonTokens.length > 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Saved JSON strategy on {missingJsonTokens.length} token
+                {missingJsonTokens.length === 1 ? "" : "s"} not in the chart data;
                 add the token to draw its band.
               </p>
             ) : null}
@@ -1128,12 +1135,6 @@ function PriceChartComponent({
               </Button>
             </div>
           </div>
-          {missingJsonTokens.length > 0 ? (
-            <p className="border-t border-border/40 px-3 py-1 text-[10px] text-muted-foreground">
-              Saved JSON strategy on {missingJsonTokens.length} token
-              {missingJsonTokens.length === 1 ? "" : "s"} not in the watchlist.
-            </p>
-          ) : null}
           <p className="border-t border-border/40 px-3 py-1 font-mono text-[9px] text-muted-foreground">
             Data by Coingecko API. Verdicts and scores are ThePasar's, not
             Coingecko's.
