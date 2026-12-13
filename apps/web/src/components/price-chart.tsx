@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  PanelRightClose,
+  PanelRightOpen,
   RotateCcw,
-  TrendingDown,
-  TrendingUp,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -127,7 +127,7 @@ function PriceTag({
   );
 }
 
-export function PriceChart({
+function PriceChartComponent({
   series,
   labels,
   timeframe,
@@ -220,15 +220,6 @@ export function PriceChart({
         : 0.15,
     [extent],
   );
-  const leader = useMemo(
-    () =>
-      prepared.reduce<PreparedSeries | null>(
-        (best, item) => (!best || item.lastPct > best.lastPct ? item : best),
-        null,
-      ),
-    [prepared],
-  );
-
   const colorFor = (item: PreparedSeries) => {
     const index = preparedAll.findIndex(
       (candidate) => candidate.address === item.address,
@@ -381,9 +372,13 @@ export function PriceChart({
     () =>
       prepared
         .flatMap((item) => {
-          const lastRow = [...data]
-            .reverse()
-            .find((row) => typeof row[item.key] === "number");
+          let lastRow: (typeof data)[number] | undefined;
+          for (let index = data.length - 1; index >= 0; index -= 1) {
+            if (typeof data[index][item.key] === "number") {
+              lastRow = data[index];
+              break;
+            }
+          }
           if (!lastRow) return [];
           const livePrice = livePrices[item.address]?.price;
           return [
@@ -421,7 +416,6 @@ export function PriceChart({
     }
     return [...missing];
   }, [jsonStrategies, preparedAll]);
-  const bandCount = strategyBands.length + jsonBands.length;
   const outsideRange = useMemo(
     () =>
       strategyBands.filter(
@@ -589,7 +583,7 @@ export function PriceChart({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="relative h-full min-h-0 overflow-hidden">
       <Sheet open={infoOpen} onOpenChange={onInfoOpenChange} modal={false}>
         <SheetContent
           side="right"
@@ -679,7 +673,7 @@ export function PriceChart({
               ))}
             </div>
           ) : null}
-          {missingTokens.length > 0 ? (
+            {missingTokens.length > 0 ? (
               <p className="text-xs text-muted-foreground">
                 Saved strategy on {missingTokens.length} token
                 {missingTokens.length === 1 ? "" : "s"} not in the watchlist;
@@ -689,8 +683,8 @@ export function PriceChart({
             {missingJsonTokens.length > 0 ? (
               <p className="text-xs text-muted-foreground">
                 Saved JSON strategy on {missingJsonTokens.length} token
-                {missingJsonTokens.length === 1 ? "" : "s"} not in the
-                watchlist; add the token to draw its band.
+                {missingJsonTokens.length === 1 ? "" : "s"} not in the chart data;
+                add the token to draw its band.
               </p>
             ) : null}
             {outsideRange.length > 0 ? (
@@ -711,11 +705,11 @@ export function PriceChart({
           </div>
         </SheetContent>
       </Sheet>
-      <div className="flex flex-col gap-1 px-4 pt-16">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3 pl-16">
+        <div className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-background/80 px-2 py-1.5 backdrop-blur">
           <h2
             id="chart-title"
-            className="text-base font-semibold tracking-tight"
+            className="text-sm font-semibold tracking-tight"
           >
             Watchlist chart
           </h2>
@@ -756,49 +750,66 @@ export function PriceChart({
             ) : null}
           </span>
         </div>
-        {error ? (
-          <Alert variant="destructive" className="mt-2">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
-        {note ? (
-          <Alert className="mt-2">
-            <AlertDescription>{note}</AlertDescription>
-          </Alert>
-        ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={infoOpen ? "Close chart details" : "Open chart details"}
+          className="pointer-events-auto bg-background/90 backdrop-blur"
+          onClick={() => onInfoOpenChange?.(!infoOpen)}
+        >
+          {infoOpen ? (
+            <PanelRightClose className="size-4" />
+          ) : (
+            <PanelRightOpen className="size-4" />
+          )}
+        </Button>
       </div>
 
-      <div className="min-h-0 flex-1">
-        {(loading || refreshing) && !extent ? (
-          <div
-            aria-live="polite"
-            className="relative flex h-full w-full items-center justify-center rounded-lg border border-dashed border-border"
-          >
-            <Skeleton className="absolute inset-0 h-full w-full rounded-lg" />
-            <div className="relative z-10 flex flex-col items-center gap-2 text-sm text-muted-foreground">
-              <Spinner className="size-5" />
-              <span>Loading chart…</span>
-            </div>
+      {error ? (
+        <Alert
+          variant="destructive"
+          className="absolute top-16 right-12 left-16 z-20"
+        >
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      {note ? (
+        <Alert className="absolute top-16 right-12 left-16 z-20">
+          <AlertDescription>{note}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {(loading || refreshing) && !extent ? (
+        <div
+          aria-live="polite"
+          className="absolute inset-0 flex items-center justify-center rounded-lg border border-dashed border-border"
+        >
+          <Skeleton className="absolute inset-0 h-full w-full rounded-lg" />
+          <div className="relative z-10 flex flex-col items-center gap-2 text-sm text-muted-foreground">
+            <Spinner className="size-5" />
+            <span>Loading chart…</span>
           </div>
-        ) : !extent ? (
-          <Empty className="h-full border">
-            <EmptyHeader>
-              <EmptyTitle>No chart data</EmptyTitle>
-              <EmptyDescription>
-                Select a token below or add one to see its path.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <div
-            ref={chartRef}
-            className={`relative h-full min-h-0 ${panning ? "cursor-grabbing" : "cursor-grab"}`}
-            style={{ touchAction: "none" }}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerLeave={handlePointerUp}
-          >
+        </div>
+      ) : !extent ? (
+        <Empty className="absolute inset-0 border">
+          <EmptyHeader>
+            <EmptyTitle>No chart data</EmptyTitle>
+            <EmptyDescription>
+              Select a token below or add one to see its path.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <div
+          ref={chartRef}
+          className={`absolute inset-0 ${panning ? "cursor-grabbing" : "cursor-grab"}`}
+          style={{ touchAction: "none" }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerLeave={handlePointerUp}
+        >
             <ChartContainer
               config={config}
               className="aspect-auto h-full w-full"
@@ -808,7 +819,7 @@ export function PriceChart({
               <ComposedChart
                 accessibilityLayer
                 data={chartData}
-                margin={{ top: 8, right: 96, bottom: 4, left: 0 }}
+                margin={{ top: 64, right: 96, bottom: 124, left: 0 }}
               >
                 <CartesianGrid vertical={false} />
                 <XAxis
@@ -1016,8 +1027,79 @@ export function PriceChart({
                 )}
             </ComposedChart>
                         </ChartContainer>
+            {refreshing ? (
+              <div className="pointer-events-none absolute top-28 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-border/60 bg-background/80 px-2 py-1 text-xs text-muted-foreground shadow-sm backdrop-blur">
+                <Spinner className="size-3.5" />
+                Updating…
+              </div>
+            ) : null}
+          </div>
+        )}
+
+      {preparedAll.length > 0 ? (
+        <div className="absolute inset-x-0 bottom-0 z-10 border-t border-border/60 bg-background/85 backdrop-blur">
+          <div className="flex flex-nowrap items-center gap-4 px-3 py-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+              {preparedAll.map((item, index) => {
+                const visible = !hidden[item.address];
+                const color = `var(--chart-${(index % 6) + 1})`;
+                return (
+                  <label
+                    key={item.address}
+                    className="flex shrink-0 items-center gap-2 rounded-md border border-border/50 bg-background/50 px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:border-border"
+                  >
+                    <Checkbox
+                      checked={visible}
+                      onCheckedChange={(checked) =>
+                        setHidden((previous) => ({
+                          ...previous,
+                          [item.address]: checked !== true,
+                        }))
+                      }
+                      aria-label={`Toggle ${item.label}`}
+                      style={{
+                        backgroundColor: visible ? color : "transparent",
+                        borderColor: color,
+                        color: visible ? "var(--background)" : undefined,
+                      }}
+                    />
+                    <span className="flex min-w-0 flex-col">
+                      <TokenDisplay
+                        address={item.address}
+                        meta={{
+                          symbol: item.symbol,
+                          name: item.name,
+                          image: item.image,
+                        }}
+                        fallbackLabel={item.label}
+                        className="max-w-48"
+                      />
+                      {livePrices[item.address] ? (
+                        <span className="flex items-center gap-1 font-mono text-[10px] text-muted-foreground">
+                          {formatUsd(livePrices[item.address]!.price)}
+                          {livePrices[item.address]!.change24h !== null ? (
+                            <span
+                              className={
+                                (livePrices[item.address]!.change24h ?? 0) >= 0
+                                  ? "text-emerald-500"
+                                  : "text-destructive"
+                              }
+                            >
+                              {(livePrices[item.address]!.change24h ?? 0) >= 0
+                                ? "+"
+                                : ""}
+                              {(livePrices[item.address]!.change24h ?? 0).toFixed(2)}%
+                            </span>
+                          ) : null}
+                        </span>
+                      ) : null}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
             <div
-              className="absolute bottom-3 right-3 z-10 flex flex-col gap-1"
+              className="flex shrink-0 items-center gap-1.5"
               onPointerDown={(event) => event.stopPropagation()}
             >
               <Button
@@ -1025,137 +1107,42 @@ export function PriceChart({
                 variant="outline"
                 size="icon"
                 aria-label="Zoom in"
-                className="size-7 bg-background/90 backdrop-blur"
+                className="size-9 bg-background/90 backdrop-blur"
                 onClick={() => zoomFromCenter(0.7)}
               >
-                <ZoomIn className="size-3.5" />
+                <ZoomIn className="size-4" />
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
                 aria-label="Zoom out"
-                className="size-7 bg-background/90 backdrop-blur"
+                className="size-9 bg-background/90 backdrop-blur"
                 onClick={() => zoomFromCenter(1.4)}
               >
-                <ZoomOut className="size-3.5" />
+                <ZoomOut className="size-4" />
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
                 aria-label="Reset zoom"
-                className="size-7 bg-background/90 backdrop-blur"
+                className="size-9 bg-background/90 backdrop-blur"
                 disabled={!viewDomain}
                 onClick={() => setViewDomain(null)}
               >
-                <RotateCcw className="size-3.5" />
+                <RotateCcw className="size-4" />
               </Button>
             </div>
-            {refreshing ? (
-              <div className="pointer-events-none absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-md border border-border/60 bg-background/80 px-2 py-1 text-xs text-muted-foreground shadow-sm backdrop-blur">
-                <Spinner className="size-3.5" />
-                Updating…
-              </div>
-            ) : null}
           </div>
-        )}
-      </div>
-
-      <div className="flex shrink-0 flex-wrap items-start gap-x-4 gap-y-2 px-4 py-2">
-        {preparedAll.map((item, index) => {
-          const visible = !hidden[item.address];
-          const color = `var(--chart-${(index % 6) + 1})`;
-          return (
-            <label
-              key={item.address}
-              className="flex items-start gap-2 text-xs text-muted-foreground"
-            >
-              <Checkbox
-                checked={visible}
-                onCheckedChange={(checked) =>
-                  setHidden((previous) => ({
-                    ...previous,
-                    [item.address]: checked !== true,
-                  }))
-                }
-                aria-label={`Toggle ${item.label}`}
-                className="mt-0.5"
-                style={{
-                  backgroundColor: visible ? color : "transparent",
-                  borderColor: color,
-                  color: visible ? "var(--background)" : undefined,
-                }}
-              />
-              <span className="flex min-w-0 flex-col">
-                <TokenDisplay
-                  address={item.address}
-                  meta={{
-                    symbol: item.symbol,
-                    name: item.name,
-                    image: item.image,
-                  }}
-                  fallbackLabel={item.label}
-                  className="max-w-48"
-                />
-                {livePrices[item.address] ? (
-                  <span className="flex items-center gap-1 font-mono text-[10px] text-muted-foreground">
-                    {formatUsd(livePrices[item.address]!.price)}
-                    {livePrices[item.address]!.change24h !== null ? (
-                      <span
-                        className={
-                          (livePrices[item.address]!.change24h ?? 0) >= 0
-                            ? "text-emerald-500"
-                            : "text-destructive"
-                        }
-                      >
-                        {(livePrices[item.address]!.change24h ?? 0) >= 0
-                          ? "+"
-                          : ""}
-                        {(livePrices[item.address]!.change24h ?? 0).toFixed(2)}%
-                      </span>
-                    ) : null}
-                  </span>
-                ) : null}
-              </span>
-            </label>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-col items-start gap-3 px-4 py-2 text-sm sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2 font-medium">
-            {leader && leader.lastPct < 0 ? (
-              <TrendingDown className="size-4" />
-            ) : (
-              <TrendingUp className="size-4" />
-            )}
-            {leader
-              ? `${leader.label} ${
-                  leader.lastPct >= 0 ? "up" : "down"
-                } ${Math.abs(leader.lastPct).toFixed(2)}%`
-              : "Select a token to compare performance"}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Showing {prepared.length} of {preparedAll.length} token
-            {preparedAll.length === 1 ? "" : "s"} · {timeframe} candles
-            {bandCount > 0
-              ? ` · ${bandCount} strategy band${bandCount === 1 ? "" : "s"}`
-              : ""}
-          </p>
-          {missingJsonTokens.length > 0 ? (
-            <p className="text-xs text-muted-foreground">
-              Saved JSON strategy on {missingJsonTokens.length} token
-              {missingJsonTokens.length === 1 ? "" : "s"} not in the watchlist.
-            </p>
-          ) : null}
-          <p className="text-[10px] text-muted-foreground">
+          <p className="border-t border-border/40 px-3 py-1 font-mono text-[9px] text-muted-foreground">
             Data by Coingecko API. Verdicts and scores are ThePasar's, not
             Coingecko's.
           </p>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }
+
+export const PriceChart = memo(PriceChartComponent);

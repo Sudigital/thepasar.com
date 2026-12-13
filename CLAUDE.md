@@ -21,7 +21,7 @@ environment; no skill hard-codes a board id, a ticket prefix, or a command.
 | --------------------- | -------------------------- |
 | `TICKET_PREFIX`       | `TP`                       |
 | `TRACKER_DATA_SOURCE` | `NOTION_TASKS_DATA_SOURCE` |
-| `BASE_BRANCH`         | `master`                   |
+| `BASE_BRANCH`         | `dev`                      |
 | `STACKS`              | `rust, ts`                 |
 
 ## Gates
@@ -87,7 +87,7 @@ code before approval; if the request already names them, say so and move on.
 
 No Build before the ticket; no branch before it. Search the board, ask
 create-vs-reuse, create one ticket, set its planned state, write its body (see
-**Tracker**), and cut `<type>/TP-<n>` from `origin/master`
+**Tracker**), and cut `<type>/TP-<n>` from `origin/dev`
 on a clean tree. `docs/agents/tracker.md` is the interface; the adapter skill is
 the only transport. If the adapter cannot run, stop: no `curl`, no fabricated
 ticket, no branch; write the approved ADRs and glossary and close with the
@@ -121,7 +121,7 @@ exact next command. Then stop.
 
 ## Maintenance lane
 
-A mechanical, reversible change may land directly on `master` without a
+A mechanical, reversible change may land directly on `dev` without a
 ticket, branch, or pull request when all of these hold:
 
 - it touches only documentation, checks, CI, version pins, ignore rules, or
@@ -214,7 +214,7 @@ and `docs/agents/tracker.md` is the interface.
 - **`done` gate.** `done` requires every plan step ticked and `## Close`
   naming the merged PR. Tick a step in the session where its proof passes; an
   unchecked box on a done ticket is a defect.
-- `master` is the integration branch and the base of every task change.
+- `dev` is the integration branch and the base of every task change.
 - Commit `type(TP-<n>): description`; one ticket, one commit.
 - Run the whole tracker through the adapter skill — page reads, creation,
   comments, and status moves — never a hand-rolled API call. Interface
@@ -222,7 +222,7 @@ and `docs/agents/tracker.md` is the interface.
 
 ## Pull requests
 
-- Base `master`; title `type(TP-<n>): description`.
+- Base `dev`; title `type(TP-<n>): description`.
 - The body carries `## Risk`, `## Standards`, and `## Spec`.
 - **Create gate.** Never push the task branch or open a pull request on your
   own. Ask in one form — open it now or hold, recommendation open — plus the

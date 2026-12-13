@@ -17,7 +17,11 @@ vi.mock("@privy-io/react-auth", () => ({
   }),
 }));
 
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
+
 import App, { PRIVY_READY_TIMEOUT_MS } from "@/App";
+import { AppSidebar } from "@/components/app-sidebar";
+import { SidebarProvider } from "@/components/ui/sidebar";
 
 afterEach(() => {
   privy.ready = true;
@@ -31,7 +35,9 @@ describe("App", () => {
     expect(
       screen.getByRole("heading", { name: /know what you're buying/i }),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /sign in to watch/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /continue with privy/i }),
+    );
     expect(login).toHaveBeenCalledTimes(1);
   });
 
@@ -51,5 +57,122 @@ describe("App", () => {
     expect(
       screen.getByRole("button", { name: /reset sign-in/i }),
     ).toBeInTheDocument();
+  });
+
+  it("renders the shadcn sidebar with nav, add, and user", () => {
+    render(
+      <SidebarProvider>
+        <AppSidebar
+          identity="trader@example.com"
+          activeTab={null}
+          signalCount={3}
+          onOverview={vi.fn()}
+          onNavigate={vi.fn()}
+          onAddToken={vi.fn()}
+          onAddStrategy={vi.fn()}
+          onAddPrediction={vi.fn()}
+          onTelegram={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      </SidebarProvider>,
+    );
+
+    expect(screen.getByText("General")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chart" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Watchlist" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /pasar watch/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("trader@example.com")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chart" })).toHaveAttribute(
+      "data-active",
+      "true",
+    );
+    expect(
+      screen.getByRole("button", { name: "Watchlist" }),
+    ).toHaveAttribute("data-active", "false");
+  });
+
+  it("opens the chosen Manage tab and returns to the chart", () => {
+    const onNavigate = vi.fn();
+    const onOverview = vi.fn();
+    render(
+      <SidebarProvider>
+        <AppSidebar
+          identity="trader@example.com"
+          activeTab={null}
+          signalCount={0}
+          onOverview={onOverview}
+          onNavigate={onNavigate}
+          onAddToken={vi.fn()}
+          onAddStrategy={vi.fn()}
+          onAddPrediction={vi.fn()}
+          onTelegram={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      </SidebarProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Watchlist" }));
+    expect(onNavigate).toHaveBeenCalledWith("watchlist");
+
+    fireEvent.click(screen.getByRole("button", { name: "Chart" }));
+    expect(onOverview).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks the active nav item", () => {
+    render(
+      <SidebarProvider>
+        <AppSidebar
+          identity="trader@example.com"
+          activeTab="watchlist"
+          signalCount={0}
+          onOverview={vi.fn()}
+          onNavigate={vi.fn()}
+          onAddToken={vi.fn()}
+          onAddStrategy={vi.fn()}
+          onAddPrediction={vi.fn()}
+          onTelegram={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      </SidebarProvider>,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Watchlist" }),
+    ).toHaveAttribute("data-active", "true");
+    expect(screen.getByRole("button", { name: "Chart" })).toHaveAttribute(
+      "data-active",
+      "false",
+    );
+  });
+
+  it("shows the Add actions from the workspace menu", async () => {
+    const onAddToken = vi.fn();
+    render(
+      <SidebarProvider>
+        <AppSidebar
+          identity="trader@example.com"
+          activeTab={null}
+          signalCount={0}
+          onOverview={vi.fn()}
+          onNavigate={vi.fn()}
+          onAddToken={onAddToken}
+          onAddStrategy={vi.fn()}
+          onAddPrediction={vi.fn()}
+          onTelegram={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      </SidebarProvider>,
+    );
+
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: /pasar watch/i }),
+      { button: 0, pointerType: "mouse" },
+    );
+    fireEvent.click(await screen.findByText("Token"));
+    expect(onAddToken).toHaveBeenCalledTimes(1);
   });
 });
