@@ -40,13 +40,35 @@ describe("PriceChart", () => {
     expect(screen.getByText("Watchlist chart")).toBeInTheDocument();
     expect(screen.getByText("BONK")).toBeInTheDocument();
     expect(screen.getByText("WIF")).toBeInTheDocument();
-    expect(screen.getByText(/BONK up 50\.00%/)).toBeInTheDocument();
+    expect(screen.queryByText(/BONK up 50\.00%/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Showing 2 of 2 tokens/)).not.toBeInTheDocument();
     expect(screen.getByRole("img")).toHaveAttribute(
       "aria-label",
       "Token performance · 5m candles",
     );
     expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(2);
-    expect(screen.getByText(/Data by Coingecko API/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Data by Coingecko API/i)).toHaveLength(1);
+  });
+
+  it("opens chart details from an overlay control", () => {
+    const onInfoOpenChange = vi.fn();
+    render(
+      <div style={{ height: 400 }}>
+        <PriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          infoOpen={false}
+          onInfoOpenChange={onInfoOpenChange}
+        />
+      </div>,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /open chart details/i }),
+    );
+    expect(onInfoOpenChange).toHaveBeenCalledWith(true);
   });
 
   it("shows a skeleton while chart data loads", () => {
@@ -97,7 +119,7 @@ describe("PriceChart", () => {
       monitorId: "monitor-1",
       createdAt: "2026-12-13T00:00:00.000Z",
     };
-    render(
+    const { container } = render(
       <div style={{ height: 400 }}>
         <PriceChart
           series={SERIES}
@@ -110,7 +132,9 @@ describe("PriceChart", () => {
     );
 
     expect(screen.getByRole("img")).toBeInTheDocument();
-    expect(screen.getAllByText(/strategy band/i).length).toBeGreaterThan(0);
+    expect(container.querySelectorAll(".recharts-area-area").length).toBeGreaterThan(
+      0,
+    );
     expect(
       screen.queryByRole("checkbox", { name: /toggle strategy band/i }),
     ).not.toBeInTheDocument();
@@ -176,6 +200,26 @@ describe("PriceChart", () => {
 
     expect(
       screen.getByText(/liquidity drops below 50000/),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the legend available after hiding the last token", () => {
+    render(
+      <div style={{ height: 400 }}>
+        <PriceChart
+          series={[SERIES[0]]}
+          labels={{ a: "BONK" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+        />
+      </div>,
+    );
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Toggle BONK" }));
+
+    expect(screen.getByText(/no chart data/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "Toggle BONK" }),
     ).toBeInTheDocument();
   });
 

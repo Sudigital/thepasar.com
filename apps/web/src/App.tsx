@@ -2,16 +2,7 @@ import type { User } from "@privy-io/react-auth";
 import { usePrivy } from "@privy-io/react-auth";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
-import {
-  ChevronDown,
-  LayoutList,
-  LogOut,
-  PanelRightClose,
-  PanelRightOpen,
-  Send,
-} from "lucide-react";
-
-import { AddMenu } from "@/components/add-menu";
+import { AppSidebar } from "@/components/app-sidebar";
 import { PredictionDialog } from "@/components/prediction-dialog";
 import type { CreatePredictionInput } from "@/components/prediction-form";
 import { ManageSheet, type ManageTab } from "@/components/manage-sheet";
@@ -30,14 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { MAX_CHART_TOKENS, watchlistLabels } from "@/lib/chart";
@@ -538,94 +522,21 @@ function Dashboard({
   }
 
   return (
-    <div className="min-h-screen">
-      <header className="fixed inset-x-0 top-0 z-[60] border-b border-border/70 bg-background/80 backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-6">
-          <div className="flex items-center gap-6">
-            <span className="text-sm font-semibold tracking-tight">Pasar Watch</span>
-            <nav className="hidden items-center gap-1 sm:flex">
-              {[
-                ["watchlist", "Watchlist"],
-                ["strategies", "Strategies"],
-                ["signals", "Signals"],
-                ["predictions", "Predictions"],
-              ].map(([tab, label]) => (
-                <Button
-                  key={tab}
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => openManage(tab as ManageTab)}
-                >
-                  <span className="text-muted-foreground">{label}</span>
-                </Button>
-              ))}
-            </nav>
-          </div>
-          <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="sm:hidden"
-              onClick={() => openManage("watchlist")}
-            >
-              <LayoutList className="size-4" />
-              <span className="sr-only">Manage</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label={chartInfoOpen ? "Close chart details" : "Open chart details"}
-              onClick={() => setChartInfoOpen((open) => !open)}
-            >
-              {chartInfoOpen ? (
-                <PanelRightClose className="size-4" />
-              ) : (
-                <PanelRightOpen className="size-4" />
-              )}
-            </Button>
-            <AddMenu
-              onToken={() => setTokenOpen(true)}
-              onStrategy={() => setStrategyOpen(true)}
-              onPrediction={() => setPredictionOpen(true)}
-            />
-            <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="gap-2">
-                <span className="hidden max-w-[12rem] truncate text-xs text-muted-foreground sm:block">
-                  {identity}
-                </span>
-                <span className="flex size-7 items-center justify-center rounded-full bg-muted text-xs font-semibold uppercase">
-                  {identity.slice(0, 1)}
-                </span>
-                <ChevronDown className="size-3.5 text-muted-foreground" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel className="truncate text-xs font-normal text-muted-foreground">
-                {identity}
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setTelegramOpen(true)}>
-                <Send className="size-4" />
-                Telegram alerts
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={onLogout}>
-                <LogOut className="size-4" />
-                Sign out
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          </div>
-        </div>
-      </header>
-
-      <main className="h-dvh overflow-hidden">
-        <section
-          aria-labelledby="chart-title"
-          className="fixed inset-0 z-0 h-dvh w-full bg-background"
-        >
+    <SidebarProvider className="h-svh overflow-hidden">
+      <AppSidebar
+        identity={identity}
+        activeTab={manageOpen ? manageTab : null}
+        signalCount={signals.length}
+        onOverview={() => setManageOpen(false)}
+        onNavigate={openManage}
+        onAddToken={() => setTokenOpen(true)}
+        onAddStrategy={() => setStrategyOpen(true)}
+        onAddPrediction={() => setPredictionOpen(true)}
+        onTelegram={() => setTelegramOpen(true)}
+        onLogout={onLogout}
+      />
+      <SidebarInset className="h-svh overflow-hidden">
+        <div className="relative h-svh w-full overflow-hidden">
           <PriceChart
             series={history}
             labels={chartLabels}
@@ -642,12 +553,9 @@ function Dashboard({
             infoOpen={chartInfoOpen}
             onInfoOpenChange={setChartInfoOpen}
           />
-
-        </section>
-
-      </main>
-
-
+          <SidebarTrigger className="absolute top-3 left-3 z-30 bg-background/90 backdrop-blur" />
+        </div>
+      </SidebarInset>
       <Dialog open={telegramOpen} onOpenChange={setTelegramOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -733,7 +641,7 @@ function Dashboard({
         onPreview={previewPrediction}
         pending={actionPending}
       />
-    </div>
+    </SidebarProvider>
   );
 }
 
