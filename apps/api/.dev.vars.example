@@ -1,0 +1,6 @@
+# Optional CoinGecko Demo API key:
+# https://www.coingecko.com/en/developers/dashboard
+# COINGECKO_API_KEY=
+
+# Override the CORS origin during local development:
+# ALLOWED_ORIGIN=http://localhost:5173

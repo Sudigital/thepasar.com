@@ -1,0 +1,23 @@
+{
+  "name": "thepasar",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "apps/web"
+  ],
+  "scripts": {
+    "dev:api": "cd apps/api && wrangler dev",
+    "dev:web": "cd apps/web && bun run dev",
+    "build:web": "cd apps/web && bun run build",
+    "check:rust": "cargo check --workspace --target wasm32-unknown-unknown",
+    "check:web": "cd apps/web && bun run typecheck",
+    "check": "bun run check:rust && bun run check:web",
+    "test:rust": "cargo test -p thepasar-core",
+    "test:web": "cd apps/web && bun run test",
+    "test": "bun run test:rust && bun run test:web"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}

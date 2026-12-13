@@ -1,0 +1,29 @@
+{
+  "name": "thepasar-api",
+  "main": "build/index.js",
+  "compatibility_date": "2026-12-12",
+  "build": {
+    "command": "cargo install -q worker-build@^0.9 && worker-build --release"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PRICE_MONITORS",
+        "class_name": "PriceMonitor"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["PriceMonitor"]
+    }
+  ],
+  "vars": {
+    "COINGECKO_BASE_URL": "https://api.coingecko.com/api/v3",
+    "ALLOWED_ORIGIN": "http://localhost:5173"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

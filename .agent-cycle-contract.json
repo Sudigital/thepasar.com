@@ -1,0 +1,18 @@
+{
+  "source": "github:Sudigital/agent-cycle",
+  "ref": "v0.8.0",
+  "commit": "b4b495f038b06c84a54152ffd88924214a1749a1",
+  "files": {
+    "CLAUDE.md": "6c442cfba44394584794b7bf50febfe8075a309e17ce99bced003ad44e6b30d8",
+    "docs/agents/domain.md": "3b78aa89546786dca851ecc81a697c123cf8b0a5827eedfc511a2d103d7793ba",
+    "docs/agents/prompt.md": "366e37f87b34cdcca345198e9f0ca70261933b85aff5caf7b69fd4d327daeed7",
+    "docs/agents/review.md": "4589795e5e8cd6cfd2239bd20a342654ca65f20b89e9976c582232a65f46e1ef",
+    "docs/agents/skills.md": "6a51c7ecfff13ea2e93cc13b6af6bf75feee66bd1a6d200d9118e1778e4645b5",
+    "docs/agents/tracker.md": "626ddb4d267683825b98e30fd9aa5ff888224253dfd0011f96a7b695a5f90648",
+    "adapters/notion/SKILL.md": "10bd8e92d5c521cf54669f633e28fc4adf8d8c7e5a295c9c9b6f7dc2ddd84cb9",
+    "adapters/notion/schema.md": "c4f8d9c811e61232aa9b97dd697ebb9721f369be543127cf1d496bd6b4923c7a",
+    "adapters/notion/triage.md": "ea379600e9ce1441a1f3aa500688743785e72a974d13d0080b55c7695c0fe8d7",
+    ".claude/rules/rust.md": "f4e0769592d94dc9dc1ae152f887968868d687ef26ac300ca6fab60492051246",
+    ".claude/rules/ts.md": "2825a2e6f84633d90733a067294e8ff45a45e0f51e231c47ac4c31b563037e5f"
+  }
+}
