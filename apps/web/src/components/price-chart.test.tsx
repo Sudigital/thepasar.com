@@ -1,0 +1,212 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { PriceChart } from "@/components/price-chart";
+import type { SavedJsonStrategy } from "@/lib/saved-strategies";
+import type { HistorySeries, WatchRule } from "@/lib/types";
+
+const SERIES: HistorySeries[] = [
+  {
+    address: "a",
+    pool: "pool-a",
+    points: [
+      { time: 1_760_000_000, close: 2 },
+      { time: 1_760_003_600, close: 3 },
+    ],
+  },
+  {
+    address: "b",
+    pool: "pool-b",
+    points: [
+      { time: 1_760_000_000, close: 10 },
+      { time: 1_760_003_600, close: 5 },
+    ],
+  },
+];
+
+describe("PriceChart", () => {
+  it("overlays one line per token with a legend", () => {
+    const { container } = render(
+      <div style={{ height: 400 }}>
+        <PriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+        />
+      </div>,
+    );
+
+    expect(screen.getByText("Watchlist chart")).toBeInTheDocument();
+    expect(screen.getByText("BONK")).toBeInTheDocument();
+    expect(screen.getByText("WIF")).toBeInTheDocument();
+    expect(screen.getByText(/BONK up 50\.00%/)).toBeInTheDocument();
+    expect(screen.getByRole("img")).toHaveAttribute(
+      "aria-label",
+      "Token performance · 5m candles",
+    );
+    expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(2);
+    expect(screen.getByText(/Data by Coingecko API/i)).toBeInTheDocument();
+  });
+
+  it("shows a skeleton while chart data loads", () => {
+    render(
+      <div style={{ height: 400 }}>
+        <PriceChart
+          series={[]}
+          labels={{}}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          loading
+        />
+      </div>,
+    );
+
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(document.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+    expect(screen.getByText(/loading chart/i)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeInTheDocument();
+  });
+
+  it("keeps the chart visible with a small refresh indicator", () => {
+    render(
+      <div style={{ height: 400 }}>
+        <PriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          refreshing
+        />
+      </div>,
+    );
+
+    expect(screen.getByRole("img")).toBeInTheDocument();
+    expect(screen.getAllByText(/updating/i).length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-slot="skeleton"]')).toBeNull();
+  });
+
+  it("adds the strategy as a light band over the watchlist lines", () => {
+    const rule: WatchRule = {
+      id: "rule-1",
+      address: "a",
+      conditions: { metric: "price", operator: "lt", value: 1.5 },
+      intervalSecs: 300,
+      telegramEnabled: true,
+      active: true,
+      monitorId: "monitor-1",
+      createdAt: "2026-12-13T00:00:00.000Z",
+    };
+    render(
+      <div style={{ height: 400 }}>
+        <PriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          strategies={[rule]}
+        />
+      </div>,
+    );
+
+    expect(screen.getByRole("img")).toBeInTheDocument();
+    expect(screen.getAllByText(/strategy band/i).length).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole("checkbox", { name: /toggle strategy band/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("names a saved strategy token that is not on the watchlist", () => {
+    const saved: SavedJsonStrategy = {
+      id: "saved-1",
+      name: "Saved strategy",
+      addresses: ["missing"],
+      config: {
+        name: "Saved strategy",
+        signals: ["ema_cross"],
+        combineMode: "AND",
+        filters: [],
+      },
+      intervalSecs: 300,
+      telegramEnabled: true,
+      results: [],
+      createdAt: "2026-12-13T00:00:00.000Z",
+    };
+    render(
+      <div style={{ height: 400 }}>
+        <PriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          jsonStrategies={[saved]}
+        />
+      </div>,
+    );
+
+    expect(
+      screen.getByText(/Saved JSON strategy on 1 token not in the watchlist/i),
+    ).toBeInTheDocument();
+  });
+
+  it("labels a non-price strategy band with its metric", () => {
+    const rule: WatchRule = {
+      id: "rule-liquidity",
+      address: "a",
+      conditions: { metric: "liquidity_usd", operator: "lt", value: 50_000 },
+      intervalSecs: 300,
+      telegramEnabled: true,
+      active: true,
+      monitorId: "monitor-1",
+      createdAt: "2026-12-13T00:00:00.000Z",
+    };
+    render(
+      <div style={{ height: 400 }}>
+        <PriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          strategies={[rule]}
+          infoOpen
+          onInfoOpenChange={vi.fn()}
+        />
+      </div>,
+    );
+
+    expect(
+      screen.getByText(/liquidity drops below 50000/),
+    ).toBeInTheDocument();
+  });
+
+  it("hides a line when its legend checkbox is turned off", () => {
+    const { container } = render(
+      <div style={{ height: 400 }}>
+        <PriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+        />
+      </div>,
+    );
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Toggle BONK" }));
+    expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(1);
+  });
+
+  it("shows an empty state without series", () => {
+    render(
+      <div style={{ height: 400 }}>
+        <PriceChart
+          series={[]}
+          labels={{}}
+          timeframe="1h"
+          onTimeframeChange={vi.fn()}
+        />
+      </div>,
+    );
+
+    expect(screen.getByText(/no chart data/i)).toBeInTheDocument();
+  });
+});

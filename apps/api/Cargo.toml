@@ -12,4 +12,9 @@ thepasar-core = { path = "../../crates/core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["v4", "js"] }
+p256 = { version = "0.13", default-features = false, features = ["ecdsa", "sha256", "arithmetic"] }
+base64 = "0.22"
+wasm-bindgen = "0.2"
+url = "2"
 worker = "0.9"
+futures = "0.3"

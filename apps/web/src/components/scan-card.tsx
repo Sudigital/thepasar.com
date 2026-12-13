@@ -1,0 +1,184 @@
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  formatCompactUsd,
+  formatPct,
+  formatUsd,
+  shortAddress,
+} from "@/lib/format";
+import type { ScanResult, SafetyVerdict } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+const VERDICT_STYLE: Record<
+  SafetyVerdict,
+  { label: string; panel: string; accent: string }
+> = {
+  looks_ok: {
+    label: "Looks OK",
+    panel: "border-verdict-ok/35 bg-verdict-ok/8",
+    accent: "text-verdict-ok",
+  },
+  caution: {
+    label: "Caution",
+    panel: "border-verdict-caution/35 bg-verdict-caution/8",
+    accent: "text-verdict-caution",
+  },
+  avoid: {
+    label: "Avoid",
+    panel: "border-verdict-avoid/35 bg-verdict-avoid/8",
+    accent: "text-verdict-avoid",
+  },
+  unknown: {
+    label: "Unknown",
+    panel: "border-verdict-unknown/35 bg-verdict-unknown/8",
+    accent: "text-verdict-unknown",
+  },
+};
+
+export function ScanCard({
+  result,
+  onWatch,
+}: {
+  result: ScanResult;
+  onWatch?: () => void;
+}) {
+  const style = VERDICT_STYLE[result.verdict];
+  const evidence = result.evidence;
+  const title = evidence.name ?? evidence.symbol ?? "This token";
+  const top10 =
+    evidence.top10_holder_pct === null ||
+    evidence.top10_holder_pct === undefined
+      ? "n/a"
+      : `${evidence.top10_holder_pct.toFixed(1)}%`;
+
+  return (
+    <Card aria-label={`Scan result for ${title}`} className={cn("border", style.panel)}>
+      <CardHeader>
+        <div className="flex flex-wrap items-start justify-between gap-5">
+          <div className="flex items-center gap-3">
+            <Avatar className="size-11">
+              {evidence.image_url ? (
+                <AvatarImage src={evidence.image_url} alt="" />
+              ) : null}
+              <AvatarFallback>{title.slice(0, 2).toUpperCase()}</AvatarFallback>
+            </Avatar>
+            <div>
+              <CardTitle className="text-lg">{title}</CardTitle>
+              <CardDescription className="font-mono text-xs">
+                {shortAddress(evidence.address, 5)}
+              </CardDescription>
+            </div>
+          </div>
+          <div className="text-right">
+            <Badge
+              variant="outline"
+              className={cn("text-sm", style.accent)}
+            >
+              {style.label}
+            </Badge>
+            <CardDescription className="mt-1 text-xs">
+              Verdict by ThePasar
+            </CardDescription>
+          </div>
+        </div>
+      </CardHeader>
+
+      <CardContent className="flex flex-col gap-4">
+        {result.reasons.length > 0 ? (
+          <Alert>
+            <AlertTitle>Reasons</AlertTitle>
+            <AlertDescription>
+              <ul className="flex flex-col gap-2">
+                {result.reasons.map((reason) => (
+                  <li key={reason} className="flex gap-2 text-sm">
+                    <span
+                      className={cn(
+                        "mt-1.5 size-1.5 shrink-0 rounded-full bg-current",
+                        style.accent,
+                      )}
+                    />
+                    <span>{reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <Alert>
+            <AlertTitle>No flags</AlertTitle>
+            <AlertDescription>
+              No flags in the available facts.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Price</TableHead>
+              <TableHead>24h</TableHead>
+              <TableHead>Liquidity</TableHead>
+              <TableHead>Top 10</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow>
+              <TableCell className="font-mono text-sm tabular-nums">
+                {formatUsd(evidence.price_usd)}
+              </TableCell>
+              <TableCell className="font-mono text-sm tabular-nums">
+                {formatPct(evidence.change_24h)}
+              </TableCell>
+              <TableCell className="font-mono text-sm tabular-nums">
+                {formatCompactUsd(evidence.liquidity_usd)}
+              </TableCell>
+              <TableCell className="font-mono text-sm tabular-nums">
+                {top10}
+              </TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+
+        <Separator />
+
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">Evidence hash</span>
+            <Badge variant="outline" className="w-fit font-mono text-xs">
+              {result.evidence_hash.slice(0, 16)}…
+            </Badge>
+          </div>
+          {onWatch ? (
+            <Button type="button" variant="outline" onClick={onWatch}>
+              Watch this token
+            </Button>
+          ) : null}
+        </div>
+      </CardContent>
+
+      <CardFooter className="text-xs text-muted-foreground">
+        Data by Coingecko API. Verdicts and scores are ThePasar's, not
+        Coingecko's.
+      </CardFooter>
+    </Card>
+  );
+}

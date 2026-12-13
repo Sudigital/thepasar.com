@@ -2,7 +2,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error;
 
-use crate::market::{normalize_asset, normalize_currency, IdentifierError, MarketSnapshot};
+use crate::market::{
+    normalize_currency, normalize_subject, IdentifierError, MarketSnapshot, Subject,
+};
 use crate::rules::{validate, RuleError};
 
 pub const DEFAULT_INTERVAL_SECS: u64 = 300;
@@ -100,7 +102,10 @@ impl MonitorSpec {
     pub fn into_config(self, id: impl Into<String>) -> Result<MonitorConfig, MonitorError> {
         self.validate()?;
 
-        let asset = normalize_asset(&self.asset)?;
+        let asset = match normalize_subject(&self.asset)? {
+            Subject::Coin(id) => id,
+            Subject::SolanaToken(address) => address,
+        };
         let currency = normalize_currency(&self.currency)?;
         let webhook_url = self.webhook_url.map(|url| url.trim().to_owned());
 
@@ -156,7 +161,7 @@ fn validate_fields(
     webhook_url: Option<&str>,
     rule: &Value,
 ) -> Result<(), MonitorError> {
-    normalize_asset(asset)?;
+    normalize_subject(asset)?;
     normalize_currency(currency)?;
 
     if !(MIN_INTERVAL_SECS..=MAX_INTERVAL_SECS).contains(&interval_secs) {

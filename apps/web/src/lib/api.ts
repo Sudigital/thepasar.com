@@ -1,25 +1,26 @@
-export type MarketSnapshot = {
-  asset: string;
-  currency: string;
-  price: number;
-  change_24h: number | null;
-  market_cap: number | null;
-  volume_24h: number | null;
-  updated_at: number | null;
-};
+import type {
+  SavedJsonStrategy,
+  SaveJsonStrategyInput,
+} from "@/lib/saved-strategies";
+import type {
+  HistoryResponse,
+  JevDecision,
+  Prediction,
+  PredictionDecisionInput,
+  PredictionDirection,
+  Recommendations,
+  StrategyDecisionInput,
+  RuleCondition,
+  ScanResult,
+  Signal,
+  TelegramLink,
+  WatchAddress,
+  WatchRule,
+} from "./types";
 
-export type PriceEvaluation = {
-  result: boolean;
-  snapshot: MarketSnapshot;
-};
-
-export type PriceEvaluationInput = {
-  asset: string;
-  currency: string;
-  rule: unknown;
-};
-
-const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+export const API_BASE = (
+  import.meta.env.VITE_APP_API_URL ?? "http://localhost:8787"
+).replace(/\/+$/, "");
 
 export class ApiError extends Error {
   readonly status: number;
@@ -31,11 +32,18 @@ export class ApiError extends Error {
   }
 }
 
-export async function evaluatePrice(input: PriceEvaluationInput): Promise<PriceEvaluation> {
-  const response = await fetch(`${API_BASE}/api/price/evaluate`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(input),
+async function request<T>(
+  path: string,
+  token: string | null,
+  init?: RequestInit,
+): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: {
+      "content-type": "application/json",
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(init?.headers ?? {}),
+    },
   });
 
   const payload: unknown = await response.json().catch(() => null);
@@ -51,5 +59,125 @@ export async function evaluatePrice(input: PriceEvaluationInput): Promise<PriceE
     throw new ApiError(message, response.status);
   }
 
-  return payload as PriceEvaluation;
+  return payload as T;
 }
+
+export const api = {
+  me: (token: string | null) =>
+    request<{ user: { sub: string; email: string | null } }>("/v1/me", token),
+
+  addresses: (token: string | null) =>
+    request<{ addresses: WatchAddress[] }>("/v1/addresses", token),
+
+  addAddress: (token: string | null, input: { address: string; label?: string }) =>
+    request<{ address: WatchAddress }>("/v1/addresses", token, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
+  deleteAddress: (token: string | null, id: string) =>
+    request<{ ok: true }>(`/v1/addresses/${id}`, token, { method: "DELETE" }),
+
+  scan: (token: string | null, address: string) =>
+    request<ScanResult>("/v1/scan", token, {
+      method: "POST",
+      body: JSON.stringify({ address }),
+    }),
+
+  history: (
+    token: string | null,
+    addresses: string[],
+    timeframe: "minute" | "hour" | "day",
+    limit: number,
+  ) =>
+    request<HistoryResponse>("/v1/history", token, {
+      method: "POST",
+      body: JSON.stringify({ addresses, timeframe, limit }),
+    }),
+
+  strategyConfigs: (token: string | null) =>
+    request<{ configs: SavedJsonStrategy[] }>("/v1/strategy-configs", token),
+
+  createStrategyConfig: (
+    token: string | null,
+    input: SaveJsonStrategyInput,
+  ) =>
+    request<{ config: SavedJsonStrategy }>("/v1/strategy-configs", token, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
+  deleteStrategyConfig: (token: string | null, id: string) =>
+    request<{ ok: boolean }>(`/v1/strategy-configs/${id}`, token, {
+      method: "DELETE",
+    }),
+
+  rules: (token: string | null) => request<{ rules: WatchRule[] }>("/v1/rules", token),
+
+  createRule: (
+    token: string | null,
+    input: {
+      address: string;
+      conditions: RuleCondition;
+      intervalSecs: number;
+      telegramEnabled: boolean;
+    },
+  ) =>
+    request<{ rule: WatchRule }>("/v1/rules", token, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
+  updateRule: (
+    token: string | null,
+    id: string,
+    input: {
+      address: string;
+      conditions: RuleCondition;
+      intervalSecs: number;
+      telegramEnabled: boolean;
+    },
+  ) =>
+    request<{ rule: WatchRule }>(`/v1/rules/${id}`, token, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+
+  deleteRule: (token: string | null, id: string) =>
+    request<{ ok: true }>(`/v1/rules/${id}`, token, { method: "DELETE" }),
+
+  signals: (token: string | null) =>
+    request<{ signals: Signal[] }>("/v1/signals", token),
+
+  recommendations: (token: string | null) => request<Recommendations>("/v1/recommendations", token),
+
+  predictions: (token: string | null) =>
+    request<{ predictions: Prediction[] }>("/v1/predictions", token),
+
+  previewDecision: (
+    token: string | null,
+    input: StrategyDecisionInput | PredictionDecisionInput,
+  ) =>
+    request<{ decision: JevDecision }>("/v1/decisions", token, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
+  createPrediction: (
+    token: string | null,
+    input: {
+      address: string;
+      direction: PredictionDirection;
+      targetPrice: number;
+      horizonHours: number;
+      note?: string;
+    },
+  ) =>
+    request<{ prediction: Prediction }>("/v1/predictions", token, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
+  telegramLink: (token: string | null) =>
+    request<TelegramLink>("/v1/telegram/link", token, { method: "POST" }),
+};

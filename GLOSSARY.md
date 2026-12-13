@@ -1,0 +1,38 @@
+# ThePasar glossary
+
+The ubiquitous language shared by the products, the API, and the tests. When a
+term is resolved, add it here; keep this page vocabulary only.
+
+## Products
+
+- **ThePasar** - the two Long Tail products below, sharing the Rust API and the
+  safety core.
+- **Pasar Watch** - the Consumer web app: scan a Solana mint, keep a watchlist,
+  set watch rules, receive signals in the app and Telegram.
+- **Pasar Scan** - the Seeker app: scan a Solana mint, read the safety card, and
+  seal the check on Solana.
+
+## Domain terms
+
+- **Scan** - one fetch of a Solana token's facts from CoinGecko and the resulting
+  safety card.
+- **Safety card** - the ThePasar verdict (`looks_ok`, `caution`, `avoid`,
+  `unknown`), the reasons, the token facts, and the evidence hash.
+- **Verdict** - ThePasar's own judgement about a token. Never a CoinGecko field.
+- **Evidence hash** - the SHA-256 of the canonical token facts. The card and the
+  on-chain memo share it.
+- **Watchlist** - the user's saved Solana mints.
+- **Watch rule** - one metric/operator/threshold the API checks on an interval.
+- **Monitor** - the Durable Object that wakes, fetches a snapshot, and fires a
+  webhook when a watch rule matches.
+- **Signal** - a stored match of a watch rule: snapshot, verdict, reasons, and a
+  rationale.
+- **API** - the Rust Cloudflare Worker at `apps/api`; the only backend.
+
+## Product invariants
+
+- `apps/api` is Rust only; the web and mobile are TypeScript clients.
+- The Coingecko key and the internal secret never reach a browser or a phone.
+- Every user-scoped row is filtered by the authenticated subject.
+- Coingecko data is attributed wherever it appears; verdicts and scores are
+  ThePasar's, not CoinGecko's.

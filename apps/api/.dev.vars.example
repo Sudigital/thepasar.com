@@ -1,6 +1,11 @@
-# Optional CoinGecko Demo API key:
-# https://www.coingecko.com/en/developers/dashboard
+# CoinGecko Pro (Analyst plan) key. Never commit.
 # COINGECKO_API_KEY=
-
-# Override the CORS origin during local development:
-# ALLOWED_ORIGIN=http://localhost:5173
+# Shared secret for the internal monitor routes and webhook.
+# INTERNAL_SECRET=
+# Neon pooled connection string.
+# DATABASE_URL=
+# Telegram bot token and webhook secret.
+# TELEGRAM_BOT_TOKEN=
+# TELEGRAM_WEBHOOK_SECRET=
+# Optional OpenAI rationale.
+# OPENAI_API_KEY=

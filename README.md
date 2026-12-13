@@ -1,118 +1,94 @@
-# ThePasar — edge price rules
+# ThePasar - Pasar Watch + Pasar Scan
 
-Monorepo for a CoinGecko price-rule service:
+Long Tail hackathon submission. Two products on one monorepo and one Rust API.
 
-- **`apps/api`** — Rust Cloudflare Worker (`worker` 0.9), HTTP API, CoinGecko client with retries, and a per-monitor Durable Object.
-- **`crates/core`** — pure Rust domain logic: JSON Logic subset, CoinGecko snapshot normalization, monitor validation/state. Native-testable and wasm-safe.
-- **`apps/web`** — React 19 + Vite 8 + Tailwind 4 + shadcn/ui, tested with Vitest.
+- **Pasar Watch** (Consumer) - `apps/web`: Privy sign-in, Solana token scan, a
+  multi-address watchlist, watch rules, saved JSON strategies with backtests, signals, and Telegram delivery.
+- **Pasar Scan** (Seeker) - `apps/mobile`: native Android scan, safety card, and
+  an on-chain memo seal through the Mobile Wallet Adapter.
 
-```mermaid
-flowchart LR
-  Web[React app] -->|POST /api/price/evaluate| API[Rust Worker]
-  API -->|fetch + retry| CG[CoinGecko]
-  API -->|create/get/stop| DO[PriceMonitor DO]
-  DO -->|alarm wakes| CG
-  DO -->|rule TRUE| Hook[Optional webhook]
-```
+## Live
 
-## Quickstart
+- API: https://api.thepasar.com (`/v1/health`, `/v1/scan`, `/v1/monitors`)
+- Web: https://thepasar-web.pages.dev
+- Telegram webhook: `/v1/hooks/telegram` (secret set)
+- APK: EAS project `@sudigital/thepasar`, package `com.thepasar.scanner`
+
+## Layout
+
+| Path | Role |
+| --- | --- |
+| `apps/api` | The single Rust Cloudflare Worker. `/v1` routes and Durable Object price monitors. |
+| `crates/core` | Pure domain logic: rules, CoinGecko normalization, safety verdict, evidence hash. |
+| `apps/web` | React 19 + Vite + Tailwind + shadcn + Privy. |
+| `apps/mobile` | Expo / React Native (Solana Mobile `expo-kit-wallet` template) + MWA. |
+
+## API (Rust only)
+
+`apps/api` exposes:
+
+- `GET /v1/health`
+- `POST /v1/scan` - Solana token facts + ThePasar safety card
+- `POST /v1/history` - OHLCV closes for up to 6 mints (deepest pool per mint, Privy bearer)
+- `GET|POST /v1/strategy-configs`, `DELETE /v1/strategy-configs/:id`
+- `GET|POST /v1/predictions`, `POST /v1/decisions`
+- `GET|POST /v1/rules`, `PUT|DELETE /v1/rules/:id`
+- `POST /v1/evaluate`, `POST /v1/price/evaluate`
+- `POST /v1/monitors`, `GET|DELETE /v1/monitors/:id` (internal secret)
+
+The Coingecko key and the internal secret stay in the Worker. See
+`apps/api/README.md`.
+
+## How Coingecko API is used
+
+`POST /v1/scan` fetches `/onchain/networks/solana/tokens/{mint}/info`, the token
+pools, and the simple token price with the Pro `x-cg-pro-api-key` header. The
+facts are normalized in `crates/core`, turned into a `looks_ok | caution | avoid
+| unknown` verdict with reasons, and hashed into the evidence blob. Every surface
+shows "Data by Coingecko API"; verdicts and scores are ThePasar's.
+
+## How Solana is used
+
+Pasar Scan connects a Seeker wallet over MWA, scans a mint, then signs and sends
+a memo carrying the mint, verdict, and evidence hash. The wallet is the only
+place a key exists.
+
+## Setup
 
 ```bash
 bun install
 rustup target add wasm32-unknown-unknown
 
-bun run test          # Rust core tests + Vitest
-bun run check         # cargo check (wasm32) + tsc
-bun run dev:web       # Vite on :5173, proxies /api to :8787
-bun run dev:api       # wrangler dev on :8787 (first run installs worker-build)
+# API
+cd apps/api && cp .dev.vars.example .dev.vars   # add COINGECKO_API_KEY, INTERNAL_SECRET
+cd ../.. && cargo test -p thepasar-core
+cargo test -p thepasar-api
+(cd apps/api && bunx wrangler dev --ip 0.0.0.0 --port 8787)
+
+# Web
+cd apps/web && cp .env.example .env             # VITE_PRIVY_APP_ID, VITE_APP_API_URL
+bun run dev
+
+# Mobile
+cd apps/mobile && cp .env.example .env          # EXPO_PUBLIC_API_URL
+bun install && bunx expo start --dev-client
 ```
 
-`bun run dev:api` requires a Cloudflare account only for deploy; local `wrangler dev` works offline for the API shell but CoinGecko calls need network.
-
-Copy `apps/api/.dev.vars.example` to `apps/api/.dev.vars` to add a CoinGecko Demo key. Deploy:
+## Checks
 
 ```bash
-cd apps/api
-bunx wrangler deploy
+bash scripts/gate.sh
 ```
 
-Before deploying the frontend, point `ALLOWED_ORIGIN` in `wrangler.jsonc` at its origin (or `*` for a public demo), and set `VITE_API_BASE_URL` in `apps/web/.env`, then `bun run build:web`.
+## Status / known gaps
 
-## API
+- `apps/api` is Rust only; the TS BFF is removed (ADR 0003).
+- The Consumer routes are in the Rust Worker: `/v1/me`, `/v1/addresses`,
+  `/v1/rules`, `/v1/signals`, `/v1/telegram/link`, plus the internal monitor
+  webhook and the Telegram webhook.
+- The Android APK build needs a valid `EXPO_TOKEN`; the current one is rejected.
+- The Cloudflare deploy needs a valid `CLOUDFLARE_API_TOKEN`.
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `GET` | `/health` | Liveness |
-| `POST` | `/api/evaluate` | Evaluate `{ rule, data }` without network |
-| `POST` | `/api/price/evaluate` | Fetch `{ asset, currency?, rule }` from CoinGecko and evaluate |
-| `POST` | `/api/monitors` | Create a monitor from `{ asset, currency, rule, interval_secs?, max_checks?, webhook_url?, expires_at? }` |
-| `GET` | `/api/monitors/:id` | Read monitor state and last snapshot |
-| `DELETE` | `/api/monitors/:id` | Stop a monitor |
+## Attribution
 
-Example:
-
-```bash
-curl -s localhost:8787/api/price/evaluate \
-  -H 'content-type: application/json' \
-  -d '{
-    "asset": "bitcoin",
-    "currency": "usd",
-    "rule": { "and": [
-      { "<": [{ "var": "price" }, 150] },
-      { "<=": [{ "var": "change_24h" }, -5] }
-    ] }
-  }'
-```
-
-The normalized snapshot passed to rules:
-
-```json
-{
-  "asset": "bitcoin",
-  "currency": "usd",
-  "price": 145,
-  "change_24h": -6.2,
-  "market_cap": 2800000000000,
-  "volume_24h": 41000000000,
-  "updated_at": 1760000000
-}
-```
-
-### Rule language
-
-A compact JSON Logic subset implemented in `crates/core/src/rules.rs`:
-
-`var`, `and`/`all`, `or`/`any`, `!`/`not`, `==`, `!=`, `>`, `>=`, `<`, `<=`,
-`in`, `between`, `if`, `exists`, `missing`.
-
-`{"var": "path.to.value"}` resolves dotted object paths and numeric array indexes;
-`{"var": ["missing", 0]}` supplies a default. Validation runs statically, so a
-bad branch is rejected even when evaluation would short-circuit it. Rules are
-depth-limited to 32 levels.
-
-## Why Durable Objects instead of Workflows
-
-Cloudflare Workflows are defined by exporting a `WorkflowEntrypoint` class from a
-JavaScript Worker. `workers-rs` does not expose that binding
-([#663](https://github.com/cloudflare/workers-rs/issues/663),
-[#918](https://github.com/cloudflare/workers-rs/issues/918)). The monitor here
-uses the Rust-native equivalent: one `PriceMonitor` Durable Object per monitor,
-with `alarm()` scheduling the next check and returning control, so idle monitors
-bill no compute. `interval_secs` is clamped to 60–86400 to respect CoinGecko's
-free-tier rate limits.
-
-## Why not embed ZEN Engine
-
-`zen-engine` 2.x depends on `rquickjs` and SWC (native/C builds) and is not a good
-fit for a `wasm32-unknown-unknown` Worker bundle. The engine boundary is small
-(`evaluate` / `validate` over `serde_json::Value`), so it can be swapped for a
-ZEN WASM binding in a separate JS worker later without touching the API surface
-or the monitor state machine.
-
-## Tests
-
-```bash
-cargo test -p thepasar-core   # rules, snapshots, monitor validation
-cd apps/web && bun run test   # component behavior with mocked fetch
-cargo check --workspace --target wasm32-unknown-unknown
-```
+Data by Coingecko API. Verdicts and scores are ThePasar's, not Coingecko's.
