@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: RUSTFLAGS="-D warnings" cargo test -p thepasar-core
+      - run: RUSTFLAGS="-D warnings" cargo test -p thepasar-api
+      - run: RUSTFLAGS="-D warnings" cargo build --workspace --target wasm32-unknown-unknown
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: cd apps/web && bun run typecheck
+      - run: cd apps/web && bun run test
+      - run: cd apps/web && bun run build
+      - run: node --check apps/ws/src/index.js
+
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: cd apps/mobile && bun install --frozen-lockfile
+      - run: cd apps/mobile && bun run test
+      - run: cd apps/mobile && bunx tsc --noEmit

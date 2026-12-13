@@ -75,7 +75,9 @@ impl DurableObject for PriceMonitor {
                 if matched {
                     state.triggers = state.triggers.saturating_add(1);
                     if let Some(url) = &state.config.webhook_url {
-                        if let Err(err) = send_webhook(url, &state.config, &snapshot).await {
+                        if let Err(err) =
+                            send_webhook(&self.env, url, &state.config, &snapshot).await
+                        {
                             state.last_error = Some(format!("webhook: {err}"));
                         }
                     }
@@ -127,7 +129,12 @@ impl PriceMonitor {
     }
 }
 
-async fn send_webhook(url: &str, config: &MonitorConfig, snapshot: &MarketSnapshot) -> Result<()> {
+async fn send_webhook(
+    env: &Env,
+    url: &str,
+    config: &MonitorConfig,
+    snapshot: &MarketSnapshot,
+) -> Result<()> {
     let payload = json!({
         "monitor_id": config.id,
         "asset": config.asset,
@@ -139,6 +146,12 @@ async fn send_webhook(url: &str, config: &MonitorConfig, snapshot: &MarketSnapsh
 
     let headers = Headers::new();
     headers.set("content-type", "application/json")?;
+    if let Ok(secret) = env.secret("INTERNAL_SECRET") {
+        let secret = secret.to_string();
+        if !secret.is_empty() {
+            headers.set("x-internal-secret", &secret)?;
+        }
+    }
 
     let mut init = RequestInit::new();
     init.with_method(Method::Post)

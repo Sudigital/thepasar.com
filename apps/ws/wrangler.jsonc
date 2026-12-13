@@ -1,0 +1,17 @@
+{
+  "name": "thepasar-ws",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-12",
+  "vars": {
+    "API_BASE": "https://api.thepasar.com"
+  },
+  "services": [
+    {
+      "binding": "API",
+      "service": "thepasar-api"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

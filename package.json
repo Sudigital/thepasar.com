@@ -7,15 +7,16 @@
     "apps/web"
   ],
   "scripts": {
-    "dev:api": "cd apps/api && wrangler dev",
+    "dev": "bun run dev:api & bun run dev:web",
+    "dev:api": "cd apps/api && bunx wrangler dev --ip 0.0.0.0 --port 8787",
     "dev:web": "cd apps/web && bun run dev",
     "build:web": "cd apps/web && bun run build",
-    "check:rust": "cargo check --workspace --target wasm32-unknown-unknown",
     "check:web": "cd apps/web && bun run typecheck",
-    "check": "bun run check:rust && bun run check:web",
-    "test:rust": "cargo test -p thepasar-core",
+    "check": "cargo check --workspace --all-targets && bun run check:web",
     "test:web": "cd apps/web && bun run test",
-    "test": "bun run test:rust && bun run test:web"
+    "test": "cargo test -p thepasar-core && cargo test -p thepasar-api && bun run test:web",
+    "check:api": "cargo check -p thepasar-api",
+    "test:api": "cargo test -p thepasar-api"
   },
   "devDependencies": {
     "wrangler": "^4.173.1"

@@ -16,12 +16,20 @@
   "migrations": [
     {
       "tag": "v1",
-      "new_sqlite_classes": ["PriceMonitor"]
+      "new_sqlite_classes": [
+        "PriceMonitor"
+      ]
     }
   ],
   "vars": {
-    "COINGECKO_BASE_URL": "https://api.coingecko.com/api/v3",
-    "ALLOWED_ORIGIN": "http://localhost:5173"
+    "COINGECKO_BASE_URL": "https://pro-api.coingecko.com/api/v3",
+    "ALLOWED_ORIGIN": "*",
+    "PUBLIC_BASE_URL": "https://api.thepasar.com",
+    "PRIVY_APP_ID": "cmxacn3w400rj0gjn6d1vsx1g",
+    "PRIVY_JWKS_URL": "https://auth.privy.io/api/v1/apps/cmxacn3w400rj0gjn6d1vsx1g/jwks.json"
+  },
+  "triggers": {
+    "crons": ["*/5 * * * *"]
   },
   "observability": {
     "enabled": true

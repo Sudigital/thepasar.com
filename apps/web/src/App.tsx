@@ -1,56 +1,795 @@
-import { RulePlayground } from "@/components/rule-playground";
-import { Badge } from "@/components/ui/badge";
+import type { User } from "@privy-io/react-auth";
+import { usePrivy } from "@privy-io/react-auth";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
-const FACTS = [
-  { label: "Runtime", value: "Cloudflare Workers · Rust" },
-  { label: "Orchestration", value: "Durable Object alarms" },
-  { label: "Decision engine", value: "JSON Logic in Rust" },
-];
+import {
+  ChevronDown,
+  LayoutList,
+  LogOut,
+  PanelRightClose,
+  PanelRightOpen,
+  Send,
+} from "lucide-react";
+
+import { AddMenu } from "@/components/add-menu";
+import { PredictionDialog } from "@/components/prediction-dialog";
+import type { CreatePredictionInput } from "@/components/prediction-form";
+import { ManageSheet, type ManageTab } from "@/components/manage-sheet";
+import type { CreateRuleInput } from "@/components/rule-form";
+import { PriceChart } from "@/components/price-chart";
+import { SignIn } from "@/components/sign-in";
+import { StrategyDialog } from "@/components/strategy-dialog";
+import { TelegramCard } from "@/components/telegram-card";
+import { TokenDialog } from "@/components/token-dialog";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Spinner } from "@/components/ui/spinner";
+import { api } from "@/lib/api";
+import { MAX_CHART_TOKENS, watchlistLabels } from "@/lib/chart";
+import { errorMessage } from "@/lib/errors";
+import type {
+  SavedJsonStrategy,
+  SaveJsonStrategyInput,
+} from "@/lib/saved-strategies";
+import { aggregateSeries, TIMEFRAME_CONFIG, type Timeframe } from "@/lib/timeframes";
+import { useLivePrices } from "@/lib/use-live-prices";
+import type {
+  HistorySeries,
+  TokenMeta,
+  Prediction,
+  ScanResult,
+  Signal,
+  WatchAddress,
+  WatchRule,
+} from "@/lib/types";
+
+export const PRIVY_READY_TIMEOUT_MS = 10_000;
 
 export default function App() {
+  const { ready, authenticated, login, logout, user, getAccessToken } = usePrivy();
+  const [initTimedOut, setInitTimedOut] = useState(false);
+
+  useEffect(() => {
+    if (ready) {
+      setInitTimedOut(false);
+      return;
+    }
+    const timer = window.setTimeout(
+      () => setInitTimedOut(true),
+      PRIVY_READY_TIMEOUT_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [ready]);
+
+  if (!ready) {
+    return initTimedOut ? <InitProblem /> : <Loading />;
+  }
+  if (!authenticated) {
+    return <SignIn onLogin={login} />;
+  }
+  return <Dashboard user={user} onLogout={logout} getToken={getAccessToken} />;
+}
+
+function Dashboard({
+  user,
+  onLogout,
+  getToken,
+}: {
+  user: User | null;
+  onLogout: () => void;
+  getToken: () => Promise<string | null>;
+}) {
+  const [addresses, setAddresses] = useState<WatchAddress[]>([]);
+  const [rules, setRules] = useState<WatchRule[]>([]);
+  const [signals, setSignals] = useState<Signal[]>([]);
+  const [scanResult, setScanResult] = useState<ScanResult | null>(null);
+  const [scanAddress, setScanAddress] = useState("");
+  const [telegramUrl, setTelegramUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [scanPending, setScanPending] = useState(false);
+  const [actionPending, setActionPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [tokenOpen, setTokenOpen] = useState(false);
+  const [jsonStrategies, setJsonStrategies] = useState<SavedJsonStrategy[]>([]);
+  const [strategyOpen, setStrategyOpen] = useState(false);
+  const [predictionOpen, setPredictionOpen] = useState(false);
+  const [predictions, setPredictions] = useState<Prediction[]>([]);
+  const [timeframe, setTimeframe] = useState<Timeframe>("1m");
+  const [chartInfoOpen, setChartInfoOpen] = useState(false);
+  const [telegramOpen, setTelegramOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [manageTab, setManageTab] = useState<ManageTab>("watchlist");
+  const [history, setHistory] = useState<HistorySeries[]>([]);
+  const [historyPending, setHistoryPending] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+
+  async function handleSaveJsonStrategy(input: SaveJsonStrategyInput) {
+    const token = await requireToken();
+    const { config } = await api.createStrategyConfig(token, input);
+    setJsonStrategies((previous) => [config, ...previous]);
+    setStrategyOpen(false);
+  }
+
+  async function handleDeleteJsonStrategy(id: string) {
+    setActionPending(true);
+    setError(null);
+    try {
+      const token = await requireToken();
+      await api.deleteStrategyConfig(token, id);
+      setJsonStrategies((previous) =>
+        previous.filter((item) => item.id !== id),
+      );
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  const requireToken = useCallback(async () => {
+    const token = await getToken();
+    if (!token) {
+      throw new Error("Session expired. Sign in again.");
+    }
+    return token;
+  }, [getToken]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const token = await requireToken();
+        const data = await api.strategyConfigs(token);
+        if (active) setJsonStrategies(data.configs);
+      } catch (caught) {
+        if (active) {
+          setJsonStrategies([]);
+          setError(errorMessage(caught));
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [requireToken]);
+
+  const loadStrategyHistory = useCallback(
+    async (address: string) => {
+      const token = await requireToken();
+      const result = await api.history(token, [address], "hour", 24);
+      return result.series[0]?.points ?? [];
+    },
+    [requireToken],
+  );
+
+  const loadBacktestHistory = useCallback(
+    async (address: string) => {
+      const token = await requireToken();
+      const result = await api.history(token, [address], "hour", 168);
+      const series = result.series[0];
+      return {
+        points: series?.points ?? [],
+        reserveUsd: series?.reserve_usd ?? null,
+      };
+    },
+    [requireToken],
+  );
+
+  const live = useLivePrices(
+    addresses.slice(0, MAX_CHART_TOKENS).map((item) => item.address),
+    requireToken,
+  );
+
+  const load = useCallback(async () => {
+    const token = await requireToken();
+    await api.me(token);
+    const [addressRows, ruleRows, signalRows, predictionRows] =
+      await Promise.all([
+        api.addresses(token),
+        api.rules(token),
+        api.signals(token),
+        api.predictions(token),
+      ]);
+    setAddresses(addressRows.addresses);
+    setRules(ruleRows.rules);
+    setSignals(signalRows.signals);
+    setPredictions(predictionRows.predictions);
+  }, [requireToken]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        await load();
+      } catch (caught) {
+        if (active) {
+          setError(errorMessage(caught));
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [load]);
+
+  useEffect(() => {
+    if (addresses.length === 0) {
+      setHistory([]);
+      setHistoryError(null);
+      setHistoryPending(false);
+      return;
+    }
+
+    let active = true;
+    let timer: ReturnType<typeof setInterval> | null = null;
+
+    const config = TIMEFRAME_CONFIG[timeframe];
+
+    const loadHistory = async () => {
+      if (!active) {
+        return;
+      }
+      setHistoryPending(true);
+      setHistoryError(null);
+      try {
+        const token = await requireToken();
+        const result = await api.history(
+          token,
+          addresses.slice(0, MAX_CHART_TOKENS).map((item) => item.address),
+          config.api,
+          config.limit,
+        );
+        if (!active) {
+          return;
+        }
+        setHistory(
+          config.aggregate > 1
+            ? aggregateSeries(result.series, config.aggregate)
+            : result.series,
+        );
+        if (result.errors.length > 0) {
+          setHistoryError(
+            `${result.errors.length} token${
+              result.errors.length === 1 ? "" : "s"
+            } have no chart data yet.`,
+          );
+        }
+      } catch (caught) {
+        if (active) {
+          setHistoryError(errorMessage(caught));
+        }
+      } finally {
+        if (active) {
+          setHistoryPending(false);
+        }
+      }
+    };
+
+    void loadHistory();
+    if (timeframe === "1m") {
+      timer = setInterval(() => {
+        void loadHistory();
+      }, 60_000);
+    }
+
+    return () => {
+      active = false;
+      if (timer) {
+        clearInterval(timer);
+      }
+    };
+  }, [addresses, timeframe, requireToken]);
+
+  const chartLabels = useMemo(() => watchlistLabels(addresses), [addresses]);
+  const latestPrices = useMemo(() => {
+    const prices: Record<string, number | null> = {};
+    for (const item of history) {
+      prices[item.address] = item.points.at(-1)?.close ?? null;
+    }
+    for (const [address, livePrice] of Object.entries(live.prices)) {
+      prices[address] = livePrice.price;
+    }
+    return prices;
+  }, [history, live.prices]);
+
+  const tokenMeta = useMemo(() => {
+    const map: Record<string, TokenMeta> = {};
+    for (const item of addresses) {
+      map[item.address] = { name: item.label ?? null, symbol: null, image: null };
+    }
+    for (const item of history) {
+      map[item.address] = {
+        name: item.name ?? map[item.address]?.name ?? null,
+        symbol: item.symbol ?? null,
+        image: item.image ?? null,
+      };
+    }
+    return map;
+  }, [addresses, history]);
+
+
+  async function handleScan(address: string) {
+    const value = address.trim();
+    if (!value) {
+      return;
+    }
+    setScanPending(true);
+    setError(null);
+    try {
+      const token = await requireToken();
+      setScanResult(await api.scan(token, value));
+      setScanAddress(value);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setScanPending(false);
+    }
+  }
+
+  function handleScanSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void handleScan(scanAddress);
+  }
+
+  async function handleAdd(input: string[]) {
+    const unique = [...new Set(input)];
+    const existing = new Set(addresses.map((item) => item.address));
+    const fresh = unique.filter((address) => !existing.has(address));
+    const remaining = Math.max(0, MAX_CHART_TOKENS - addresses.length);
+    if (fresh.length > remaining) {
+      setError(
+        `The chart supports ${MAX_CHART_TOKENS} tokens. Remove one before adding more.`,
+      );
+      return;
+    }
+    const mints = fresh;
+    if (mints.length === 0) {
+      return;
+    }
+
+    setActionPending(true);
+    setError(null);
+    try {
+      const token = await requireToken();
+      const results = await Promise.allSettled(
+        mints.map((address) => api.addAddress(token, { address })),
+      );
+      const failed = results.filter(
+        (result): result is PromiseRejectedResult =>
+          result.status === "rejected",
+      );
+      await load();
+      if (failed.length > 0) {
+        setError(
+          `${failed.length} of ${mints.length} token${
+            mints.length === 1 ? "" : "s"
+          } could not be added: ${errorMessage(failed[0].reason)}`,
+        );
+      }
+      if (mints.length === 1 && failed.length === 0) {
+        await handleScan(mints[0]);
+      }
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function handleCreateRule(input: CreateRuleInput) {
+    setActionPending(true);
+    setError(null);
+    try {
+      const token = await requireToken();
+      const targets =
+        input.addresses && input.addresses.length > 0
+          ? input.addresses
+          : [input.address];
+      const results = await Promise.all(
+        targets.map((address) =>
+          api.createRule(token, {
+            address,
+            conditions: input.conditions,
+            intervalSecs: input.intervalSecs,
+            telegramEnabled: input.telegramEnabled,
+          }),
+        ),
+      );
+      setRules((current) => [
+        ...results.map((result) => result.rule),
+        ...current,
+      ]);
+      setStrategyOpen(false);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function previewStrategy(input: CreateRuleInput) {
+    const token = await requireToken();
+    const { decision } = await api.previewDecision(token, {
+      kind: "strategy",
+      address: input.address,
+      conditions: input.conditions,
+      intervalSecs: input.intervalSecs,
+    });
+    return decision;
+  }
+
+  async function previewPrediction(input: CreatePredictionInput) {
+    const token = await requireToken();
+    const { decision } = await api.previewDecision(token, {
+      kind: "prediction",
+      address: input.address,
+      direction: input.direction,
+      targetPrice: input.targetPrice,
+      horizonHours: input.horizonHours,
+    });
+    return decision;
+  }
+
+  async function handleCreatePrediction(input: CreatePredictionInput) {
+    setActionPending(true);
+    setError(null);
+    try {
+      const token = await requireToken();
+      const { prediction } = await api.createPrediction(token, input);
+      setPredictions((current) => [prediction, ...current]);
+      setPredictionOpen(false);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function handleUpdateRule(id: string, input: CreateRuleInput) {
+    setActionPending(true);
+    setError(null);
+    try {
+      const token = await requireToken();
+      const { rule: updatedRule } = await api.updateRule(token, id, input);
+      setRules((current) =>
+        current.map((rule) => (rule.id === updatedRule.id ? updatedRule : rule)),
+      );
+      setStrategyOpen(false);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function handleDeleteRule(id: string) {
+    setActionPending(true);
+    setError(null);
+    try {
+      const token = await requireToken();
+      await api.deleteRule(token, id);
+      setRules((current) => current.filter((rule) => rule.id !== id));
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function handleDeleteAddress(id: string) {
+    setActionPending(true);
+    setError(null);
+    try {
+      const token = await requireToken();
+      await api.deleteAddress(token, id);
+      await load();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function handleTelegram() {
+    setActionPending(true);
+    setError(null);
+    try {
+      const token = await requireToken();
+      const link = await api.telegramLink(token);
+      setTelegramUrl(link.url);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  function handleWatch() {
+    if (!scanResult) {
+      return;
+    }
+    void handleAdd([scanResult.evidence.address]);
+  }
+
+  const identity = user?.email?.address ?? user?.wallet?.address ?? "Signed in";
+
+  function openManage(tab: ManageTab) {
+    setManageTab(tab);
+    setManageOpen(true);
+  }
+
   return (
-    <main className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-6 py-12 sm:py-16">
-        <header className="flex flex-col gap-5">
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-xs font-semibold tracking-[0.28em] text-muted-foreground uppercase">
-              ThePasar
-            </span>
-            <Badge variant="outline" className="font-mono text-[10px] tracking-widest uppercase">
-              edge price rules
-            </Badge>
+    <div className="min-h-screen">
+      <header className="fixed inset-x-0 top-0 z-[60] border-b border-border/70 bg-background/80 backdrop-blur">
+        <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-6">
+          <div className="flex items-center gap-6">
+            <span className="text-sm font-semibold tracking-tight">Pasar Watch</span>
+            <nav className="hidden items-center gap-1 sm:flex">
+              {[
+                ["watchlist", "Watchlist"],
+                ["strategies", "Strategies"],
+                ["signals", "Signals"],
+                ["predictions", "Predictions"],
+              ].map(([tab, label]) => (
+                <Button
+                  key={tab}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => openManage(tab as ManageTab)}
+                >
+                  <span className="text-muted-foreground">{label}</span>
+                </Button>
+              ))}
+            </nav>
           </div>
-          <h1 className="max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
-            Rules that watch the market while nothing is running.
-          </h1>
-          <p className="max-w-2xl text-base text-pretty text-muted-foreground sm:text-lg">
-            CoinGecko snapshots are normalized in Rust, evaluated with user-owned JSON, and
-            monitored by a sleeping Durable Object that wakes only when it must.
-          </p>
-        </header>
+          <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="sm:hidden"
+              onClick={() => openManage("watchlist")}
+            >
+              <LayoutList className="size-4" />
+              <span className="sr-only">Manage</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label={chartInfoOpen ? "Close chart details" : "Open chart details"}
+              onClick={() => setChartInfoOpen((open) => !open)}
+            >
+              {chartInfoOpen ? (
+                <PanelRightClose className="size-4" />
+              ) : (
+                <PanelRightOpen className="size-4" />
+              )}
+            </Button>
+            <AddMenu
+              onToken={() => setTokenOpen(true)}
+              onStrategy={() => setStrategyOpen(true)}
+              onPrediction={() => setPredictionOpen(true)}
+            />
+            <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="gap-2">
+                <span className="hidden max-w-[12rem] truncate text-xs text-muted-foreground sm:block">
+                  {identity}
+                </span>
+                <span className="flex size-7 items-center justify-center rounded-full bg-muted text-xs font-semibold uppercase">
+                  {identity.slice(0, 1)}
+                </span>
+                <ChevronDown className="size-3.5 text-muted-foreground" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel className="truncate text-xs font-normal text-muted-foreground">
+                {identity}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setTelegramOpen(true)}>
+                <Send className="size-4" />
+                Telegram alerts
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={onLogout}>
+                <LogOut className="size-4" />
+                Sign out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          </div>
+        </div>
+      </header>
 
-        <RulePlayground />
+      <main className="h-dvh overflow-hidden">
+        <section
+          aria-labelledby="chart-title"
+          className="fixed inset-0 z-0 h-dvh w-full bg-background"
+        >
+          <PriceChart
+            series={history}
+            labels={chartLabels}
+            timeframe={timeframe}
+            onTimeframeChange={setTimeframe}
+            loading={loading}
+            refreshing={historyPending}
+            error={error}
+            note={historyError}
+            strategies={rules}
+            jsonStrategies={jsonStrategies}
+            livePrices={live.prices}
+            liveConnected={live.connected}
+            infoOpen={chartInfoOpen}
+            onInfoOpenChange={setChartInfoOpen}
+          />
 
-        <section className="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
-          {FACTS.map((fact) => (
-            <div key={fact.label} className="bg-card px-5 py-4">
-              <dt className="text-xs tracking-wide text-muted-foreground uppercase">
-                {fact.label}
-              </dt>
-              <dd className="mt-1 font-mono text-sm">{fact.value}</dd>
-            </div>
-          ))}
         </section>
 
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-6 text-xs text-muted-foreground">
-          <span>
-            API: <code className="font-mono">POST /api/price/evaluate</code>
-          </span>
-          <span>
-            Monorepo: <code className="font-mono">apps/api</code> ·{" "}
-            <code className="font-mono">apps/web</code>
-          </span>
-        </footer>
+      </main>
+
+
+      <Dialog open={telegramOpen} onOpenChange={setTelegramOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Telegram alerts</DialogTitle>
+            <DialogDescription>
+              Link your chat once. Strategy and watch-rule alerts then arrive in Telegram.
+            </DialogDescription>
+          </DialogHeader>
+          <TelegramCard
+            onLink={() => void handleTelegram()}
+            url={telegramUrl}
+            pending={actionPending}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <ManageSheet
+        open={manageOpen}
+        onOpenChange={setManageOpen}
+        tab={manageTab}
+        onTabChange={setManageTab}
+        addresses={addresses}
+        loading={loading}
+        signals={signals}
+        rules={rules}
+        jsonStrategies={jsonStrategies}
+        onDeleteJsonStrategy={(id) => void handleDeleteJsonStrategy(id)}
+        predictions={predictions}
+        prices={latestPrices}
+        meta={tokenMeta}
+        pending={actionPending}
+        scanAddress={scanAddress}
+        onScanAddressChange={setScanAddress}
+        scanPending={scanPending}
+        scanResult={scanResult}
+        onScanSubmit={handleScanSubmit}
+        onScan={handleScan}
+        onWatch={handleWatch}
+        onDeleteAddress={(id) => void handleDeleteAddress(id)}
+        onDeleteRule={(id) => void handleDeleteRule(id)}
+        onAddStrategy={() => setStrategyOpen(true)}
+        onAddPrediction={() => setPredictionOpen(true)}
+      />
+
+      <TokenDialog
+        open={tokenOpen}
+        onOpenChange={setTokenOpen}
+        addresses={addresses}
+        pending={actionPending}
+        onAdd={(address) => void handleAdd([address])}
+        onPaste={async (mints) => {
+          await handleAdd(mints);
+          setTokenOpen(false);
+        }}
+        onRemove={(id) => void handleDeleteAddress(id)}
+        loadRecommendations={async () => {
+          const token = await requireToken();
+          return api.recommendations(token);
+        }}
+      />
+      <StrategyDialog
+        open={strategyOpen}
+        onOpenChange={setStrategyOpen}
+        addresses={addresses}
+        rules={rules}
+        meta={tokenMeta}
+        onCreate={handleCreateRule}
+        onUpdate={handleUpdateRule}
+        onDelete={(id) => void handleDeleteRule(id)}
+        onPreview={previewStrategy}
+        loadHistory={loadStrategyHistory}
+        loadBacktestHistory={loadBacktestHistory}
+        savedJsonStrategies={jsonStrategies}
+        onSaveJsonStrategy={handleSaveJsonStrategy}
+        onDeleteJsonStrategy={handleDeleteJsonStrategy}
+        pending={actionPending}
+      />
+      <PredictionDialog
+        open={predictionOpen}
+        onOpenChange={setPredictionOpen}
+        addresses={addresses}
+        onCreate={handleCreatePrediction}
+        onPreview={previewPrediction}
+        pending={actionPending}
+      />
+    </div>
+  );
+}
+
+function Loading() {
+  return (
+    <main className="grid min-h-screen place-items-center">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Spinner />
+        Opening Pasar Watch…
+      </div>
+    </main>
+  );
+}
+
+function InitProblem() {
+  const insecure =
+    typeof window !== "undefined" && !window.isSecureContext;
+
+  function reload() {
+    window.location.reload();
+  }
+
+  function resetSignIn() {
+    try {
+      for (const key of Object.keys(window.localStorage)) {
+        if (key.startsWith("privy:")) {
+          window.localStorage.removeItem(key);
+        }
+      }
+    } catch {
+      // Storage is blocked; the reload below is still the best next step.
+    }
+    window.location.reload();
+  }
+
+  return (
+    <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-6">
+      <p className="text-sm text-primary">Pasar Watch</p>
+      <h1 className="mt-3 text-2xl font-semibold tracking-tight">
+        Sign-in could not start
+      </h1>
+      <Alert variant="destructive" className="mt-3">
+        <AlertTitle>Privy did not finish loading</AlertTitle>
+        <AlertDescription>
+          {insecure
+            ? "This page is not on HTTPS or localhost, so secure sign-in cannot start. Open the deployed HTTPS URL instead."
+            : "Allow auth.privy.io and site storage in this browser, then retry."}
+        </AlertDescription>
+      </Alert>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Button type="button" onClick={reload}>
+          Reload
+        </Button>
+        <Button type="button" variant="outline" onClick={resetSignIn}>
+          Reset sign-in
+        </Button>
       </div>
     </main>
   );
