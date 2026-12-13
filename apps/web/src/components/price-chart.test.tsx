@@ -156,7 +156,7 @@ describe("PriceChart", () => {
       results: [],
       createdAt: "2026-12-13T00:00:00.000Z",
     };
-    render(
+    const { rerender } = render(
       <div style={{ height: 400 }}>
         <PriceChart
           series={SERIES}
@@ -164,6 +164,8 @@ describe("PriceChart", () => {
           timeframe="5m"
           onTimeframeChange={vi.fn()}
           jsonStrategies={[saved]}
+          infoOpen={false}
+          onInfoOpenChange={vi.fn()}
         />
       </div>,
     );
@@ -171,6 +173,23 @@ describe("PriceChart", () => {
     expect(
       screen.getByText(/Saved JSON strategy on 1 token not in the watchlist/i),
     ).toBeInTheDocument();
+
+    rerender(
+      <div style={{ height: 400 }}>
+        <PriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          jsonStrategies={[saved]}
+          infoOpen
+          onInfoOpenChange={vi.fn()}
+        />
+      </div>,
+    );
+    expect(
+      screen.getAllByText(/Saved JSON strategy on 1 token not in the watchlist/i),
+    ).toHaveLength(1);
   });
 
   it("labels a non-price strategy band with its metric", () => {

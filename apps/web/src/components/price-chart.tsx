@@ -372,9 +372,13 @@ function PriceChartComponent({
     () =>
       prepared
         .flatMap((item) => {
-          const lastRow = [...data]
-            .reverse()
-            .find((row) => typeof row[item.key] === "number");
+          let lastRow: (typeof data)[number] | undefined;
+          for (let index = data.length - 1; index >= 0; index -= 1) {
+            if (typeof data[index][item.key] === "number") {
+              lastRow = data[index];
+              break;
+            }
+          }
           if (!lastRow) return [];
           const livePrice = livePrices[item.address]?.price;
           return [
@@ -674,13 +678,6 @@ function PriceChartComponent({
                 Saved strategy on {missingTokens.length} token
                 {missingTokens.length === 1 ? "" : "s"} not in the watchlist;
                 add the token to draw its band.
-              </p>
-            ) : null}
-            {missingJsonTokens.length > 0 ? (
-              <p className="text-xs text-muted-foreground">
-                Saved JSON strategy on {missingJsonTokens.length} token
-                {missingJsonTokens.length === 1 ? "" : "s"} not in the
-                watchlist; add the token to draw its band.
               </p>
             ) : null}
             {outsideRange.length > 0 ? (
@@ -1093,12 +1090,6 @@ function PriceChartComponent({
                   </label>
                 );
               })}
-              {missingJsonTokens.length > 0 ? (
-                <p className="w-full text-[10px] text-muted-foreground">
-                  Saved JSON strategy on {missingJsonTokens.length} token
-                  {missingJsonTokens.length === 1 ? "" : "s"} not in the watchlist.
-                </p>
-              ) : null}
             </div>
             <div
               className="flex shrink-0 items-center gap-1.5"
@@ -1137,6 +1128,12 @@ function PriceChartComponent({
               </Button>
             </div>
           </div>
+          {missingJsonTokens.length > 0 ? (
+            <p className="border-t border-border/40 px-3 py-1 text-[10px] text-muted-foreground">
+              Saved JSON strategy on {missingJsonTokens.length} token
+              {missingJsonTokens.length === 1 ? "" : "s"} not in the watchlist.
+            </p>
+          ) : null}
           <p className="border-t border-border/40 px-3 py-1 font-mono text-[9px] text-muted-foreground">
             Data by Coingecko API. Verdicts and scores are ThePasar's, not
             Coingecko's.

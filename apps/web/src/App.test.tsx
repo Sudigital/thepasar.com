@@ -86,6 +86,13 @@ describe("App", () => {
       screen.getByRole("button", { name: /pasar watch/i }),
     ).toBeInTheDocument();
     expect(screen.getByText("trader@example.com")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chart" })).toHaveAttribute(
+      "data-active",
+      "true",
+    );
+    expect(
+      screen.getByRole("button", { name: "Watchlist" }),
+    ).toHaveAttribute("data-active", "false");
   });
 
   it("opens the chosen Manage tab and returns to the chart", () => {
@@ -113,6 +120,33 @@ describe("App", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Chart" }));
     expect(onOverview).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks the active nav item", () => {
+    render(
+      <SidebarProvider>
+        <AppSidebar
+          identity="trader@example.com"
+          activeTab="watchlist"
+          signalCount={0}
+          onOverview={vi.fn()}
+          onNavigate={vi.fn()}
+          onAddToken={vi.fn()}
+          onAddStrategy={vi.fn()}
+          onAddPrediction={vi.fn()}
+          onTelegram={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      </SidebarProvider>,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Watchlist" }),
+    ).toHaveAttribute("data-active", "true");
+    expect(screen.getByRole("button", { name: "Chart" })).toHaveAttribute(
+      "data-active",
+      "false",
+    );
   });
 
   it("shows the Add actions from the workspace menu", async () => {

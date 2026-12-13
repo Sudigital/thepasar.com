@@ -42,7 +42,7 @@ function DiagramNode({
   return (
     <article
       className={cn(
-        "relative z-10 w-full min-w-0 rounded-lg border border-border/80 bg-[#0b1713]/95 p-3 text-left break-words shadow-[0_10px_30px_rgba(0,0,0,0.25)] backdrop-blur transition-colors duration-200 hover:border-border",
+        "relative z-10 w-full min-w-0 rounded-lg border border-border/80 bg-console-card/95 p-3 text-left break-words shadow-[0_10px_30px_rgba(0,0,0,0.25)] backdrop-blur transition-colors duration-200 hover:border-border",
         className,
       )}
     >
@@ -97,7 +97,7 @@ function PrivyNode({
   return (
     <article
       className={cn(
-        "relative z-10 w-full min-w-0 rounded-xl border border-primary/50 bg-[#0b1713] p-3 text-center shadow-[0_0_60px_-24px_var(--primary)]",
+        "relative z-10 w-full min-w-0 rounded-xl border border-primary/50 bg-console-card p-3 text-center shadow-[0_0_60px_-24px_var(--primary)]",
         className,
       )}
     >
@@ -273,8 +273,8 @@ export function SignIn({ onLogin }: { onLogin: () => void }) {
             variant="outline"
             className="gap-1.5 font-mono text-[9px] tracking-[0.12em] uppercase"
           >
-            <span className="size-1.5 animate-pulse rounded-full bg-[var(--verdict-ok)]" />
-            Live · Coingecko
+            <span className="size-1.5 rounded-full bg-[var(--muted-foreground)]" />
+            Coingecko data
           </Badge>
           <Badge
             variant="outline"
@@ -288,7 +288,7 @@ export function SignIn({ onLogin }: { onLogin: () => void }) {
       </header>
 
       <div className="relative z-10 flex min-h-0 w-full flex-1 p-3 sm:p-4 xl:p-6">
-        <section className="relative flex min-h-0 w-full max-w-[1440px] flex-1 flex-col overflow-visible rounded-2xl border border-border/70 bg-[#06100d] shadow-[0_24px_80px_rgba(0,0,0,0.35)] xl:mx-auto xl:overflow-hidden">
+        <section className="relative flex min-h-0 w-full max-w-[1440px] flex-1 flex-col overflow-visible rounded-2xl border border-border/70 bg-console shadow-[0_24px_80px_rgba(0,0,0,0.35)] xl:mx-auto xl:overflow-hidden">
         <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-4 py-2">
           <span className="flex items-center gap-2 font-mono text-[9px] font-bold tracking-[0.16em] uppercase text-muted-foreground">
             <span className="size-1.5 rounded-full bg-[var(--chart-3)]" />
@@ -302,7 +302,7 @@ export function SignIn({ onLogin }: { onLogin: () => void }) {
         <div className="relative grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
           <div className="canvas-grid pointer-events-none absolute inset-0" />
 
-          <div className="relative z-10 flex min-h-0 min-w-0 flex-col justify-center gap-5 border-b border-border/60 px-6 py-8 xl:border-r xl:border-b-0 xl:px-8 xl:px-10">
+          <div className="relative z-10 flex min-h-0 min-w-0 flex-col justify-center gap-5 border-b border-border/60 px-6 py-8 xl:border-r xl:border-b-0 xl:px-10">
             <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-primary uppercase">
               Solana long-tail markets
             </p>
@@ -326,9 +326,8 @@ export function SignIn({ onLogin }: { onLogin: () => void }) {
               <p className="font-mono text-[9px] font-bold tracking-[0.16em] text-muted-foreground uppercase">
                 Evidence map
               </p>
-              <span className="flex items-center gap-1.5 font-mono text-[9px] tracking-[0.12em] text-muted-foreground uppercase">
-                <span className="size-1.5 animate-pulse rounded-full bg-[var(--verdict-ok)]" />
-                Live
+              <span className="font-mono text-[9px] tracking-[0.12em] text-muted-foreground uppercase">
+                Schematic
               </span>
             </div>
 
@@ -421,7 +420,7 @@ export function SignIn({ onLogin }: { onLogin: () => void }) {
               </svg>
 
               <div className="pointer-events-none absolute top-[15%] right-[0.5%] bottom-[4%] left-[18%] hidden rounded-xl border border-dashed border-border/70 xl:block">
-                <span className="absolute -top-2 right-3 bg-[#06100d] px-1 font-mono text-[9px] tracking-[0.14em] text-muted-foreground uppercase">
+                <span className="absolute -top-2 right-3 bg-console px-1 font-mono text-[9px] tracking-[0.14em] text-muted-foreground uppercase">
                   ThePasar safety core
                 </span>
               </div>
