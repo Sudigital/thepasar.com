@@ -375,6 +375,74 @@ impl PriceClient {
         }))
     }
 
+    /// Build a chat-style AI brief from the visible chart snapshot.
+    /// Falls back to a deterministic local brief when OpenAI is absent or fails.
+    pub async fn fetch_chart_brief(
+        &self,
+        openai_key: Option<&str>,
+        snapshot: Value,
+    ) -> Result<Value> {
+        if let Some(key) = openai_key {
+            if let Ok(brief) = self.brief_with_ai(key, &snapshot).await {
+                return Ok(brief);
+            }
+        }
+        Ok(local_chart_brief(&snapshot, now_unix()))
+    }
+
+    async fn brief_with_ai(&self, key: &str, snapshot: &Value) -> Result<Value> {
+        let prompt = format!(
+            "You are Pasar's chart analyst. Write a concise research chat from the snapshot only. \
+             Do not use any digits in title or body. Do not mention prices, percentages, scores, counts, dates, timeframes, or forecast magnitudes; the server appends exact facts. Do not give financial advice or trade instructions. \
+             Return JSON: {{\"messages\":[{{\"stance\":\"buy|watch|review|reduce-risk|no-action\",\
+             \"tokenAddress\":\"<mint or null>\",\"title\":\"<max 80 chars>\",\"body\":\"<max 280 chars>\",\
+             \"actions\":[{{\"kind\":\"add_rule|add_prediction|open_token\"}}]}}]}}. \
+             At most 7 messages. Prefer one overall message then the most important tokens. \
+             tokenAddress must be one of the snapshot addresses or null. Use only these action kinds. \
+             Snapshot: {}",
+            serde_json::to_string(snapshot)?
+        );
+        let body = json!({
+            "model": "gpt-4o-mini",
+            "temperature": 0.25,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": "You write short, evidence-based Solana research chat. You never invent metrics and never instruct trades."},
+                {"role": "user", "content": prompt}
+            ]
+        });
+        let auth = format!("Bearer {key}");
+        let response = self
+            .fetch_external_post(
+                "https://api.openai.com/v1/chat/completions",
+                &[("authorization", auth.as_str())],
+                &body.to_string(),
+            )
+            .await?;
+        let content = response
+            .pointer("/choices/0/message/content")
+            .and_then(Value::as_str)
+            .ok_or_else(|| Error::RustError("OpenAI returned no content".to_owned()))?;
+        let parsed: Value = serde_json::from_str(content)
+            .map_err(|err| Error::RustError(format!("OpenAI JSON: {err}")))?;
+        let messages = normalize_brief_messages(parsed.get("messages"), snapshot);
+        if messages.is_empty() {
+            return Err(Error::RustError(
+                "OpenAI returned no usable messages".to_owned(),
+            ));
+        }
+        if !brief_messages_have_no_digits(&messages) {
+            return Err(Error::RustError(
+                "OpenAI used a digit despite the qualitative-only instruction".to_owned(),
+            ));
+        }
+        Ok(json!({
+            "source": "ai",
+            "generatedAt": now_unix(),
+            "messages": messages,
+        }))
+    }
+
     async fn rank_with_ai(&self, key: &str, candidates: &[Candidate]) -> Result<Vec<Candidate>> {
         let input: Vec<Value> = candidates
             .iter()
@@ -619,9 +687,306 @@ fn truncate(text: &str, max_chars: usize) -> String {
     truncated
 }
 
+fn brief_messages_have_no_digits(messages: &[Value]) -> bool {
+    messages.iter().all(|message| {
+        ["title", "body"].iter().all(|key| {
+            message
+                .get(*key)
+                .and_then(Value::as_str)
+                .map(|text| !text.chars().any(|character| character.is_ascii_digit()))
+                .unwrap_or(true)
+        })
+    })
+}
+
+fn allowed_addresses(snapshot: &Value) -> Vec<String> {
+    snapshot
+        .get("tokens")
+        .and_then(Value::as_array)
+        .map(|tokens| {
+            tokens
+                .iter()
+                .filter_map(|token| token.get("address").and_then(Value::as_str))
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn brief_text(value: Option<&Value>, max: usize) -> Option<String> {
+    value
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(|text| text.chars().take(max).collect())
+}
+
+fn brief_number(value: Option<&Value>) -> Option<f64> {
+    match value? {
+        Value::Number(number) => number.as_f64(),
+        Value::String(text) => text.parse().ok(),
+        _ => None,
+    }
+}
+
+fn brief_stance(value: Option<&Value>) -> &'static str {
+    match value.and_then(Value::as_str) {
+        Some("buy") => "buy",
+        Some("watch") => "watch",
+        Some("review") => "review",
+        Some("reduce-risk") => "reduce-risk",
+        _ => "no-action",
+    }
+}
+
+fn brief_actions(value: Option<&Value>, address: Option<&str>) -> Vec<Value> {
+    let mut actions = Vec::new();
+    let Some(items) = value.and_then(Value::as_array) else {
+        return actions;
+    };
+    for item in items {
+        let Some(kind) = item.get("kind").and_then(Value::as_str) else {
+            continue;
+        };
+        let label = match kind {
+            "add_rule" => "Add rule",
+            "add_prediction" => "Add prediction",
+            "open_token" => "Open token",
+            _ => continue,
+        };
+        if actions
+            .iter()
+            .any(|action| action.get("kind").and_then(Value::as_str) == Some(kind))
+        {
+            continue;
+        }
+        actions.push(json!({
+            "kind": kind,
+            "label": label,
+            "address": address,
+        }));
+        if actions.len() >= 3 {
+            break;
+        }
+    }
+    actions
+}
+
+fn normalize_brief_messages(raw: Option<&Value>, snapshot: &Value) -> Vec<Value> {
+    let addresses = allowed_addresses(snapshot);
+    let Some(items) = raw.and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut messages = Vec::new();
+    for (index, item) in items.iter().take(7).enumerate() {
+        let Some(title) = brief_text(item.get("title"), 80) else {
+            continue;
+        };
+        let Some(body) = brief_text(item.get("body"), 280) else {
+            continue;
+        };
+        let address = item
+            .get("tokenAddress")
+            .and_then(Value::as_str)
+            .filter(|address| addresses.iter().any(|candidate| candidate == address))
+            .map(str::to_owned);
+        messages.push(json!({
+            "id": format!("ai-{index}"),
+            "role": "assistant",
+            "stance": brief_stance(item.get("stance")),
+            "tokenAddress": address,
+            "title": title,
+            "body": body,
+            "actions": brief_actions(item.get("actions"), address.as_deref()),
+        }));
+    }
+    messages
+}
+
+fn local_chart_brief(snapshot: &Value, now: u64) -> Value {
+    let tokens = snapshot
+        .get("tokens")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut messages = Vec::new();
+    let movers: Vec<String> = tokens
+        .iter()
+        .take(6)
+        .filter_map(|token| {
+            let symbol = token
+                .get("symbol")
+                .and_then(Value::as_str)
+                .filter(|value| !value.is_empty())
+                .unwrap_or("Token");
+            let change = brief_number(token.get("changePct"))?;
+            Some(format!("{symbol} {:+.2}%", change))
+        })
+        .collect();
+    messages.push(json!({
+        "id": "local-overall",
+        "role": "assistant",
+        "stance": "review",
+        "tokenAddress": null,
+        "title": "Local chart summary",
+        "body": if movers.is_empty() {
+            "No visible token snapshot yet.".to_owned()
+        } else {
+            format!("Visible movers: {}. This is a local summary because the AI brief is unavailable.", movers.join(" · "))
+        },
+        "actions": [],
+    }));
+    for (index, token) in tokens.iter().take(6).enumerate() {
+        let symbol = token
+            .get("symbol")
+            .and_then(Value::as_str)
+            .filter(|value| !value.is_empty())
+            .unwrap_or("Token");
+        let address = token.get("address").and_then(Value::as_str);
+        let change = brief_number(token.get("changePct"));
+        let forecast = token.get("forecast");
+        let expected = brief_number(forecast.and_then(|value| value.get("expectedMovePct")));
+        let regime = brief_text(forecast.and_then(|value| value.get("regime")), 32)
+            .unwrap_or_else(|| "ranging".to_owned());
+        let strategy = token.get("strategy");
+        let prediction = token.get("prediction");
+        let prediction_status = prediction
+            .and_then(|value| value.get("status"))
+            .and_then(Value::as_str)
+            .unwrap_or("none");
+        let signal = token.get("signal");
+        let signal_action = signal
+            .and_then(|value| value.get("action"))
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let stance = match signal_action {
+            "Buy" => "buy",
+            "Avoid" => "reduce-risk",
+            "Watch" => "review",
+            _ if change.is_some_and(|value| value <= -2.0) || prediction_status == "Missed" => {
+                "reduce-risk"
+            }
+            _ if strategy.is_some() || predicted_move(expected) => "watch",
+            _ => "no-action",
+        };
+        let mut body = format!(
+            "Price {} · chart {:+.2}% · forecast {} ({}).",
+            brief_text(token.get("priceLabel"), 32).unwrap_or_else(|| "n/a".to_owned()),
+            change.unwrap_or(0.0),
+            expected.map_or_else(|| "n/a".to_owned(), |value| format!("{value:+.2}%")),
+            regime,
+        );
+        if let Some(strategy) = strategy {
+            if let Some(name) = brief_text(strategy.get("name"), 48) {
+                body.push_str(&format!(" Strategy: {name}."));
+            }
+        }
+        if prediction.is_some() {
+            body.push_str(&format!(" Prediction: {prediction_status}."));
+        }
+        if let Some(score) = signal
+            .and_then(|value| value.get("score"))
+            .and_then(Value::as_u64)
+        {
+            body.push_str(&format!(" Signal {signal_action} {score}/100."));
+        }
+        let mut actions = vec![json!({
+            "kind": "open_token",
+            "label": "Open token",
+            "address": address,
+        })];
+        if strategy.is_none() {
+            actions.push(json!({
+                "kind": "add_rule",
+                "label": "Add rule",
+                "address": address,
+            }));
+        }
+        if prediction.is_none() {
+            actions.push(json!({
+                "kind": "add_prediction",
+                "label": "Add prediction",
+                "address": address,
+            }));
+        }
+        messages.push(json!({
+            "id": format!("local-{index}"),
+            "role": "assistant",
+            "stance": stance,
+            "tokenAddress": address,
+            "title": format!("{symbol} · {stance}"),
+            "body": body,
+            "actions": actions,
+        }));
+    }
+    json!({
+        "source": "local",
+        "generatedAt": now,
+        "messages": messages,
+    })
+}
+
+fn predicted_move(expected: Option<f64>) -> bool {
+    expected.is_some_and(|value| value.abs() >= 0.5)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_ai_messages_that_contain_digits() {
+        let invented = json!([{
+            "title": "WIF buy",
+            "body": "Forecast implies a 17.8% increase."
+        }]);
+        assert!(!brief_messages_have_no_digits(invented.as_array().unwrap()));
+        let supported = json!([{
+            "title": "WIF buy",
+            "body": "Momentum and forecast agree; the signal board carries the exact numbers."
+        }]);
+        assert!(brief_messages_have_no_digits(supported.as_array().unwrap()));
+    }
+
+    #[test]
+    fn local_brief_uses_visible_tokens_and_safe_actions() {
+        let snapshot = json!({
+            "timeframe": "15m",
+            "tokens": [{
+                "address": "mint-a",
+                "symbol": "BONK",
+                "priceLabel": "$0.10",
+                "changePct": -3.2,
+                "strategy": null,
+                "prediction": { "status": "Open" },
+                "forecast": { "expectedMovePct": 0.8, "regime": "trending up" }
+            }]
+        });
+        let brief = local_chart_brief(&snapshot, 0);
+        assert_eq!(brief["source"], "local");
+        let messages = brief["messages"].as_array().expect("messages");
+        assert_eq!(messages.len(), 2);
+        assert_eq!(messages[1]["tokenAddress"], "mint-a");
+        assert_eq!(messages[1]["stance"], "reduce-risk");
+        assert_eq!(messages[1]["actions"][0]["kind"], "open_token");
+    }
+
+    #[test]
+    fn ai_brief_rejects_unknown_addresses_and_actions() {
+        let snapshot = json!({ "tokens": [{ "address": "mint-a" }] });
+        let raw = json!([{
+            "stance": "trade-now",
+            "tokenAddress": "mint-b",
+            "title": "Bad",
+            "body": "Do not use",
+            "actions": [{ "kind": "execute_trade" }]
+        }]);
+        let messages = normalize_brief_messages(Some(&raw), &snapshot);
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0]["stance"], "no-action");
+        assert!(messages[0]["tokenAddress"].is_null());
+        assert_eq!(messages[0]["actions"].as_array().expect("actions").len(), 0);
+    }
 
     #[test]
     fn picks_the_deepest_pool_and_keeps_its_reserve() {

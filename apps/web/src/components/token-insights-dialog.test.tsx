@@ -3,7 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import { TokenInsightsDialog } from "@/components/token-insights-dialog";
 import type { Timeframe } from "@/lib/timeframes";
-import type { TokenInsight } from "@/lib/types";
+import type {
+  HistorySeries,
+  Prediction,
+  TokenInsight,
+  WatchRule,
+} from "@/lib/types";
 
 type LoadInsights = (
   address: string,
@@ -322,6 +327,9 @@ function renderDialog(
     address?: string;
     tokenOrder?: string[];
     onNavigate?: (address: string) => void;
+    rules?: WatchRule[];
+    predictions?: Prediction[];
+    history?: HistorySeries[];
   } = {},
 ) {
   return render(
@@ -333,6 +341,9 @@ function renderDialog(
       onOpenChange={vi.fn()}
       onNavigate={options.onNavigate}
       loadInsights={loadInsights}
+      rules={options.rules}
+      predictions={options.predictions}
+      history={options.history}
     />,
   );
 }
@@ -500,6 +511,62 @@ describe("TokenInsightsDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show latest" }));
 
     expect(await screen.findByText("Latest headline")).toBeInTheDocument();
+  });
+
+  it("shows token-scoped strategy and prediction tabs", async () => {
+    const rule: WatchRule = {
+      id: "rule-1",
+      address: "mint",
+      conditions: { metric: "price", operator: "lt", value: 250 },
+      intervalSecs: 300,
+      telegramEnabled: true,
+      active: true,
+      monitorId: "monitor-1",
+      createdAt: "2026-12-13T00:00:00.000Z",
+    };
+    const prediction: Prediction = {
+      id: "prediction-1",
+      address: "mint",
+      direction: "up",
+      targetPrice: 300,
+      horizonHours: 168,
+      note: "Breakout",
+      createdAt: new Date().toISOString(),
+    };
+    const history: HistorySeries[] = [
+      {
+        address: "mint",
+        pool: "pool",
+        points: Array.from({ length: 100 }, (_, index) => {
+          const close = 250 + Math.sin(index / 7) * 5 + index;
+          return {
+            time: 1_760_000_000 + index * 3_600,
+            close,
+            open: close,
+            high: close * 1.01,
+            low: close * 0.99,
+            volume: 1_000 + index,
+          };
+        }),
+      },
+    ];
+    renderDialog(vi.fn().mockResolvedValue(insight()), {
+      rules: [rule],
+      predictions: [prediction],
+      history,
+    });
+
+    await screen.findAllByText(/Alphabet xStock/);
+    const strategyTab = screen.getByRole("tab", { name: "Strategy" });
+    fireEvent.mouseDown(strategyTab);
+    fireEvent.click(strategyTab);
+    expect(await screen.findByText(/drops below 250 price/)).toBeInTheDocument();
+
+    const predictionTab = screen.getByRole("tab", { name: "Prediction" });
+    fireEvent.mouseDown(predictionTab);
+    fireEvent.click(predictionTab);
+    expect(await screen.findByText(/Monte Carlo GBM/)).toBeInTheDocument();
+    expect(screen.getByText("Breakout")).toBeInTheDocument();
   });
 
   it("shows a retry state when the request fails", async () => {

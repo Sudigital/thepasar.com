@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { JevPreview } from "@/components/jev-preview";
+import { TokenDisplay } from "@/components/token-display";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,8 +18,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { errorMessage } from "@/lib/errors";
-import { shortAddress } from "@/lib/format";
-import type { JevDecision, PredictionDirection, WatchAddress } from "@/lib/types";
+import type {
+  JevDecision,
+  PredictionDirection,
+  TokenMeta,
+  WatchAddress,
+} from "@/lib/types";
 
 const HORIZONS = [
   { value: "24", label: "24 hours" },
@@ -30,6 +35,7 @@ export interface CreatePredictionInput {
   address: string;
   direction: PredictionDirection;
   targetPrice: number;
+  entryPrice?: number;
   horizonHours: number;
   note?: string;
 }
@@ -39,13 +45,23 @@ export function PredictionForm({
   onCreate,
   onPreview,
   pending,
+  initialAddress,
+  prices = {},
+  meta = {},
 }: {
   addresses: WatchAddress[];
   onCreate: (input: CreatePredictionInput) => Promise<void>;
   onPreview?: (input: CreatePredictionInput) => Promise<JevDecision>;
   pending: boolean;
+  initialAddress?: string | null;
+  prices?: Record<string, number | null>;
+  meta?: Record<string, TokenMeta>;
 }) {
-  const [address, setAddress] = useState(addresses[0]?.address ?? "");
+  const [address, setAddress] = useState(
+    initialAddress && addresses.some((item) => item.address === initialAddress)
+      ? initialAddress
+      : (addresses[0]?.address ?? ""),
+  );
   const [direction, setDirection] = useState<PredictionDirection>("up");
   const [target, setTarget] = useState("");
   const [horizon, setHorizon] = useState("168");
@@ -54,6 +70,15 @@ export function PredictionForm({
   const [preview, setPreview] = useState<JevDecision | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewPending, setPreviewPending] = useState(false);
+
+  useEffect(() => {
+    if (
+      initialAddress &&
+      addresses.some((item) => item.address === initialAddress)
+    ) {
+      setAddress(initialAddress);
+    }
+  }, [initialAddress, addresses]);
 
   useEffect(() => {
     if (!addresses.some((item) => item.address === address)) {
@@ -76,10 +101,30 @@ export function PredictionForm({
       setError("Enter a positive target price.");
       return null;
     }
+    const entryPrice = prices[address];
+    if (
+      typeof entryPrice === "number" &&
+      Number.isFinite(entryPrice) &&
+      entryPrice > 0
+    ) {
+      if (direction === "up" && targetPrice <= entryPrice) {
+        setError("An up target must be above the current price.");
+        return null;
+      }
+      if (direction === "down" && targetPrice >= entryPrice) {
+        setError("A down target must be below the current price.");
+        return null;
+      }
+    }
     return {
       address,
       direction,
       targetPrice,
+      ...(typeof entryPrice === "number" &&
+      Number.isFinite(entryPrice) &&
+      entryPrice > 0
+        ? { entryPrice }
+        : {}),
       horizonHours: Number(horizon),
       note: note.trim() || undefined,
     };
@@ -132,13 +177,29 @@ export function PredictionForm({
           disabled={addresses.length === 0}
         >
           <SelectTrigger id="prediction-address" className="w-full">
-            <SelectValue placeholder="Add a token first" />
+            {address ? (
+              <TokenDisplay
+                address={address}
+                meta={meta[address]}
+                fallbackLabel={
+                  addresses.find((item) => item.address === address)?.label
+                }
+                showIcon
+              />
+            ) : (
+              <SelectValue placeholder="Add a token first" />
+            )}
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
               {addresses.map((item) => (
                 <SelectItem key={item.id} value={item.address}>
-                  {item.label ?? shortAddress(item.address, 6)}
+                  <TokenDisplay
+                    address={item.address}
+                    meta={meta[item.address]}
+                    fallbackLabel={item.label}
+                    showIcon
+                  />
                 </SelectItem>
               ))}
             </SelectGroup>

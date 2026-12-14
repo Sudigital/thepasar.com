@@ -47,6 +47,58 @@ describe("api", () => {
     });
   });
 
+  it("posts the chart brief snapshot", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ source: "local", generatedAt: 1, messages: [] }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.chartBrief("jwt", {
+      timeframe: "15m",
+      tokens: [
+        {
+          address: "mint",
+          symbol: "BONK",
+          name: "Bonk",
+          priceLabel: "$0.10",
+          changePct: 1,
+          strategy: null,
+          prediction: null,
+          forecast: null,
+          signal: null,
+        },
+      ],
+    });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE}/v1/chart-brief`);
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      timeframe: "15m",
+      tokens: [{ address: "mint" }],
+    });
+  });
+
+  it("deletes a prediction by id", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.deletePrediction("jwt", "prediction-1");
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API_BASE}/v1/predictions/prediction-1`);
+    expect(init.method).toBe("DELETE");
+    expect((init.headers as Record<string, string>).authorization).toBe(
+      "Bearer jwt",
+    );
+  });
+
   it("throws the server message as an ApiError", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: false,

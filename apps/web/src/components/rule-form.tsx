@@ -115,6 +115,8 @@ export function RuleForm({
   onSaveJsonStrategy,
   onDeleteJsonStrategy,
   pending,
+  initialAddress,
+  editingRule,
 }: {
   addresses: WatchAddress[];
   rules?: WatchRule[];
@@ -134,9 +136,15 @@ export function RuleForm({
   onSaveJsonStrategy?: (input: SaveJsonStrategyInput) => Promise<void>;
   onDeleteJsonStrategy?: (id: string) => void;
   pending: boolean;
+  initialAddress?: string | null;
+  editingRule?: WatchRule | null;
 }) {
   const [selectedAddresses, setSelectedAddresses] = useState<string[]>(
-    addresses[0] ? [addresses[0].address] : [],
+    initialAddress && addresses.some((item) => item.address === initialAddress)
+      ? [initialAddress]
+      : addresses[0]
+        ? [addresses[0].address]
+        : [],
   );
   const address = selectedAddresses[0] ?? "";
   const [metric, setMetric] = useState<RuleMetric>("price");
@@ -260,6 +268,18 @@ export function RuleForm({
         : `${selectedLabels.length} tokens selected`;
 
   useEffect(() => {
+    if (editingRule) {
+      startEdit(editingRule);
+      return;
+    }
+    setEditingId(null);
+    if (
+      initialAddress &&
+      addresses.some((item) => item.address === initialAddress)
+    ) {
+      setSelectedAddresses([initialAddress]);
+      return;
+    }
     setSelectedAddresses((previous) => {
       const valid = previous.filter((candidate) =>
         addresses.some((item) => item.address === candidate),
@@ -270,7 +290,7 @@ export function RuleForm({
           ? [addresses[0].address]
           : [];
     });
-  }, [addresses]);
+  }, [addresses, initialAddress, editingRule]);
 
   useEffect(() => {
     setPreview(null);
@@ -316,6 +336,20 @@ export function RuleForm({
     const amount = Number(value);
     if (!Number.isFinite(amount)) {
       setError("Enter a number for the threshold.");
+      return null;
+    }
+    if (
+      (metric === "price" || metric === "liquidity_usd") &&
+      amount <= 0
+    ) {
+      setError("Price and liquidity thresholds must be greater than zero.");
+      return null;
+    }
+    if (
+      metric === "top10_holder_pct" &&
+      (amount < 0.01 || amount > 100)
+    ) {
+      setError("Top-10 holder threshold must be between 0.01% and 100%.");
       return null;
     }
     return {

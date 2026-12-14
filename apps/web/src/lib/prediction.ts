@@ -63,6 +63,8 @@ export interface ForecastOptions {
   model: ForecastModelId;
   horizon: number;
   intervalSecs: number;
+  anchorPrice?: number | null;
+  anchorTime?: number | null;
 }
 
 const SIMULATIONS = 500;
@@ -284,8 +286,20 @@ export function runForecast(options: ForecastOptions): ForecastResult {
 
   const closes = points.map((point) => point.close);
   const window = closes.slice(-RETURN_WINDOW);
-  const lastPrice = closes[closes.length - 1];
-  const lastTime = points[points.length - 1].time;
+  const lastPrice =
+    options.anchorPrice !== undefined &&
+    options.anchorPrice !== null &&
+    Number.isFinite(options.anchorPrice) &&
+    options.anchorPrice > 0
+      ? options.anchorPrice
+      : closes[closes.length - 1];
+  const lastTime =
+    options.anchorTime !== undefined &&
+    options.anchorTime !== null &&
+    Number.isFinite(options.anchorTime) &&
+    options.anchorTime > 0
+      ? Math.round(options.anchorTime)
+      : points[points.length - 1].time;
   const logReturns: number[] = [];
   for (let index = 1; index < window.length; index += 1) {
     if (window[index - 1] > 0) {
@@ -340,9 +354,10 @@ export function runForecast(options: ForecastOptions): ForecastResult {
   } else if (options.model === "mean_reversion_ou") {
     cone = ouCone(closes, lastPrice, lastTime, horizon, intervalSecs);
   } else {
+    const seedTime = points[points.length - 1].time;
     const random = seededRandom(
       hashSeed(
-        `${options.address}:${lastTime}:${options.model}:${horizon}:${intervalSecs}`,
+        `${options.address}:${seedTime}:${options.model}:${horizon}:${intervalSecs}`,
       ),
     );
     const paths: number[][] = Array.from({ length: horizon }, () => []);

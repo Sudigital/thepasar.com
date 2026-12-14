@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 
 import { MarketTab } from "@/components/token-insights-market";
 import { ActivityTab, MarketsTab } from "@/components/token-insights-tables";
 import { RwaTab } from "@/components/token-insights-rwa";
+import {
+  TokenPredictionTab,
+  TokenStrategyTab,
+} from "@/components/token-trading-tabs";
 import {
   OverviewTab,
   Receipt,
@@ -28,9 +32,25 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs";
 import { errorMessage } from "@/lib/errors";
-import { shortAddress } from "@/lib/format";
-import type { Timeframe } from "@/lib/timeframes";
-import type { TokenInsight } from "@/lib/types";
+import { formatUsd, shortAddress } from "@/lib/format";
+import {
+  FORECAST_MODEL_LABELS,
+  runForecast,
+  type ForecastModelId,
+} from "@/lib/prediction";
+import {
+  signalFromChartToken,
+  type SignalMode,
+} from "@/lib/token-signal";
+import { predictionStatus } from "@/lib/trading-view";
+import { TIMEFRAME_CONFIG, type Timeframe } from "@/lib/timeframes";
+import type { SavedJsonStrategy } from "@/lib/saved-strategies";
+import type {
+  HistorySeries,
+  Prediction,
+  TokenInsight,
+  WatchRule,
+} from "@/lib/types";
 
 function LoadingBody() {
   return (
@@ -69,6 +89,23 @@ export function TokenInsightsDialog({
   onOpenChange,
   onNavigate,
   loadInsights,
+  rules = [],
+  strategies = [],
+  predictions = [],
+  prices = {},
+  history = [],
+  forecastOn = true,
+  forecastModel = "monte_carlo_gbm",
+  forecastHorizon = 12,
+  pending = false,
+  onAddStrategy,
+  onEditRule,
+  onDeleteRule,
+  onDeleteStrategy,
+  onAddPrediction,
+  onDeletePrediction,
+  signalMode = "conservative",
+  onSignalModeChange = () => {},
 }: {
   open: boolean;
   address: string | null;
@@ -81,6 +118,23 @@ export function TokenInsightsDialog({
     timeframe: Timeframe,
     refresh: boolean,
   ) => Promise<TokenInsight>;
+  rules?: WatchRule[];
+  strategies?: SavedJsonStrategy[];
+  predictions?: Prediction[];
+  prices?: Record<string, number | null>;
+  history?: HistorySeries[];
+  forecastOn?: boolean;
+  forecastModel?: ForecastModelId;
+  forecastHorizon?: number;
+  pending?: boolean;
+  onAddStrategy?: () => void;
+  onEditRule?: (rule: WatchRule) => void;
+  onDeleteRule?: (id: string) => void;
+  onDeleteStrategy?: (id: string) => void;
+  onAddPrediction?: () => void;
+  onDeletePrediction?: (id: string) => void;
+  signalMode?: SignalMode;
+  onSignalModeChange?: (mode: SignalMode) => void;
 }) {
   const [data, setData] = useState<TokenInsight | null>(null);
   const [loading, setLoading] = useState(false);
@@ -94,6 +148,117 @@ export function TokenInsightsDialog({
   const previous = index > 0 ? tokenOrder[index - 1] : null;
   const next =
     index >= 0 && index < tokenOrder.length - 1 ? tokenOrder[index + 1] : null;
+
+  const signal = useMemo(() => {
+    if (!address) return null;
+    const series = history.find((item) => item.address === address);
+    if (!series || series.points.length === 0) return null;
+    const lastTime = series.points.at(-1)?.time ?? 0;
+    const cutoff =
+      lastTime - TIMEFRAME_CONFIG[timeframe].windowHours * 3_600;
+    const windowPoints = series.points.filter(
+      (point) => point.time >= cutoff,
+    );
+    const first = windowPoints[0]?.close ?? 0;
+    const last = windowPoints.at(-1)?.close ?? 0;
+    const price = prices[address] ?? last;
+    if (!(price > 0)) return null;
+    const changePct = first > 0 ? (last / first - 1) * 100 : 0;
+    const saved = strategies.find((candidate) =>
+      candidate.addresses.includes(address),
+    );
+    const savedResult = saved?.results.find(
+      (result) => result.address === address,
+    );
+    const rule = rules.find((candidate) => candidate.address === address);
+    const strategy = saved
+      ? {
+          name: saved.name,
+          signals: saved.config.signals,
+          filters: saved.config.filters,
+          combineMode: saved.config.combineMode,
+          netReturnPct: savedResult?.netReturnPct ?? null,
+          winRatePct: savedResult?.winRatePct ?? null,
+          totalTrades: savedResult?.totalTrades ?? null,
+        }
+      : rule
+        ? {
+            name: "Threshold rule",
+            signals: [],
+            filters: [],
+            combineMode: "AND" as const,
+            netReturnPct: null,
+            winRatePct: null,
+            totalTrades: null,
+          }
+        : null;
+    const latestPrediction = predictions
+      .filter((candidate) => candidate.address === address)
+      .sort(
+        (left, right) =>
+          Date.parse(right.createdAt) - Date.parse(left.createdAt),
+      )[0];
+    const jevAnswer = latestPrediction?.jev?.answer;
+    const forecastResult = forecastOn
+        ? runForecast({
+          address,
+          points: series.points,
+          model: forecastModel,
+          horizon: forecastHorizon,
+          intervalSecs: TIMEFRAME_CONFIG[timeframe].seconds,
+          anchorPrice: price,
+          anchorTime: Date.now() / 1_000,
+        })
+      : null;
+    const forecast =
+      forecastResult && forecastResult.cone.length > 0
+        ? {
+            model: FORECAST_MODEL_LABELS[forecastModel],
+            horizon: forecastHorizon,
+            expectedMovePct: forecastResult.expectedMovePct,
+            regime: forecastResult.regime,
+            upPct: forecastResult.nextCandleProb.upPct,
+            flatPct: forecastResult.nextCandleProb.flatPct,
+            downPct: forecastResult.nextCandleProb.downPct,
+          }
+        : null;
+    return signalFromChartToken({
+      address,
+      symbol: series.symbol?.replace(/^\$/, "") ?? "",
+      name: series.name ?? address,
+      priceLabel: formatUsd(price),
+      changePct,
+      strategy,
+      prediction: latestPrediction
+        ? {
+            direction: latestPrediction.direction,
+            targetPrice: latestPrediction.targetPrice,
+            horizonHours: latestPrediction.horizonHours,
+            status: predictionStatus(latestPrediction, price),
+            jevNoul:
+              jevAnswer?.type === "noul"
+                ? jevAnswer.noul
+                : jevAnswer?.type === "choice"
+                  ? jevAnswer.confidence
+                  : null,
+          }
+        : null,
+      forecast,
+      signal: null,
+    }, signalMode);
+  }, [
+    address,
+    history,
+    prices,
+    strategies,
+    rules,
+    predictions,
+    forecastOn,
+    forecastModel,
+    forecastHorizon,
+    timeframe,
+    signalMode,
+  ]);
 
   useEffect(() => {
     setData(null);
@@ -192,6 +357,8 @@ export function TokenInsightsDialog({
   const tabs = data
     ? [
         { value: "overview", label: "Overview" },
+        { value: "strategy", label: "Strategy" },
+        { value: "prediction", label: "Prediction" },
         ...(data.safety || data.holders ? [{ value: "safety", label: "Safety" }] : []),
         ...(data.market_context ? [{ value: "market", label: "Market" }] : []),
         ...(data.pools.length > 0 || data.errors.pools
@@ -327,6 +494,53 @@ export function TokenInsightsDialog({
                     data={data}
                     showLatestNews={showLatestNews}
                     onShowLatestNews={() => setShowLatestNews(true)}
+                  />
+                </TabsContent>
+
+                <TabsContent
+                  value="strategy"
+                  className="mt-3 min-h-0 flex-1 overflow-y-auto px-6 pb-3"
+                >
+                  <TokenStrategyTab
+                    address={address ?? ""}
+                    rules={rules}
+                    strategies={strategies}
+                    prices={prices}
+                    pending={pending}
+                    onAdd={() => onAddStrategy?.()}
+                    onEdit={(rule) => onEditRule?.(rule)}
+                    onStop={(id) => onDeleteRule?.(id)}
+                    onDeleteStrategy={(id) => onDeleteStrategy?.(id)}
+                    signal={signal}
+                    onAddPrediction={() => onAddPrediction?.()}
+                    signalMode={signalMode}
+                    onSignalModeChange={onSignalModeChange}
+                  />
+                </TabsContent>
+
+                <TabsContent
+                  value="prediction"
+                  className="mt-3 min-h-0 flex-1 overflow-y-auto px-6 pb-3"
+                >
+                  <TokenPredictionTab
+                    address={address ?? ""}
+                    predictions={predictions}
+                    prices={prices}
+                    points={
+                      history.find((item) => item.address === address)?.points ??
+                      []
+                    }
+                    intervalSecs={TIMEFRAME_CONFIG[timeframe].seconds}
+                    forecastOn={forecastOn}
+                    forecastModel={forecastModel}
+                    forecastHorizon={forecastHorizon}
+                    pending={pending}
+                    onAdd={() => onAddPrediction?.()}
+                    onDelete={(id) => onDeletePrediction?.(id)}
+                    signal={signal}
+                    onAddRule={() => onAddStrategy?.()}
+                    signalMode={signalMode}
+                    onSignalModeChange={onSignalModeChange}
                   />
                 </TabsContent>
 

@@ -69,6 +69,46 @@ describe("runForecast", () => {
     }
   });
 
+  it("anchors the cone at the latest supplied price and time", () => {
+    const anchorTime = 1_760_100_000;
+    const result = runForecast({
+      address: "bonk",
+      points: series(),
+      model: "atr_volatility_cone",
+      horizon: 12,
+      intervalSecs: 3_600,
+      anchorPrice: 2,
+      anchorTime,
+    });
+
+    expect(result.cone[0].time).toBe(anchorTime + 3_600);
+    expect(result.cone[0].p50).toBeGreaterThan(1.9);
+    expect(result.cone[0].p50).toBeLessThan(2.1);
+  });
+
+  it("keeps the GBM path stable when only the anchor time moves", () => {
+    const points = series();
+    const base = runForecast({
+      address: "bonk",
+      points,
+      model: "monte_carlo_gbm",
+      horizon: 12,
+      intervalSecs: 3_600,
+      anchorTime: 1_760_100_000,
+    });
+    const shifted = runForecast({
+      address: "bonk",
+      points,
+      model: "monte_carlo_gbm",
+      horizon: 12,
+      intervalSecs: 3_600,
+      anchorTime: 1_760_100_600,
+    });
+    base.cone.forEach((point, index) => {
+      expect(shifted.cone[index].p50).toBeCloseTo(point.p50, 6);
+    });
+  });
+
   it("changes the median path when the model changes", () => {
     const gbm = forecast("monte_carlo_gbm");
     const atr = forecast("atr_volatility_cone");

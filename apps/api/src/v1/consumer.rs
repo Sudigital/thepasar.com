@@ -50,6 +50,8 @@ fn prediction_row(row: &Value) -> Value {
         "address": row.get("address"),
         "direction": row.get("direction"),
         "targetPrice": row.get("target_price"),
+        "entryPrice": row.get("entry_price"),
+        "entryAt": row.get("entry_at"),
         "horizonHours": row.get("horizon_hours"),
         "note": row.get("note"),
         "jev": row.get("jev"),
@@ -269,6 +271,19 @@ fn compile_rule(condition: &RuleCondition) -> std::result::Result<Value, ApiErro
     };
     if !condition.value.is_finite() {
         return Err(ApiError::unprocessable("invalid condition value"));
+    }
+    match metric {
+        "price" | "liquidity_usd" if condition.value <= 0.0 => {
+            return Err(ApiError::unprocessable(
+                "price and liquidity thresholds must be positive",
+            ));
+        }
+        "top10_holder_pct" if condition.value < 0.01 || condition.value > 100.0 => {
+            return Err(ApiError::unprocessable(
+                "top-10 holder threshold must be between 0.01 and 100",
+            ));
+        }
+        _ => {}
     }
     Ok(json!({ operator: [{ "var": metric }, condition.value] }))
 }
@@ -535,6 +550,8 @@ struct PredictionRequest {
     direction: String,
     target_price: f64,
     #[serde(default)]
+    entry_price: Option<f64>,
+    #[serde(default)]
     horizon_hours: Option<i64>,
     #[serde(default)]
     note: Option<String>,
@@ -549,7 +566,8 @@ pub async fn predictions(req: Request, ctx: RouteContext<()>) -> Result<Response
     let rows = db
         .query(
             "SELECT id, address, direction, target_price::float8 AS target_price, \
-             horizon_hours, note, jev, created_at FROM predictions \
+             entry_price::float8 AS entry_price, entry_at, horizon_hours, note, jev, \
+             created_at FROM predictions \
              WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50",
             vec![json!(claims.sub)],
         )
@@ -579,6 +597,25 @@ pub async fn add_prediction(mut req: Request, ctx: RouteContext<()>) -> Result<R
     if !body.target_price.is_finite() || body.target_price <= 0.0 {
         return ApiError::unprocessable("target price must be positive").into_response();
     }
+    if body
+        .entry_price
+        .is_some_and(|value| !value.is_finite() || value <= 0.0)
+    {
+        return ApiError::unprocessable("entry price must be positive").into_response();
+    }
+    if let Some(entry) = body.entry_price {
+        let wrong_side = if direction == "up" {
+            body.target_price <= entry
+        } else {
+            body.target_price >= entry
+        };
+        if wrong_side {
+            return ApiError::unprocessable(
+                "target must be above entry for an up call and below entry for a down call",
+            )
+            .into_response();
+        }
+    }
     let horizon = body.horizon_hours.unwrap_or(168);
     if !matches!(horizon, 24 | 168 | 720) {
         return ApiError::unprocessable("horizon must be 24, 168, or 720 hours").into_response();
@@ -598,14 +635,17 @@ pub async fn add_prediction(mut req: Request, ctx: RouteContext<()>) -> Result<R
     let rows = db
         .query(
             "INSERT INTO predictions (user_id, address, direction, target_price, \
-             horizon_hours, note, jev) VALUES ($1, $2, $3, $4, $5, $6, $7) \
+             entry_price, entry_at, horizon_hours, note, jev) \
+             VALUES ($1, $2, $3, $4, $5, now(), $6, $7, $8) \
              RETURNING id, address, direction, target_price::float8 AS target_price, \
-             horizon_hours, note, jev, created_at",
+             entry_price::float8 AS entry_price, entry_at, horizon_hours, note, jev, \
+             created_at",
             vec![
                 json!(claims.sub),
                 json!(address),
                 json!(direction),
                 json!(body.target_price),
+                json!(body.entry_price),
                 json!(horizon),
                 json!(note),
                 json!(jev),
@@ -616,6 +656,31 @@ pub async fn add_prediction(mut req: Request, ctx: RouteContext<()>) -> Result<R
         return ApiError::internal("insert returned no row").into_response();
     };
     Ok(Response::from_json(&json!({ "prediction": prediction_row(row) }))?.with_status(201))
+}
+
+pub async fn delete_prediction(req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let claims = match claims(&req, &ctx.env).await {
+        Ok(claims) => claims,
+        Err(response) => return Ok(response),
+    };
+    let Some(id) = ctx.param("id").cloned() else {
+        return ApiError::not_found("prediction not found").into_response();
+    };
+    if Uuid::parse_str(&id).is_err() {
+        return ApiError::not_found("prediction not found").into_response();
+    }
+
+    let db = Db::from_env(&ctx.env)?;
+    let rows = db
+        .query(
+            "DELETE FROM predictions WHERE id = $1 AND user_id = $2 RETURNING id",
+            vec![json!(id), json!(claims.sub)],
+        )
+        .await?;
+    if rows.is_empty() {
+        return ApiError::not_found("prediction not found").into_response();
+    }
+    ok(&json!({ "ok": true }))
 }
 
 #[derive(Deserialize)]
@@ -897,6 +962,25 @@ mod tests {
     }
 
     #[test]
+    fn maps_prediction_entry_fields() {
+        let row = json!({
+            "id": "p1",
+            "address": "mint",
+            "direction": "up",
+            "target_price": 1.5,
+            "entry_price": 1.1,
+            "entry_at": "2026-12-14T15:00:00Z",
+            "horizon_hours": 168,
+            "note": null,
+            "jev": null,
+            "created_at": "2026-12-14T15:00:00Z"
+        });
+        let mapped = prediction_row(&row);
+        assert_eq!(mapped["entryPrice"], 1.1);
+        assert_eq!(mapped["entryAt"], "2026-12-14T15:00:00Z");
+    }
+
+    #[test]
     fn compiles_supported_conditions() {
         let rule = compile_rule(&condition("price", "lt", 0.5)).expect("rule");
         assert_eq!(rule, json!({ "<": [{ "var": "price" }, 0.5] }));
@@ -909,6 +993,9 @@ mod tests {
         assert!(compile_rule(&condition("market_cap", "lt", 1.0)).is_err());
         assert!(compile_rule(&condition("price", "equals", 1.0)).is_err());
         assert!(compile_rule(&condition("price", "lt", f64::NAN)).is_err());
+        assert!(compile_rule(&condition("price", "lt", 0.0)).is_err());
+        assert!(compile_rule(&condition("top10_holder_pct", "gte", 0.0000018)).is_err());
+        assert!(compile_rule(&condition("top10_holder_pct", "gte", 40.0)).is_ok());
     }
 
     fn strategy_request() -> StrategyConfigRequest {

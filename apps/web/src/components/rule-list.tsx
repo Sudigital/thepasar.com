@@ -16,33 +16,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatUsd } from "@/lib/format";
-import type {
-  RuleMetric,
-  RuleOperator,
-  TokenMeta,
-  WatchRule,
-} from "@/lib/types";
-
-const METRIC_LABELS: Record<RuleMetric, string> = {
-  price: "price",
-  change_24h: "24h change",
-  liquidity_usd: "liquidity",
-  top10_holder_pct: "top 10 concentration",
-};
-
-const OPERATOR_LABELS: Record<RuleOperator, string> = {
-  lt: "drops below",
-  lte: "is at most",
-  gt: "rises above",
-  gte: "is at least",
-};
-
-function intervalLabel(seconds: number): string {
-  if (seconds < 3_600) {
-    return `every ${Math.round(seconds / 60)} min`;
-  }
-  return `every ${Math.round(seconds / 3_600)} h`;
-}
+import {
+  intervalLabel,
+  ruleConditionLabel,
+  ruleTriggered,
+} from "@/lib/trading-view";
+import type { TokenMeta, WatchRule } from "@/lib/types";
 
 export function RuleList({
   rules,
@@ -85,24 +64,14 @@ export function RuleList({
       <TableBody>
         {rules.map((rule) => {
           const price = prices[rule.address] ?? null;
-          const triggered =
-            rule.conditions.metric === "price" && price !== null
-              ? rule.conditions.operator === "lt"
-                ? price < rule.conditions.value
-                : rule.conditions.operator === "lte"
-                  ? price <= rule.conditions.value
-                  : rule.conditions.operator === "gt"
-                    ? price > rule.conditions.value
-                    : price >= rule.conditions.value
-              : null;
+          const triggered = ruleTriggered(rule, price);
           return (
           <TableRow key={rule.id}>
             <TableCell className="align-top">
               <TokenDisplay address={rule.address} meta={meta[rule.address]} />
             </TableCell>
             <TableCell className="align-top text-sm">
-              {OPERATOR_LABELS[rule.conditions.operator]}{" "}
-              {rule.conditions.value} {METRIC_LABELS[rule.conditions.metric]}
+              {ruleConditionLabel(rule)}
             </TableCell>
             <TableCell className="align-top">
               <div className="flex flex-col items-start gap-1">

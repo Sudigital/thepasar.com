@@ -15,17 +15,8 @@ import {
 } from "@/components/ui/table";
 import { TokenDisplay } from "@/components/token-display";
 import { formatDate, formatUsd } from "@/lib/format";
+import { horizonLabel, predictionStatus } from "@/lib/trading-view";
 import type { Prediction, TokenMeta } from "@/lib/types";
-
-function horizonLabel(hours: number): string {
-  if (hours === 24) {
-    return "24h";
-  }
-  if (hours === 168) {
-    return "7d";
-  }
-  return "30d";
-}
 
 export function PredictionList({
   predictions,
@@ -65,19 +56,7 @@ export function PredictionList({
       <TableBody>
         {predictions.map((prediction) => {
           const price = prices[prediction.address] ?? null;
-          const hit =
-            price !== null &&
-            (prediction.direction === "up"
-              ? price >= prediction.targetPrice
-              : price <= prediction.targetPrice);
-          const expiresAt =
-            Date.parse(prediction.createdAt) / 1000 +
-            prediction.horizonHours * 3600;
-          const status = hit
-            ? "Hit"
-            : Date.now() / 1000 >= expiresAt
-              ? "Missed"
-              : "Open";
+          const status = predictionStatus(prediction, price);
           return (
           <TableRow key={prediction.id}>
             <TableCell className="align-top">
@@ -116,7 +95,7 @@ export function PredictionList({
                     variant={
                       status === "Hit"
                         ? "secondary"
-                        : status === "Missed"
+                        : status === "Missed" || status === "Invalid"
                           ? "destructive"
                           : "outline"
                     }

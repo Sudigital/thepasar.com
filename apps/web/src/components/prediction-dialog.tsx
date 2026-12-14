@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { JevDecision, WatchAddress } from "@/lib/types";
+import type { JevDecision, TokenMeta, WatchAddress } from "@/lib/types";
 
 export function PredictionDialog({
   open,
@@ -18,6 +18,9 @@ export function PredictionDialog({
   onCreate,
   onPreview,
   pending,
+  initialAddress,
+  prices = {},
+  meta = {},
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -25,6 +28,9 @@ export function PredictionDialog({
   onCreate: (input: CreatePredictionInput) => Promise<void>;
   onPreview?: (input: CreatePredictionInput) => Promise<JevDecision>;
   pending: boolean;
+  initialAddress?: string | null;
+  prices?: Record<string, number | null>;
+  meta?: Record<string, TokenMeta>;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -41,6 +47,9 @@ export function PredictionDialog({
           onCreate={onCreate}
           onPreview={onPreview}
           pending={pending}
+          initialAddress={initialAddress}
+          prices={prices}
+          meta={meta}
         />
       </DialogContent>
     </Dialog>

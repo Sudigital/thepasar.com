@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod brief;
 pub mod consumer;
 pub mod cors;
 pub mod db;
@@ -12,6 +13,7 @@ pub mod monitors;
 pub mod recommend;
 pub mod scan;
 
+pub use brief::chart_brief;
 pub use cors::{apply_cors, preflight};
 pub use evaluate::{evaluate_price, evaluate_rule};
 pub use health::health;
