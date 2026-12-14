@@ -21,6 +21,13 @@ term is resolved, add it here; keep this page vocabulary only.
 - **Verdict** - ThePasar's own judgement about a token. Never a CoinGecko field.
 - **Evidence hash** - the SHA-256 of the canonical token facts. The card and the
   on-chain memo share it.
+- **Token insight** - the on-demand CoinGecko dossier for one watchlist mint,
+  opened from its chip below the chart: market summary, safety card, pools,
+  holders, top traders, trades, tokenized-stock identity, and headlines.
+- **Data receipt** - the endpoint and fetch time shown beside a token-insight
+  section, so the source of every block is visible.
+- **Tokenized stock** - a token issued against a stock, ETF, or commodity;
+  CoinGecko groups every issuer's token for one underlying as one RWA asset.
 - **Watchlist** - the user's saved Solana mints.
 - **Watch rule** - one metric/operator/threshold the API checks on an interval.
 - **Monitor** - the Durable Object that wakes, fetches a snapshot, and fires a

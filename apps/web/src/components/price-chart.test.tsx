@@ -290,4 +290,27 @@ describe("PriceChart", () => {
 
     expect(screen.getByText(/no chart data/i)).toBeInTheDocument();
   });
+
+  it("opens token insights from a legend chip", () => {
+    const onSelectToken = vi.fn();
+    render(
+      <div style={{ height: 400 }}>
+        <PriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          onSelectToken={onSelectToken}
+        />
+      </div>,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open insights for BONK" }),
+    );
+    expect(onSelectToken).toHaveBeenCalledWith("a");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Toggle BONK" }));
+    expect(onSelectToken).toHaveBeenCalledTimes(1);
+  });
 });

@@ -14,6 +14,7 @@ import type {
   ScanResult,
   Signal,
   TelegramLink,
+  TokenInsight,
   WatchAddress,
   WatchRule,
 } from "./types";
@@ -94,6 +95,19 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ addresses, timeframe, limit }),
     }),
+
+  tokenInsights: (
+    token: string | null,
+    address: string,
+    timeframe: string,
+    refresh = false,
+  ) =>
+    request<TokenInsight>(
+      `/v1/tokens/${encodeURIComponent(address)}/insights?timeframe=${encodeURIComponent(
+        timeframe,
+      )}${refresh ? "&refresh=1" : ""}`,
+      token,
+    ),
 
   strategyConfigs: (token: string | null) =>
     request<{ configs: SavedJsonStrategy[] }>("/v1/strategy-configs", token),

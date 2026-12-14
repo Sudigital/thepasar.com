@@ -1,0 +1,555 @@
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
+
+use serde_json::{json, Value};
+use thepasar_core::{
+    check, normalize_token_address, parse_global, parse_holders, parse_market, parse_movers,
+    parse_news, parse_off_hours, parse_pools, parse_rwa_asset, parse_token, parse_token_facts,
+    parse_traders, parse_trades, parse_trending, rwa_candidate_ids, InsightMarketContext,
+    InsightReceipt, TokenInsight,
+};
+use worker::{Date, Request, Response, Result, RouteContext};
+
+use super::auth;
+use super::error::{ok, ApiError};
+use crate::coingecko::PriceClient;
+
+const CACHE_TTL_SECS: u64 = 60;
+const CACHE_LIMIT: usize = 128;
+const RWA_LIST_TTL_SECS: u64 = 24 * 60 * 60;
+const MARKET_CONTEXT_TTL_SECS: u64 = 60;
+const MAX_HOLDERS: usize = 10;
+const MAX_POOLS: usize = 5;
+const MAX_TRADERS: usize = 5;
+const MAX_TRADES: usize = 10;
+const MAX_NEWS: usize = 6;
+const MAX_RWA_MARKETS: usize = 5;
+const MAX_RWA_CANDIDATES: usize = 2;
+
+thread_local! {
+    static INSIGHT_CACHE: RefCell<HashMap<String, (Value, u64)>> = RefCell::new(HashMap::new());
+    static RWA_LIST_CACHE: RefCell<Option<(Value, u64)>> = const { RefCell::new(None) };
+    static MARKET_CONTEXT_CACHE: RefCell<Option<(InsightMarketContext, u64)>> =
+        const { RefCell::new(None) };
+}
+
+fn now_unix() -> u64 {
+    Date::now().as_millis() / 1_000
+}
+
+fn cached_insight(key: &str, now: u64) -> Option<Value> {
+    INSIGHT_CACHE.with(|cache| {
+        cache
+            .borrow()
+            .get(key)
+            .filter(|(_, expires)| *expires > now)
+            .map(|(value, _)| value.clone())
+    })
+}
+
+fn remember_insight(key: &str, value: &Value, now: u64) {
+    INSIGHT_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= CACHE_LIMIT {
+            cache.retain(|_, (_, expires)| *expires > now);
+            if cache.len() >= CACHE_LIMIT {
+                cache.clear();
+            }
+        }
+        cache.insert(
+            key.to_owned(),
+            (value.clone(), now.saturating_add(CACHE_TTL_SECS)),
+        );
+    });
+}
+
+fn cached_rwa_list(now: u64) -> Option<Value> {
+    RWA_LIST_CACHE.with(|cache| {
+        cache
+            .borrow()
+            .as_ref()
+            .filter(|(_, expires)| *expires > now)
+            .map(|(value, _)| value.clone())
+    })
+}
+
+fn remember_rwa_list(value: &Value, now: u64) {
+    RWA_LIST_CACHE.with(|cache| {
+        *cache.borrow_mut() = Some((value.clone(), now.saturating_add(RWA_LIST_TTL_SECS)));
+    });
+}
+
+fn cached_market_context(now: u64) -> Option<(InsightMarketContext, u64)> {
+    MARKET_CONTEXT_CACHE.with(|cache| {
+        cache
+            .borrow()
+            .as_ref()
+            .filter(|(_, fetched_at)| now < fetched_at.saturating_add(MARKET_CONTEXT_TTL_SECS))
+            .cloned()
+    })
+}
+
+fn remember_market_context(context: &InsightMarketContext, now: u64) {
+    MARKET_CONTEXT_CACHE.with(|cache| {
+        *cache.borrow_mut() = Some((context.clone(), now));
+    });
+}
+
+struct WindowSpec {
+    timeframe: &'static str,
+    window: &'static str,
+    seconds: u64,
+}
+
+fn window_spec(raw: Option<&str>) -> Option<WindowSpec> {
+    match raw.unwrap_or("1h") {
+        "1m" => Some(WindowSpec {
+            timeframe: "1m",
+            window: "m5",
+            seconds: 5 * 3_600,
+        }),
+        "5m" => Some(WindowSpec {
+            timeframe: "5m",
+            window: "m15",
+            seconds: 5 * 3_600,
+        }),
+        "15m" => Some(WindowSpec {
+            timeframe: "15m",
+            window: "m30",
+            seconds: 5 * 3_600,
+        }),
+        "1h" => Some(WindowSpec {
+            timeframe: "1h",
+            window: "h1",
+            seconds: 240 * 3_600,
+        }),
+        "1d" => Some(WindowSpec {
+            timeframe: "1d",
+            window: "h24",
+            seconds: 180 * 24 * 3_600,
+        }),
+        _ => None,
+    }
+}
+
+fn receipt(endpoint: impl Into<String>, fetched_at: u64) -> InsightReceipt {
+    InsightReceipt {
+        endpoint: endpoint.into(),
+        fetched_at,
+    }
+}
+
+/// Fetch one token's recipe-derived dossier: market, safety, holders, pools,
+/// traders, trades, tokenized-stock identity, and headlines.
+pub async fn insights(req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    if auth::require(&req, &ctx.env).await.is_err() {
+        return ApiError::unauthorized("invalid token").into_response();
+    }
+
+    let url = req.url()?;
+    let mut raw_timeframe: Option<String> = None;
+    let mut refresh = false;
+    for (key, value) in url.query_pairs() {
+        match key.as_ref() {
+            "timeframe" => raw_timeframe = Some(value.into_owned()),
+            "refresh" => refresh = matches!(value.as_ref(), "1" | "true"),
+            _ => {}
+        }
+    }
+
+    let Some(spec) = window_spec(raw_timeframe.as_deref()) else {
+        return ApiError::unprocessable("timeframe must be 1m, 5m, 15m, 1h, or 1d").into_response();
+    };
+
+    let raw_address = ctx.param("address").cloned().unwrap_or_default();
+    let address = match normalize_token_address(&raw_address) {
+        Ok(address) => address,
+        Err(err) => return ApiError::unprocessable(err.to_string()).into_response(),
+    };
+
+    let now = now_unix();
+    let cache_key = format!("{address}|{}", spec.timeframe);
+    if !refresh {
+        if let Some(value) = cached_insight(&cache_key, now) {
+            return ok(&value);
+        }
+    }
+
+    let client = PriceClient::from_env(&ctx.env);
+    let info_path = format!("/onchain/networks/solana/tokens/{address}/info");
+    let pools_path = format!("/onchain/networks/solana/tokens/{address}/pools?page=1&include=dex");
+    let price_path = format!(
+        "/onchain/simple/networks/solana/token_price/{address}?include_24hr_price_change=true"
+    );
+    let holders_path = format!("/onchain/networks/solana/tokens/{address}/top_holders?holders=20");
+    let traders_path = format!(
+        "/onchain/networks/solana/tokens/{address}/top_traders?traders=20&sort=realized_pnl_usd_desc"
+    );
+    let trades_path = format!("/onchain/networks/solana/tokens/{address}/trades?per_page=50");
+
+    let (info_result, pools_result, price_result, holders_result, traders_result, trades_result) = futures::join!(
+        client.fetch_json(&info_path),
+        client.fetch_json(&pools_path),
+        client.fetch_json(&price_path),
+        client.fetch_json(&holders_path),
+        client.fetch_json(&traders_path),
+        client.fetch_json(&trades_path),
+    );
+
+    let info = match info_result {
+        Ok(body) => body,
+        Err(err) => return ApiError::upstream(err.to_string()).into_response(),
+    };
+    let pools_ok = pools_result.is_ok();
+    let pools_error = pools_result.as_ref().err().map(|err| err.to_string());
+    let price_error = price_result.as_ref().err().map(|err| err.to_string());
+    let pools_body = pools_result.unwrap_or_else(|_| json!({ "data": [] }));
+    let price_body = price_result.unwrap_or_else(|_| json!({}));
+
+    let mut facts = match parse_token_facts(&address, &info, &pools_body, &price_body, now) {
+        Ok(facts) => facts,
+        Err(err) => return ApiError::upstream(err.to_string()).into_response(),
+    };
+    if !pools_ok {
+        facts.liquidity_usd = None;
+    }
+
+    let token = parse_token(&address, &info);
+    let safety = check(facts.clone());
+    let mut errors = BTreeMap::new();
+    let mut receipts = BTreeMap::new();
+
+    receipts.insert(
+        "market".to_owned(),
+        receipt(
+            format!(
+                "/onchain/networks/solana/tokens/{address}/info + /onchain/simple/networks/solana/token_price/{address}"
+            ),
+            now,
+        ),
+    );
+    receipts.insert(
+        "safety".to_owned(),
+        receipt(
+            format!("/onchain/networks/solana/tokens/{address}/info"),
+            now,
+        ),
+    );
+    if let Some(err) = pools_error {
+        errors.insert("pools".to_owned(), err);
+    }
+    if let Some(err) = price_error {
+        errors.insert("market".to_owned(), err);
+    }
+
+    let coin_id = token
+        .as_ref()
+        .and_then(|token| token.coingecko_coin_id.clone());
+    let coin_body = match &coin_id {
+        Some(id) => {
+            match client
+                .fetch_json(&format!(
+                    "/coins/{id}?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false"
+                ))
+                .await
+            {
+                Ok(body) => Some(body),
+                Err(err) => {
+                    errors.insert("market".to_owned(), err.to_string());
+                    None
+                }
+            }
+        }
+        None => None,
+    };
+    let market = parse_market(&facts, coin_body.as_ref());
+
+    let holders = {
+        let mut holders = parse_holders(&info, holders_result.as_ref().ok());
+        holders.top.truncate(MAX_HOLDERS);
+        if let Err(err) = &holders_result {
+            errors.insert("holders".to_owned(), err.to_string());
+        }
+        receipts.insert(
+            "holders".to_owned(),
+            receipt(
+                format!("/onchain/networks/solana/tokens/{address}/top_holders?holders=20"),
+                now,
+            ),
+        );
+        holders
+    };
+
+    let mut pools = parse_pools(&pools_body, spec.window);
+    pools.truncate(MAX_POOLS);
+    receipts.insert(
+        "pools".to_owned(),
+        receipt(
+            format!("/onchain/networks/solana/tokens/{address}/pools?page=1&include=dex"),
+            now,
+        ),
+    );
+
+    let traders = {
+        let mut traders = match &traders_result {
+            Ok(body) => parse_traders(body),
+            Err(err) => {
+                errors.insert("traders".to_owned(), err.to_string());
+                Vec::new()
+            }
+        };
+        traders.truncate(MAX_TRADERS);
+        receipts.insert(
+            "traders".to_owned(),
+            receipt(
+                format!(
+                    "/onchain/networks/solana/tokens/{address}/top_traders?traders=20&sort=realized_pnl_usd_desc"
+                ),
+                now,
+            ),
+        );
+        traders
+    };
+
+    let trades = {
+        let mut trades = match &trades_result {
+            Ok(body) => parse_trades(body, &address, now.saturating_sub(spec.seconds)),
+            Err(err) => {
+                errors.insert("trades".to_owned(), err.to_string());
+                Vec::new()
+            }
+        };
+        trades.truncate(MAX_TRADES);
+        receipts.insert(
+            "trades".to_owned(),
+            receipt(
+                format!("/onchain/networks/solana/tokens/{address}/trades?per_page=50"),
+                now,
+            ),
+        );
+        trades
+    };
+
+    let (news, news_latest) = match &coin_id {
+        Some(id) => match client
+            .fetch_json(&format!("/news?coin_id={id}&per_page=20"))
+            .await
+        {
+            Ok(body) => {
+                let all = parse_news(&body);
+                let latest: Vec<_> = all.iter().take(MAX_NEWS).cloned().collect();
+                let since = now.saturating_sub(spec.seconds);
+                let filtered: Vec<_> = latest
+                    .iter()
+                    .filter(|item| item.posted_at >= since)
+                    .cloned()
+                    .collect();
+                receipts.insert(
+                    "news".to_owned(),
+                    receipt(format!("/news?coin_id={id}&per_page=20"), now),
+                );
+                (filtered, latest)
+            }
+            Err(err) => {
+                errors.insert("news".to_owned(), err.to_string());
+                (Vec::new(), Vec::new())
+            }
+        },
+        None => (Vec::new(), Vec::new()),
+    };
+
+    let market_context = match cached_market_context(now) {
+        Some((context, fetched_at)) => {
+            receipts.insert(
+                "market_context".to_owned(),
+                receipt(
+                    "/global + /coins/top_gainers_losers + /search/trending",
+                    fetched_at,
+                ),
+            );
+            Some(context)
+        }
+        None => {
+            let (global, movers, trending) = futures::join!(
+                client.fetch_json("/global"),
+                client.fetch_json(
+                    "/coins/top_gainers_losers?vs_currency=usd&duration=24h&top_coins=1000"
+                ),
+                client.fetch_json("/search/trending"),
+            );
+            let mut context = InsightMarketContext::default();
+            if let Ok(body) = global {
+                context.global = parse_global(&body);
+            }
+            if let Ok(body) = movers {
+                let (gainers, losers) = parse_movers(&body);
+                context.gainers = gainers;
+                context.losers = losers;
+            }
+            if let Ok(body) = trending {
+                context.trending = parse_trending(&body);
+            }
+            if context.global.is_some()
+                || !context.gainers.is_empty()
+                || !context.losers.is_empty()
+                || !context.trending.is_empty()
+            {
+                remember_market_context(&context, now);
+                receipts.insert(
+                    "market_context".to_owned(),
+                    receipt(
+                        "/global + /coins/top_gainers_losers + /search/trending",
+                        now,
+                    ),
+                );
+                Some(context)
+            } else {
+                errors.insert(
+                    "market_context".to_owned(),
+                    "Market context is unavailable.".to_owned(),
+                );
+                None
+            }
+        }
+    };
+
+    let rwa = match &token {
+        Some(token) => {
+            let symbol = token.symbol.as_deref().unwrap_or_default();
+            let name = token.name.as_deref().unwrap_or_default();
+            fetch_rwa(
+                &client,
+                &address,
+                symbol,
+                name,
+                token.coingecko_coin_id.as_deref(),
+                &mut errors,
+                &mut receipts,
+            )
+            .await
+        }
+        None => None,
+    };
+
+    let payload = TokenInsight {
+        address,
+        timeframe: spec.timeframe.to_owned(),
+        window: spec.window.to_owned(),
+        token,
+        market: Some(market),
+        safety: Some(safety),
+        holders: Some(holders),
+        pools,
+        traders,
+        trades,
+        rwa,
+        news,
+        news_latest,
+        market_context,
+        errors,
+        receipts,
+        fetched_at: now,
+    };
+
+    let value = serde_json::to_value(&payload)?;
+    remember_insight(&cache_key, &value, now);
+    ok(&value)
+}
+
+async fn fetch_rwa(
+    client: &PriceClient,
+    address: &str,
+    symbol: &str,
+    name: &str,
+    coin_id: Option<&str>,
+    errors: &mut BTreeMap<String, String>,
+    receipts: &mut BTreeMap<String, InsightReceipt>,
+) -> Option<thepasar_core::InsightRwa> {
+    let now = now_unix();
+    let list = match cached_rwa_list(now) {
+        Some(list) => list,
+        None => match client.fetch_json("/rwas/list?per_page=250").await {
+            Ok(list) => {
+                remember_rwa_list(&list, now);
+                list
+            }
+            Err(err) => {
+                errors.insert("rwa".to_owned(), err.to_string());
+                return None;
+            }
+        },
+    };
+
+    let candidates = rwa_candidate_ids(&list, symbol, name);
+    if candidates.is_empty() {
+        return None;
+    }
+
+    let mut last_error = None;
+    for candidate in candidates.iter().take(MAX_RWA_CANDIDATES) {
+        let asset = match client
+            .fetch_json(&format!(
+                "/rwas/{candidate}?tokens=true&tokenized_market_data=true"
+            ))
+            .await
+        {
+            Ok(asset) => asset,
+            Err(err) => {
+                last_error = Some(err);
+                continue;
+            }
+        };
+        let Some(parsed) = parse_rwa_asset(&asset, None) else {
+            continue;
+        };
+        if !parsed
+            .tokens
+            .iter()
+            .any(|token| token.solana_address.as_deref() == Some(address))
+        {
+            continue;
+        }
+
+        let tickers = match client
+            .fetch_json(&format!("/rwas/{candidate}/tickers?order=volume_desc"))
+            .await
+        {
+            Ok(tickers) => Some(tickers),
+            Err(err) => {
+                errors.insert("rwa".to_owned(), err.to_string());
+                None
+            }
+        };
+        let mut rwa = parse_rwa_asset(&asset, tickers.as_ref())?;
+        if let Some(id) = coin_id {
+            match client
+                .fetch_json(&format!("/coins/{id}/market_chart?vs_currency=usd&days=30"))
+                .await
+            {
+                Ok(chart) => rwa.off_hours = parse_off_hours(&chart),
+                Err(err) => {
+                    errors.insert("rwa".to_owned(), err.to_string());
+                }
+            }
+        }
+        rwa.markets.truncate(MAX_RWA_MARKETS);
+
+        let mut endpoint =
+            format!("/rwas/list + /rwas/{candidate}?tokens=true&tokenized_market_data=true");
+        if tickers.is_some() {
+            endpoint.push_str(&format!(" + /rwas/{candidate}/tickers?order=volume_desc"));
+        }
+        if let Some(id) = coin_id {
+            endpoint.push_str(&format!(
+                " + /coins/{id}/market_chart?vs_currency=usd&days=30"
+            ));
+        }
+        receipts.insert("rwa".to_owned(), receipt(endpoint, now));
+        return Some(rwa);
+    }
+
+    if let Some(err) = last_error {
+        errors.insert("rwa".to_owned(), err.to_string());
+    }
+    None
+}

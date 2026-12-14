@@ -142,6 +142,7 @@ function PriceChartComponent({
   liveConnected = false,
   infoOpen = false,
   onInfoOpenChange,
+  onSelectToken,
 }: {
   series: HistorySeries[];
   labels: Record<string, string>;
@@ -157,6 +158,7 @@ function PriceChartComponent({
   liveConnected?: boolean;
   infoOpen?: boolean;
   onInfoOpenChange?: (open: boolean) => void;
+  onSelectToken?: (address: string) => void;
 }) {
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [viewDomain, setViewDomain] = useState<[number, number] | null>(null);
@@ -1044,7 +1046,7 @@ function PriceChartComponent({
                 const visible = !hidden[item.address];
                 const color = `var(--chart-${(index % 6) + 1})`;
                 return (
-                  <label
+                  <div
                     key={item.address}
                     className="flex shrink-0 items-center gap-2 rounded-md border border-border/50 bg-background/50 px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:border-border"
                   >
@@ -1063,7 +1065,12 @@ function PriceChartComponent({
                         color: visible ? "var(--background)" : undefined,
                       }}
                     />
-                    <span className="flex min-w-0 flex-col">
+                    <button
+                      type="button"
+                      onClick={() => onSelectToken?.(item.address)}
+                      aria-label={`Open insights for ${item.label}`}
+                      className="flex min-w-0 flex-col text-left"
+                    >
                       <TokenDisplay
                         address={item.address}
                         meta={{
@@ -1093,8 +1100,8 @@ function PriceChartComponent({
                           ) : null}
                         </span>
                       ) : null}
-                    </span>
-                  </label>
+                    </button>
+                  </div>
                 );
               })}
             </div>

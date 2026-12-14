@@ -190,3 +190,241 @@ export interface HistoryResponse {
   series: HistorySeries[];
   errors: HistoryErrorEntry[];
 }
+
+export interface InsightReceipt {
+  endpoint: string;
+  fetched_at: number;
+}
+
+export interface TokenInsightToken {
+  address: string;
+  name: string | null;
+  symbol: string | null;
+  image: string | null;
+  description: string | null;
+  categories: string[];
+  websites: string[];
+  twitter: string | null;
+  telegram: string | null;
+  gt_verified: boolean;
+  coingecko_coin_id: string | null;
+  gt_score_details: Record<string, number>;
+}
+
+export interface TokenInsightMarket {
+  price_usd: number | null;
+  change_24h: number | null;
+  market_cap: number | null;
+  fdv: number | null;
+  volume_24h: number | null;
+  liquidity_usd: number | null;
+  pool_age_days: number | null;
+  buys_24h: number | null;
+  sells_24h: number | null;
+  high_24h: number | null;
+  low_24h: number | null;
+}
+
+export interface InsightDistribution {
+  top_10: number | null;
+  next_10: number | null;
+  next_20: number | null;
+  rest: number | null;
+}
+
+export interface InsightHolder {
+  rank: number | null;
+  address: string;
+  label: string | null;
+  amount: number | null;
+  percentage: number | null;
+  value_usd: number | null;
+}
+
+export interface TokenInsightHolders {
+  count: number | null;
+  top_10_pct: number | null;
+  distribution: InsightDistribution | null;
+  top: InsightHolder[];
+  updated_at: number | null;
+}
+
+export interface TokenInsightPoolWindow {
+  volume_usd: number | null;
+  price_change_pct: number | null;
+  buys: number | null;
+  sells: number | null;
+  unique_traders: number | null;
+}
+
+export interface TokenInsightPool {
+  address: string;
+  name: string | null;
+  dex: string | null;
+  reserve_usd: number | null;
+  price_usd: number | null;
+  price_change_pct: number | null;
+  volume_usd: number | null;
+  buys: number | null;
+  sells: number | null;
+  unique_traders: number | null;
+  pool_created_at: number | null;
+  windows: Record<string, TokenInsightPoolWindow>;
+}
+
+export interface TokenInsightTrader {
+  address: string;
+  realized_pnl_usd: number | null;
+  unrealized_pnl_usd: number | null;
+  token_balance: number | null;
+  average_buy_price_usd: number | null;
+  average_sell_price_usd: number | null;
+  total_buy_count: number | null;
+  total_sell_count: number | null;
+  total_buy_usd: number | null;
+  total_sell_usd: number | null;
+  explorer_url: string | null;
+}
+
+export interface TokenInsightTrade {
+  tx_hash: string | null;
+  timestamp: number;
+  kind: string | null;
+  volume_usd: number | null;
+  price_usd: number | null;
+  dex: string | null;
+  pool_address: string | null;
+  from_token_address: string | null;
+  to_token_address: string | null;
+  from_amount: number | null;
+  to_amount: number | null;
+  tx_from_address: string | null;
+}
+
+export interface TokenInsightNews {
+  title: string;
+  url: string;
+  image: string | null;
+  author: string | null;
+  source: string | null;
+  posted_at: number;
+  related_coin_ids: string[];
+}
+
+export interface TokenInsightIssuer {
+  id: string;
+  name: string | null;
+}
+
+export interface TokenInsightRwaToken {
+  id: string;
+  symbol: string | null;
+  name: string | null;
+  issuer: TokenInsightIssuer | null;
+  solana_address: string | null;
+  platforms: Record<string, string>;
+}
+
+export interface TokenInsightRwaMarketData {
+  price_usd: number | null;
+  market_cap: number | null;
+  volume_24h: number | null;
+  change_24h: number | null;
+  high_24h: number | null;
+  low_24h: number | null;
+}
+
+export interface TokenInsightRwaMarket {
+  market: string | null;
+  market_logo: string | null;
+  base: string | null;
+  target: string | null;
+  price_usd: number | null;
+  volume_usd: number | null;
+  trade_url: string | null;
+  coin_id: string | null;
+}
+
+export interface TokenInsightRwa {
+  id: string;
+  name: string;
+  symbol: string | null;
+  asset_type: string | null;
+  image: string | null;
+  market: TokenInsightRwaMarketData | null;
+  tokens: TokenInsightRwaToken[];
+  markets: TokenInsightRwaMarket[];
+  off_hours: TokenInsightOffHours | null;
+}
+
+export interface TokenInsightOffHoursMove {
+  timestamp: number;
+  change_pct: number;
+  session: string;
+}
+
+export interface TokenInsightOffHours {
+  open_hours: number;
+  closed_hours: number;
+  open_avg_abs_pct: number | null;
+  closed_avg_abs_pct: number | null;
+  open_max_abs_pct: number | null;
+  closed_max_abs_pct: number | null;
+  largest_closed: TokenInsightOffHoursMove[];
+}
+
+export interface TokenInsightGlobal {
+  total_market_cap_usd: number | null;
+  total_volume_usd: number | null;
+  market_cap_change_percentage_24h_usd: number | null;
+  btc_dominance: number | null;
+  eth_dominance: number | null;
+  active_cryptocurrencies: number | null;
+}
+
+export interface TokenInsightMover {
+  id: string;
+  name: string;
+  symbol: string;
+  image: string | null;
+  price_usd: number | null;
+  change_24h: number | null;
+  market_cap: number | null;
+}
+
+export interface TokenInsightTrending {
+  id: string;
+  name: string;
+  symbol: string;
+  image: string | null;
+  market_cap_rank: number | null;
+  price_usd: number | null;
+  change_24h: number | null;
+}
+
+export interface TokenInsightMarketContext {
+  global: TokenInsightGlobal | null;
+  gainers: TokenInsightMover[];
+  losers: TokenInsightMover[];
+  trending: TokenInsightTrending[];
+}
+
+export interface TokenInsight {
+  address: string;
+  timeframe: string;
+  window: string;
+  token: TokenInsightToken | null;
+  market: TokenInsightMarket | null;
+  safety: ScanResult | null;
+  holders: TokenInsightHolders | null;
+  pools: TokenInsightPool[];
+  traders: TokenInsightTrader[];
+  trades: TokenInsightTrade[];
+  rwa: TokenInsightRwa | null;
+  news: TokenInsightNews[];
+  news_latest: TokenInsightNews[];
+  market_context: TokenInsightMarketContext | null;
+  errors: Record<string, string>;
+  receipts: Record<string, InsightReceipt>;
+  fetched_at: number;
+}

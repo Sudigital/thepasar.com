@@ -34,6 +34,7 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .post_async("/v1/price/evaluate", v1::evaluate_price)
         .post_async("/v1/scan", v1::scan)
         .post_async("/v1/history", v1::history)
+        .get_async("/v1/tokens/:address/insights", v1::insights)
         .get_async("/v1/recommendations", v1::recommendations)
         .get_async("/v1/me", v1::consumer::me)
         .get_async("/v1/addresses", v1::consumer::addresses)

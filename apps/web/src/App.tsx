@@ -12,6 +12,7 @@ import { SignIn } from "@/components/sign-in";
 import { StrategyDialog } from "@/components/strategy-dialog";
 import { TelegramCard } from "@/components/telegram-card";
 import { TokenDialog } from "@/components/token-dialog";
+import { TokenInsightsDialog } from "@/components/token-insights-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -89,6 +90,7 @@ function Dashboard({
   const [actionPending, setActionPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tokenOpen, setTokenOpen] = useState(false);
+  const [insightAddress, setInsightAddress] = useState<string | null>(null);
   const [jsonStrategies, setJsonStrategies] = useState<SavedJsonStrategy[]>([]);
   const [strategyOpen, setStrategyOpen] = useState(false);
   const [predictionOpen, setPredictionOpen] = useState(false);
@@ -132,6 +134,14 @@ function Dashboard({
     }
     return token;
   }, [getToken]);
+
+  const loadTokenInsights = useCallback(
+    async (address: string, window: Timeframe, refresh: boolean) => {
+      const token = await requireToken();
+      return api.tokenInsights(token, address, window, refresh);
+    },
+    [requireToken],
+  );
 
   useEffect(() => {
     let active = true;
@@ -284,6 +294,10 @@ function Dashboard({
   }, [addresses, timeframe, requireToken]);
 
   const chartLabels = useMemo(() => watchlistLabels(addresses), [addresses]);
+  const tokenOrder = useMemo(
+    () => addresses.map((item) => item.address),
+    [addresses],
+  );
   const latestPrices = useMemo(() => {
     const prices: Record<string, number | null> = {};
     for (const item of history) {
@@ -522,7 +536,7 @@ function Dashboard({
   }
 
   return (
-    <SidebarProvider className="h-svh overflow-hidden">
+    <SidebarProvider defaultOpen={false} className="h-svh overflow-hidden">
       <AppSidebar
         identity={identity}
         activeTab={manageOpen ? manageTab : null}
@@ -552,6 +566,7 @@ function Dashboard({
             liveConnected={live.connected}
             infoOpen={chartInfoOpen}
             onInfoOpenChange={setChartInfoOpen}
+            onSelectToken={setInsightAddress}
           />
           <SidebarTrigger className="absolute top-3 left-3 z-30 bg-background/90 backdrop-blur" />
         </div>
@@ -615,6 +630,19 @@ function Dashboard({
           const token = await requireToken();
           return api.recommendations(token);
         }}
+      />
+      <TokenInsightsDialog
+        open={insightAddress !== null}
+        address={insightAddress}
+        timeframe={timeframe}
+        tokenOrder={tokenOrder}
+        onOpenChange={(open) => {
+          if (!open) {
+            setInsightAddress(null);
+          }
+        }}
+        onNavigate={setInsightAddress}
+        loadInsights={loadTokenInsights}
       />
       <StrategyDialog
         open={strategyOpen}

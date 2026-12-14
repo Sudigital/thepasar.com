@@ -11,6 +11,7 @@ live in `src/monitor.rs`.
 | GET | `/health`, `/v1/health` | public |
 | POST | `/v1/scan` | public |
 | POST | `/v1/history` | Privy bearer |
+| GET | `/v1/tokens/:address/insights` | Privy bearer |
 | POST | `/v1/evaluate` | public |
 | POST | `/v1/price/evaluate` | public |
 | GET | `/v1/me` | Privy bearer |
@@ -31,7 +32,13 @@ live in `src/monitor.rs`.
 | GET | `/v1/monitors/:id` | `x-internal-secret` |
 | DELETE | `/v1/monitors/:id` | `x-internal-secret` |
 
-`POST /v1/scan` body: `{ "address": "<solana mint>" }`.
+ `POST /v1/scan` body: `{ "address": "<solana mint>" }`.
+
+`GET /v1/tokens/:address/insights?timeframe=1m|5m|15m|1h|1d` returns one token's
+market summary, safety card, holders, pools, top traders, trades, tokenized-stock
+identity, and headlines. Sections fail independently into `errors`; `receipts`
+names each section's CoinGecko endpoint and fetch time. Responses are cached for
+60 seconds per address and timeframe; `refresh=1` bypasses the cache.
 
 `POST /v1/strategy-configs` stores a JSON strategy; the `*/5` cron monitor
 evaluates the last closed 1h candle and sends Telegram entry/exit alerts.
