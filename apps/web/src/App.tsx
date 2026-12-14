@@ -382,11 +382,9 @@ function Dashboard({
     };
 
     void loadHistory();
-    if (timeframe === "1m") {
-      timer = setInterval(() => {
-        void loadHistory();
-      }, 60_000);
-    }
+    timer = setInterval(() => {
+      void loadHistory();
+    }, 60_000);
 
     return () => {
       active = false;

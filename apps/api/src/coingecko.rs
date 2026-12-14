@@ -18,6 +18,7 @@ const MAX_ATTEMPTS: usize = 3;
 const CACHE_TTL_SECS: u64 = 300;
 const CACHE_LIMIT: usize = 256;
 const QUOTE_TTL_SECS: u64 = 60;
+const HISTORY_TTL_SECS: u64 = 60;
 
 #[derive(Clone)]
 struct CachedPool {
@@ -39,6 +40,34 @@ thread_local! {
     static POOL_CACHE: RefCell<HashMap<String, (CachedPool, u64)>> = RefCell::new(HashMap::new());
     static META_CACHE: RefCell<HashMap<String, (TokenMeta, u64)>> = RefCell::new(HashMap::new());
     static QUOTE_CACHE: RefCell<HashMap<String, (Value, u64)>> = RefCell::new(HashMap::new());
+    static HISTORY_CACHE: RefCell<HashMap<String, (TokenHistory, u64)>> =
+        RefCell::new(HashMap::new());
+}
+
+fn cached_history(key: &str, now: u64) -> Option<TokenHistory> {
+    HISTORY_CACHE.with(|cache| {
+        cache
+            .borrow()
+            .get(key)
+            .filter(|(_, expires)| *expires > now)
+            .map(|(history, _)| history.clone())
+    })
+}
+
+fn remember_history(key: &str, history: &TokenHistory, now: u64) {
+    HISTORY_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= CACHE_LIMIT {
+            cache.retain(|_, (_, expires)| *expires > now);
+            if cache.len() >= CACHE_LIMIT {
+                cache.clear();
+            }
+        }
+        cache.insert(
+            key.to_owned(),
+            (history.clone(), now.saturating_add(HISTORY_TTL_SECS)),
+        );
+    });
 }
 
 fn cached_pool(address: &str, now: u64) -> Option<CachedPool> {
@@ -236,6 +265,10 @@ impl PriceClient {
         let info_url = format!("/onchain/networks/solana/tokens/{address}/info");
         let pools_url = format!("/onchain/networks/solana/tokens/{address}/pools?page=1");
         let now = now_unix();
+        let cache_key = format!("{address}|{timeframe}|{limit}");
+        if let Some(history) = cached_history(&cache_key, now) {
+            return Ok(history);
+        }
         let pick = match cached_pool(&address, now) {
             Some(value) => PoolPick {
                 pool: value.pool,
@@ -290,6 +323,7 @@ impl PriceClient {
         history.name = meta.name;
         history.symbol = meta.symbol;
         history.image = meta.image;
+        remember_history(&cache_key, &history, now);
         Ok(history)
     }
 
@@ -952,5 +986,29 @@ mod tests {
         let pick = best_pool(&pools).expect("pick");
         assert_eq!(pick.created_at, Some(1_796_083_200));
         assert_eq!(pick.recent_buy_ratio, Some(0.6));
+    }
+
+    #[test]
+    fn caches_history_payloads_for_sixty_seconds() {
+        let key = "history-cache-test";
+        HISTORY_CACHE.with(|cache| cache.borrow_mut().clear());
+        let history = TokenHistory {
+            address: "mint".to_owned(),
+            pool: "pool".to_owned(),
+            points: Vec::new(),
+            reserve_usd: None,
+            pool_age_hours: None,
+            recent_buy_ratio: None,
+            name: None,
+            symbol: None,
+            image: None,
+            price_usd: None,
+            change_24h: None,
+        };
+
+        remember_history(key, &history, 1_000);
+
+        assert_eq!(cached_history(key, 1_059), Some(history.clone()));
+        assert_eq!(cached_history(key, 1_060), None);
     }
 }

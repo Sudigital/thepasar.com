@@ -248,17 +248,6 @@ function insight(overrides: Partial<TokenInsight> = {}): TokenInsight {
         related_coin_ids: ["alphabet-xstock"],
       },
     ],
-    news_latest: [
-      {
-        title: "Alphabet xStock adjustment",
-        url: "https://news.test/1",
-        image: null,
-        author: "kucoin",
-        source: "Tree News",
-        posted_at: FETCHED_AT,
-        related_coin_ids: ["alphabet-xstock"],
-      },
-    ],
     market_context: {
       global: {
         total_market_cap_usd: 2_400_000_000_000,
@@ -490,36 +479,6 @@ describe("TokenInsightsDialog", () => {
 
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(onNavigate).toHaveBeenCalledWith("second");
-  });
-
-  it("offers the latest headlines when the window has none", async () => {
-    renderDialog(
-      vi.fn().mockResolvedValue(
-        insight({
-          news: [],
-          news_latest: [
-            {
-              title: "Latest headline",
-              url: "https://news.test/latest",
-              image: null,
-              author: null,
-              source: "Tree News",
-              posted_at: FETCHED_AT,
-              related_coin_ids: [],
-            },
-          ],
-        }),
-      ),
-    );
-
-    expect(
-      await screen.findByText(/No headlines in this window/i),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Latest headline")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Show latest" }));
-
-    expect(await screen.findByText("Latest headline")).toBeInTheDocument();
   });
 
   it("shows token-scoped strategy and prediction tabs", async () => {

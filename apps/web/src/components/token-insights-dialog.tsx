@@ -136,7 +136,6 @@ export function TokenInsightsDialog({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requestId, setRequestId] = useState(0);
-  const [showLatestNews, setShowLatestNews] = useState(false);
   const forceRefresh = useRef(false);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
@@ -210,7 +209,6 @@ export function TokenInsightsDialog({
   useEffect(() => {
     setData(null);
     setError(null);
-    setShowLatestNews(false);
     forceRefresh.current = false;
   }, [address, timeframe]);
 
@@ -443,11 +441,7 @@ export function TokenInsightsDialog({
               className="mt-1 min-h-0 flex-1 overflow-y-auto px-6 pb-3"
             >
               {data ? (
-                <OverviewTab
-                  data={data}
-                  showLatestNews={showLatestNews}
-                  onShowLatestNews={() => setShowLatestNews(true)}
-                />
+                <OverviewTab data={data} />
               ) : loading ? (
                 <LoadingBody />
               ) : error ? (

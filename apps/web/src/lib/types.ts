@@ -430,7 +430,6 @@ export interface TokenInsight {
   trades: TokenInsightTrade[];
   rwa: TokenInsightRwa | null;
   news: TokenInsightNews[];
-  news_latest: TokenInsightNews[];
   market_context: TokenInsightMarketContext | null;
   errors: Record<string, string>;
   receipts: Record<string, InsightReceipt>;

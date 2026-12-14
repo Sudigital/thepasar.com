@@ -316,12 +316,7 @@ pub fn parse_token_facts(
         .get("holders")
         .and_then(|holders| holders.get("count"))
         .and_then(Value::as_u64);
-    let reported_top10 = attributes
-        .get("holders")
-        .and_then(|holders| holders.get("distribution_percentage"))
-        .and_then(|distribution| distribution.get("top_10"))
-        .and_then(number_from_value);
-    let top10_holder_pct = top10_excluding_lp(top_holders, reported_top10);
+    let top10_holder_pct = top10_excluding_lp(top_holders);
 
     let pool_items = pools.get("data").and_then(Value::as_array);
     let mut has_pools = false;
@@ -414,13 +409,10 @@ pub(crate) fn number_from_value(value: &Value) -> Option<f64> {
         .or_else(|| value.as_str().and_then(|text| text.trim().parse().ok()))
 }
 
-fn top10_excluding_lp(top_holders: Option<&Value>, fallback: Option<f64>) -> Option<f64> {
-    let Some(entries) = top_holders
-        .and_then(|body| body.pointer("/data/attributes/holders"))
-        .and_then(Value::as_array)
-    else {
-        return fallback;
-    };
+fn top10_excluding_lp(top_holders: Option<&Value>) -> Option<f64> {
+    let entries = top_holders?
+        .pointer("/data/attributes/holders")?
+        .as_array()?;
 
     let mut total = 0.0;
     let mut counted = 0usize;
@@ -439,7 +431,7 @@ fn top10_excluding_lp(top_holders: Option<&Value>, fallback: Option<f64>) -> Opt
         counted += 1;
     }
 
-    (counted > 0).then_some(total).or(fallback)
+    (counted > 0).then_some(total)
 }
 
 fn is_lp_label(label: Option<&str>) -> bool {
@@ -606,6 +598,31 @@ mod tests {
         assert!(facts.security_checked);
         assert_eq!(facts.buys_24h, Some(2062));
         assert_eq!(facts.sells_24h, Some(2564));
+    }
+
+    #[test]
+    fn omits_top10_concentration_when_lp_excluded_holders_are_unavailable() {
+        let missing = parse_token_facts(
+            BONK,
+            &info_fixture(),
+            &pools_fixture(),
+            &price_fixture(),
+            None,
+            1_777_766_404,
+        )
+        .unwrap();
+        let empty = parse_token_facts(
+            BONK,
+            &info_fixture(),
+            &pools_fixture(),
+            &price_fixture(),
+            Some(&json!({ "data": { "attributes": { "holders": [] } } })),
+            1_777_766_404,
+        )
+        .unwrap();
+
+        assert_eq!(missing.top10_holder_pct, None);
+        assert_eq!(empty.top10_holder_pct, None);
     }
 
     #[test]

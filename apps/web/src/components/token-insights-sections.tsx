@@ -5,14 +5,7 @@ import { ScanCard } from "@/components/scan-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty";
 import { Separator } from "@/components/ui/separator";
 import {
   Table,
@@ -228,35 +221,8 @@ export function Summary({ data }: { data: TokenInsight }) {
   );
 }
 
-function NewsList({
-  news,
-  latest,
-  showLatest,
-  onShowLatest,
-}: {
-  news: TokenInsightNews[];
-  latest: TokenInsightNews[];
-  showLatest: boolean;
-  onShowLatest: () => void;
-}) {
-  const items = showLatest ? latest : news;
-  if (items.length === 0 && latest.length > 0) {
-    return (
-      <Empty className="border">
-        <EmptyHeader>
-          <EmptyTitle>No headlines in this window</EmptyTitle>
-          <EmptyDescription>
-            The timeframe has no matching news. Show the latest headlines
-            instead.
-          </EmptyDescription>
-        </EmptyHeader>
-        <Button type="button" variant="outline" size="sm" onClick={onShowLatest}>
-          Show latest
-        </Button>
-      </Empty>
-    );
-  }
-  if (items.length === 0) {
+function NewsList({ news }: { news: TokenInsightNews[] }) {
+  if (news.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
         No CoinGecko news for this token.
@@ -265,7 +231,7 @@ function NewsList({
   }
   return (
     <div className="flex flex-col gap-3">
-      {items.map((item) => (
+      {news.map((item) => (
         <a
           key={`${item.url}-${item.posted_at}`}
           href={safeUrl(item.url)}
@@ -297,15 +263,7 @@ function NewsList({
   );
 }
 
-export function OverviewTab({
-  data,
-  showLatestNews,
-  onShowLatestNews,
-}: {
-  data: TokenInsight;
-  showLatestNews: boolean;
-  onShowLatestNews: () => void;
-}) {
+export function OverviewTab({ data }: { data: TokenInsight }) {
   const token = data.token;
   const market = data.market;
   const links: { label: string; href: string }[] = [];
@@ -415,12 +373,7 @@ export function OverviewTab({
 
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-medium">Headlines</h3>
-        <NewsList
-          news={data.news}
-          latest={data.news_latest}
-          showLatest={showLatestNews}
-          onShowLatest={onShowLatestNews}
-        />
+        <NewsList news={data.news} />
         <SectionError message={data.errors.news} />
         <Receipt receipt={data.receipts.news} />
       </div>

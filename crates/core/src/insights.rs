@@ -20,7 +20,6 @@ pub struct TokenInsight {
     pub trades: Vec<InsightTrade>,
     pub rwa: Option<InsightRwa>,
     pub news: Vec<InsightNews>,
-    pub news_latest: Vec<InsightNews>,
     pub market_context: Option<InsightMarketContext>,
     pub errors: BTreeMap<String, String>,
     pub receipts: BTreeMap<String, InsightReceipt>,
@@ -1310,5 +1309,12 @@ mod tests {
             rwa_candidate_ids(&list, "unknown", "Alphabet xStock"),
             vec!["alphabet-class-a", "alphabet-class-c"]
         );
+    }
+
+    #[test]
+    fn token_insight_serializes_one_headlines_list() {
+        let value = serde_json::to_value(TokenInsight::default()).unwrap();
+        assert!(value.get("news").is_some());
+        assert!(value.get("news_latest").is_none());
     }
 }

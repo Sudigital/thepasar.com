@@ -12,8 +12,8 @@ Long Tail hackathon submission. Two products on one monorepo and one Rust API.
 ## Live
 
 - API: https://api.thepasar.com (`/v1/health`, `/v1/scan`, `/v1/monitors`)
-- Web: https://thepasar-web.pages.dev
-- Demo: open https://thepasar-web.pages.dev and click **View demo (read-only)**
+- Web: https://watch.thepasar.com
+- Demo: open https://watch.thepasar.com and click **View demo (read-only)**
   - no Privy login, preloaded watchlist, live CoinGecko chart and insights for
   Fartcoin, Bonk, and dogwifhat.
 - Telegram webhook: `/v1/hooks/telegram` (secret set)

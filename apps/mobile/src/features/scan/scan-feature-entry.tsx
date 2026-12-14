@@ -13,6 +13,7 @@ import {
   formatPercent,
   formatUsd,
   memoPayload,
+  passedChecks,
   scanToken,
   shortAddress,
   type SafetyCheck,
@@ -103,6 +104,7 @@ export function ScanFeatureEntry() {
   const evidence = check?.evidence
   const verdict = check ? verdictColors[check.verdict] : null
   const name = evidence?.name ?? evidence?.symbol ?? 'Token'
+  const passed = check ? passedChecks(check) : []
   const showInput = editing || !check
   const sealedUrl = signature
     ? getExplorerUrl({
@@ -118,6 +120,7 @@ export function ScanFeatureEntry() {
         { label: 'Liquidity', value: formatCompactUsd(evidence.liquidity_usd) },
         { label: 'Top 10', value: formatPercent(evidence.top10_holder_pct) },
         { label: 'GT score', value: evidence.gt_score?.toFixed(1) ?? 'n/a' },
+        { label: 'Dev hold', value: formatPercent(evidence.developer_holding_pct) },
       ]
     : []
 
@@ -245,6 +248,23 @@ export function ScanFeatureEntry() {
                   <Text color="color-10">No flags in the available facts.</Text>
                 )}
               </YStack>
+
+              {passed.length > 0 ? (
+                <>
+                  <Separator />
+                  <YStack gap={8}>
+                    <Text fontWeight="600">Passed checks</Text>
+                    {passed.map((item) => (
+                      <XStack gap={8} key={item}>
+                        <Text color={verdict.text}>•</Text>
+                        <Text color="color-11" flex={1}>
+                          {item}
+                        </Text>
+                      </XStack>
+                    ))}
+                  </YStack>
+                </>
+              ) : null}
 
               <Separator />
 

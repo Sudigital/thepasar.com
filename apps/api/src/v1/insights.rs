@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 
@@ -132,14 +133,24 @@ fn window_spec(raw: Option<&str>) -> Option<WindowSpec> {
     }
 }
 
-fn headline_sets(
-    body: &Value,
-) -> (
-    Vec<thepasar_core::InsightNews>,
-    Vec<thepasar_core::InsightNews>,
-) {
-    let latest: Vec<_> = parse_news(body).into_iter().take(MAX_NEWS).collect();
-    (latest.clone(), latest)
+fn parse_insight_options<'a>(
+    demo: bool,
+    pairs: impl IntoIterator<Item = (Cow<'a, str>, Cow<'a, str>)>,
+) -> (Option<String>, bool) {
+    let mut raw_timeframe = None;
+    let mut refresh = false;
+    for (key, value) in pairs {
+        match key.as_ref() {
+            "timeframe" => raw_timeframe = Some(value.into_owned()),
+            "refresh" => refresh = !demo && matches!(value.as_ref(), "1" | "true"),
+            _ => {}
+        }
+    }
+    (raw_timeframe, refresh)
+}
+
+fn headlines(body: &Value) -> Vec<thepasar_core::InsightNews> {
+    parse_news(body).into_iter().take(MAX_NEWS).collect()
 }
 
 fn receipt(endpoint: impl Into<String>, fetched_at: u64) -> InsightReceipt {
@@ -147,6 +158,15 @@ fn receipt(endpoint: impl Into<String>, fetched_at: u64) -> InsightReceipt {
         endpoint: endpoint.into(),
         fetched_at,
     }
+}
+
+fn safety_receipt_endpoint(address: &str) -> String {
+    format!(
+        "/onchain/networks/solana/tokens/{address}/info + \
+         /onchain/networks/solana/tokens/{address}/pools?page=1&include=dex + \
+         /onchain/simple/networks/solana/token_price/{address}?include_24hr_price_change=true + \
+         /onchain/networks/solana/tokens/{address}/top_holders?holders=20"
+    )
 }
 
 /// Fetch one token's recipe-derived dossier: market, safety, holders, pools,
@@ -165,15 +185,7 @@ pub async fn demo_insights(req: Request, ctx: RouteContext<()>) -> Result<Respon
 
 async fn handle_insights(req: Request, ctx: RouteContext<()>, demo: bool) -> Result<Response> {
     let url = req.url()?;
-    let mut raw_timeframe: Option<String> = None;
-    let mut refresh = false;
-    for (key, value) in url.query_pairs() {
-        match key.as_ref() {
-            "timeframe" => raw_timeframe = Some(value.into_owned()),
-            "refresh" => refresh = matches!(value.as_ref(), "1" | "true"),
-            _ => {}
-        }
-    }
+    let (raw_timeframe, refresh) = parse_insight_options(demo, url.query_pairs());
 
     let Some(spec) = window_spec(raw_timeframe.as_deref()) else {
         return ApiError::unprocessable("timeframe must be 1m, 5m, 15m, 1h, or 1d").into_response();
@@ -256,10 +268,7 @@ async fn handle_insights(req: Request, ctx: RouteContext<()>, demo: bool) -> Res
     );
     receipts.insert(
         "safety".to_owned(),
-        receipt(
-            format!("/onchain/networks/solana/tokens/{address}/info"),
-            now,
-        ),
+        receipt(safety_receipt_endpoint(&address), now),
     );
     if let Some(err) = pools_error {
         errors.insert("pools".to_owned(), err);
@@ -356,25 +365,25 @@ async fn handle_insights(req: Request, ctx: RouteContext<()>, demo: bool) -> Res
         trades
     };
 
-    let (news, news_latest) = match &coin_id {
+    let news = match &coin_id {
         Some(id) => match client
             .fetch_json(&format!("/news?coin_id={id}&per_page=20"))
             .await
         {
             Ok(body) => {
-                let sets = headline_sets(&body);
+                let news = headlines(&body);
                 receipts.insert(
                     "news".to_owned(),
                     receipt(format!("/news?coin_id={id}&per_page=20"), now),
                 );
-                sets
+                news
             }
             Err(err) => {
                 errors.insert("news".to_owned(), err.to_string());
-                (Vec::new(), Vec::new())
+                Vec::new()
             }
         },
-        None => (Vec::new(), Vec::new()),
+        None => Vec::new(),
     };
 
     let market_context = match cached_market_context(now) {
@@ -463,7 +472,6 @@ async fn handle_insights(req: Request, ctx: RouteContext<()>, demo: bool) -> Res
         trades,
         rwa,
         news,
-        news_latest,
         market_context,
         errors,
         receipts,
@@ -578,6 +586,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn demo_requests_cannot_bypass_the_insight_cache() {
+        let pairs = vec![
+            (Cow::Borrowed("timeframe"), Cow::Borrowed("1h")),
+            (Cow::Borrowed("refresh"), Cow::Borrowed("1")),
+        ];
+        assert_eq!(
+            parse_insight_options(true, pairs.clone()).0.as_deref(),
+            Some("1h")
+        );
+        assert!(!parse_insight_options(true, pairs.clone()).1);
+        assert!(parse_insight_options(false, pairs).1);
+    }
+
+    #[test]
+    fn safety_receipt_lists_every_token_fact_source() {
+        let endpoint = safety_receipt_endpoint("mint");
+        assert!(endpoint.contains("/tokens/mint/info"));
+        assert!(endpoint.contains("/tokens/mint/pools"));
+        assert!(endpoint.contains("/token_price/mint"));
+        assert!(endpoint.contains("/tokens/mint/top_holders"));
+    }
+
+    #[test]
     fn headlines_are_not_filtered_by_the_chart_window() {
         let body = json!({
             "data": [{
@@ -586,9 +617,8 @@ mod tests {
                 "posted_at": "2026-12-10T00:00:00Z"
             }]
         });
-        let (news, latest) = headline_sets(&body);
+        let news = headlines(&body);
         assert_eq!(news.len(), 1);
-        assert_eq!(latest.len(), 1);
         assert_eq!(news[0].title, "Old but relevant");
     }
 }

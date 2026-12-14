@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { formatUsd, memoPayload } from './scan-client.ts'
+import { formatUsd, memoPayload, passedChecks } from './scan-client.ts'
 
 const CHECK = {
   verdict: 'looks_ok',
@@ -24,4 +24,14 @@ test('memo payload carries the evidence hash', () => {
 
 test('formatUsd keeps small token prices readable', () => {
   expect(formatUsd(0.000001885)).toBe('$0.000001885')
+})
+
+test('passed checks are optional for older scan payloads', () => {
+  expect(passedChecks(CHECK)).toEqual([])
+  expect(
+    passedChecks({
+      ...CHECK,
+      passed: ['Mint authority is renounced.', 'GT score is 59.'],
+    }),
+  ).toEqual(['Mint authority is renounced.', 'GT score is 59.'])
 })

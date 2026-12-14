@@ -86,6 +86,70 @@ describe("App", () => {
     }
   });
 
+  it("refreshes the chart quote on non-1m timeframes", async () => {
+    vi.useFakeTimers();
+    const now = Math.floor(Date.now() / 1_000);
+    let minuteCalls = 0;
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (_input, init) => {
+        const request = JSON.parse(String(init?.body ?? "{}")) as {
+          addresses?: string[];
+          timeframe?: string;
+        };
+        const addresses = request.addresses ?? [];
+        const watchlistMinute =
+          request.timeframe === "minute" && addresses.length === 3;
+        if (watchlistMinute) minuteCalls += 1;
+        const change = watchlistMinute && minuteCalls >= 3 ? -2.04 : -1.03;
+        return new Response(
+          JSON.stringify({
+            series: addresses.map((address) => ({
+              address,
+              pool: "demo-pool",
+              points: [
+                { time: now - 3_600, close: 1 },
+                { time: now, close: 1.01 },
+              ],
+              price_usd: 1.01,
+              change_24h: change,
+            })),
+            errors: [],
+          }),
+          {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          },
+        );
+      });
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole("button", { name: /view demo/i }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByText("Demo · read-only")).toBeInTheDocument();
+      expect(screen.getAllByText("-1.03%").length).toBeGreaterThan(0);
+
+      const timeframe = screen.getByRole("combobox", { name: "Timeframe" });
+      fireEvent.keyDown(timeframe, { key: "ArrowDown" });
+      fireEvent.click(screen.getByRole("option", { name: "5m" }));
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getAllByText("-1.03%").length).toBeGreaterThan(0);
+      expect(screen.queryByText("-2.04%")).not.toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(screen.getAllByText("-2.04%").length).toBeGreaterThan(0);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
   it("replaces the endless loader with a recovery panel", () => {
     vi.useFakeTimers();
     privy.ready = false;

@@ -12,6 +12,7 @@ export interface TokenFacts {
   volume_24h: number | null
   gt_score: number | null
   is_honeypot: string | null
+  developer_holding_pct?: number | null
   mint_authority: string | null
   freeze_authority: string | null
   security_checked: boolean
@@ -25,10 +26,15 @@ export interface TokenFacts {
 export interface SafetyCheck {
   verdict: SafetyVerdict
   reasons: string[]
+  passed?: string[]
   evidence: TokenFacts
   evidence_hash: string
   computed_by: string
   data_by: string
+}
+
+export function passedChecks(check: SafetyCheck): string[] {
+  return check.passed ?? []
 }
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '')
