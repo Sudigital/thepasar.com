@@ -13,8 +13,13 @@ Long Tail hackathon submission. Two products on one monorepo and one Rust API.
 
 - API: https://api.thepasar.com (`/v1/health`, `/v1/scan`, `/v1/monitors`)
 - Web: https://thepasar-web.pages.dev
+- Demo: open https://thepasar-web.pages.dev and click **View demo (read-only)**
+  - no Privy login, preloaded watchlist, live CoinGecko chart and insights for
+  Fartcoin, Bonk, and dogwifhat.
 - Telegram webhook: `/v1/hooks/telegram` (secret set)
 - APK: EAS project `@sudigital/thepasar`, package `com.thepasar.scanner`
+
+Built 1-15 Dec 2026 for the Long Tail hackathon.
 
 ## Layout
 
@@ -31,6 +36,7 @@ Long Tail hackathon submission. Two products on one monorepo and one Rust API.
 
 - `GET /v1/health`
 - `POST /v1/scan` - Solana token facts + ThePasar safety card
+- `POST /v1/demo/history`, `GET /v1/demo/insights/:address` - public read-only demo data for the three demo mints
 - `POST /v1/history` - OHLCV closes for up to 6 mints (deepest pool per mint, Privy bearer)
 - `GET /v1/tokens/:address/insights` - one token's market, safety, holders, pools, top traders, trades, tokenized-stock identity, and news (Privy bearer; `timeframe` query)
 - `GET|POST /v1/strategy-configs`, `DELETE /v1/strategy-configs/:id`
@@ -45,10 +51,13 @@ The Coingecko key and the internal secret stay in the Worker. See
 
 ## How Coingecko API is used
 
- `POST /v1/scan` fetches `/onchain/networks/solana/tokens/{mint}/info`, the token
- pools, and the simple token price with the Pro `x-cg-pro-api-key` header. The
- facts are normalized in `crates/core`, turned into a `looks_ok | caution | avoid
- | unknown` verdict with reasons, and hashed into the evidence blob.
+`POST /v1/scan` fetches `/onchain/networks/solana/tokens/{mint}/info`, the token
+pools, top holders, and the simple token price with the Pro `x-cg-pro-api-key`
+header. The facts are normalized in `crates/core`, turned into a `looks_ok |
+caution | avoid | unknown` verdict with reasons and passed checks (mint/freeze
+authority, GT score, top-10 excluding LP, developer holding, liquidity, pool
+age), and hashed into the evidence blob. Honeypot flags are ignored on Solana
+because CoinGecko does not support them there.
 
 `GET /v1/tokens/:address/insights` fans out server-side to token info, pools,
 top holders, top traders, trades, coin details, news, and the RWA issuer list.
@@ -78,7 +87,7 @@ The watch chart draws four transparent forecasts for every visible token:
 - **OU mean reversion** - an AR(1) pull back to the 20-candle mean with an
   Ornstein-Uhlenbeck variance band.
 
-Token tabs and the AI chat share one deterministic signal: 35% strategy
+Token tabs and the chart brief share one deterministic signal: 35% strategy
 backtest quality, 30% forecast direction/odds, 20% JEV confidence, and 15%
 price momentum. Buy needs two aligned drivers (one in Aggressive mode) and a
 score of at least 70 in Conservative, 60 in Balanced, or 50 in Aggressive; any
@@ -128,10 +137,10 @@ bash scripts/gate.sh
 
 - `apps/api` is Rust only; the TS BFF is removed (ADR 0003).
 - The Consumer routes are in the Rust Worker: `/v1/me`, `/v1/addresses`,
-  `/v1/rules`, `/v1/signals`, `/v1/telegram/link`, plus the internal monitor
-  webhook and the Telegram webhook.
-- The Android APK build needs a valid `EXPO_TOKEN`; the current one is rejected.
-- The Cloudflare deploy needs a valid `CLOUDFLARE_API_TOKEN`.
+  `/v1/rules`, `/v1/signals`, `/v1/telegram/link`, `/v1/strategy-configs`,
+  `/v1/predictions`, plus the internal monitor webhook and the Telegram webhook.
+- The judge demo is read-only; saving watchlists, rules, strategies, and
+  predictions requires Privy sign-in.
 
 ## Attribution
 

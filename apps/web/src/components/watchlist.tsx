@@ -14,16 +14,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { shortAddress } from "@/lib/format";
-import type { WatchAddress } from "@/lib/types";
+import { TokenDisplay } from "@/components/token-display";
+import type { TokenMeta, WatchAddress } from "@/lib/types";
 
 export function Watchlist({
   addresses,
+  meta = {},
   onScan,
   onDelete,
   pending,
 }: {
   addresses: WatchAddress[];
+  meta?: Record<string, TokenMeta>;
   onScan: (address: string) => void;
   onDelete: (id: string) => void;
   pending: boolean;
@@ -54,9 +56,11 @@ export function Watchlist({
           <TableRow key={item.id}>
             <TableCell>
               <div className="flex flex-col gap-1">
-                <span className="font-mono text-sm">
-                  {shortAddress(item.address, 6)}
-                </span>
+                <TokenDisplay
+                  address={item.address}
+                  meta={meta[item.address]}
+                  fallbackLabel={item.label}
+                />
                 {item.label ? (
                   <Badge
                     variant="secondary"

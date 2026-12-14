@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState, type ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -67,6 +67,36 @@ describe("PriceChart", () => {
     const wif = screen.getByRole("checkbox", { name: /toggle WIF/i });
     expect(bonk.style.backgroundColor).toBe("var(--chart-4)");
     expect(wif.style.backgroundColor).toBe("var(--chart-1)");
+  });
+
+  it("shows the API quote change in the legend instead of the stream change", () => {
+    render(
+      <div style={{ height: 400 }}>
+        <TestPriceChart
+          series={[
+            {
+              ...SERIES[0],
+              price_usd: 2,
+              change_24h: -1.03,
+            },
+          ]}
+          labels={{ a: "BONK" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          livePrices={{
+            a: {
+              price: 2,
+              change24h: -0.52,
+              reserveUsd: null,
+              updatedAt: 1,
+            },
+          }}
+        />
+      </div>,
+    );
+
+    expect(screen.getByText("-1.03%")).toBeInTheDocument();
+    expect(screen.queryByText("-0.52%")).not.toBeInTheDocument();
   });
 
   it("opens the forecast explanation when the model changes", async () => {
@@ -416,8 +446,35 @@ describe("PriceChart", () => {
     );
 
     expect(await screen.findByText("BONK chart brief")).toBeInTheDocument();
-    expect(screen.getByText("AI chart chat")).toBeInTheDocument();
+    expect(screen.getAllByText("Chart brief").length).toBeGreaterThan(0);
+    expect(screen.queryByText("AI chart chat")).not.toBeInTheDocument();
     expect(loadBrief).toHaveBeenCalled();
+  });
+
+  it("does not append live tick messages over time", async () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <div style={{ height: 400 }}>
+          <TestPriceChart
+            series={SERIES}
+            labels={{ a: "BONK", b: "WIF" }}
+            timeframe="5m"
+            onTimeframeChange={vi.fn()}
+            infoOpen
+            onInfoOpenChange={vi.fn()}
+          />
+        </div>,
+      );
+
+      await act(async () => {
+        vi.advanceTimersByTime(25_000);
+      });
+
+      expect(screen.queryByText("Live tick")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("falls back to the local brief when the brief request fails", async () => {

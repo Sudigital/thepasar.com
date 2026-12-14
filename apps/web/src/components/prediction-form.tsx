@@ -282,6 +282,12 @@ export function PredictionForm({
         </Alert>
       ) : null}
       {preview ? <JevPreview decision={preview} /> : null}
+      {!preview ? (
+        <p className="text-xs text-muted-foreground">
+          JEV is ThePasar&apos;s pre-save review: a 0–100% probability the call
+          lands, not a CoinGecko field.
+        </p>
+      ) : null}
 
       <div className="flex flex-wrap gap-2">
         {onPreview ? (

@@ -20,10 +20,19 @@ struct HistoryRequest {
 }
 
 /// Overlay OHLCV closes for several mints, using each mint's deepest pool.
-pub async fn history(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
+pub async fn history(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     if auth::require(&req, &ctx.env).await.is_err() {
         return ApiError::unauthorized("invalid token").into_response();
     }
+    handle_history(req, ctx, false).await
+}
+
+/// Public read-only history for the demo watchlist.
+pub async fn demo_history(req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    handle_history(req, ctx, true).await
+}
+
+async fn handle_history(mut req: Request, ctx: RouteContext<()>, demo: bool) -> Result<Response> {
     let body: HistoryRequest = match req.json().await {
         Ok(body) => body,
         Err(err) => {
@@ -51,8 +60,13 @@ pub async fn history(mut req: Request, ctx: RouteContext<()>) -> Result<Response
     let limit = body.limit.unwrap_or(24).clamp(1, MAX_LIMIT);
 
     for address in &body.addresses {
-        if let Err(err) = normalize_token_address(address) {
-            return ApiError::unprocessable(err.to_string()).into_response();
+        let normalized = match normalize_token_address(address) {
+            Ok(normalized) => normalized,
+            Err(err) => return ApiError::unprocessable(err.to_string()).into_response(),
+        };
+        if demo && !super::is_demo_address(&normalized) {
+            return ApiError::unprocessable("demo history only supports the demo watchlist")
+                .into_response();
         }
     }
 

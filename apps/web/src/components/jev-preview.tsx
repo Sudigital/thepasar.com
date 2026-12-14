@@ -51,6 +51,10 @@ export function JevPreview({ decision }: { decision: JevDecision }) {
             </span>
           </div>
         )}
+        <p className="mt-2 text-xs text-muted-foreground">
+          JEV is ThePasar&apos;s pre-save review of the call, not a CoinGecko
+          field.
+        </p>
       </AlertDescription>
     </Alert>
   );

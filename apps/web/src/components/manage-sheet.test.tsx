@@ -56,4 +56,51 @@ describe("ManageSheet", () => {
     expect(screen.getByText("Saved strategy")).toBeInTheDocument();
     expect(screen.getByText(/Data by Coingecko API/)).toBeInTheDocument();
   });
+
+  it("shows token symbols in watchlist rows instead of bare mints", () => {
+    render(
+      <ManageSheet
+        open
+        onOpenChange={vi.fn()}
+        tab="watchlist"
+        onTabChange={vi.fn()}
+        addresses={[
+          {
+            id: "address-1",
+            address: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+            label: null,
+            createdAt: "2026-12-14T00:00:00.000Z",
+          },
+        ]}
+        loading={false}
+        signals={[]}
+        rules={[]}
+        jsonStrategies={[]}
+        onDeleteJsonStrategy={vi.fn()}
+        predictions={[]}
+        prices={{}}
+        meta={{
+          DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263: {
+            symbol: "BONK",
+            name: "Bonk",
+            image: null,
+          },
+        }}
+        pending={false}
+        scanAddress=""
+        onScanAddressChange={vi.fn()}
+        scanPending={false}
+        scanResult={null}
+        onScanSubmit={vi.fn()}
+        onScan={async () => {}}
+        onWatch={vi.fn()}
+        onDeleteAddress={vi.fn()}
+        onDeleteRule={vi.fn()}
+        onAddStrategy={vi.fn()}
+        onAddPrediction={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("$BONK")).toBeInTheDocument();
+  });
 });

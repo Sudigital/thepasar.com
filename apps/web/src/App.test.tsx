@@ -41,6 +41,51 @@ describe("App", () => {
     expect(login).toHaveBeenCalledTimes(1);
   });
 
+  it("opens the read-only judge demo from the sign-in screen", async () => {
+    const now = Math.floor(Date.now() / 1_000);
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (_input, init) => {
+        const request = JSON.parse(String(init?.body ?? "{}")) as {
+          addresses?: string[];
+        };
+        const addresses = request.addresses ?? [];
+        return new Response(
+          JSON.stringify({
+            series: addresses.map((address) => ({
+              address,
+              pool: "demo-pool",
+              points: [
+                { time: now - 3_600, close: 1 },
+                { time: now, close: 1.01 },
+              ],
+              price_usd: 1.01,
+              change_24h: -1.03,
+            })),
+            errors: [],
+          }),
+          {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          },
+        );
+      });
+    try {
+      render(<App />);
+      fireEvent.click(
+        screen.getByRole("button", { name: /view demo/i }),
+      );
+      expect(await screen.findByText("Demo · read-only")).toBeInTheDocument();
+      expect(await screen.findByText("Watchlist chart")).toBeInTheDocument();
+      expect(await screen.findByText("Fartcoin")).toBeInTheDocument();
+      expect(
+        screen.getAllByRole("button", { name: "Signals" }).length,
+      ).toBeGreaterThan(0);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
   it("replaces the endless loader with a recovery panel", () => {
     vi.useFakeTimers();
     privy.ready = false;

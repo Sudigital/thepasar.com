@@ -7,8 +7,8 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use thepasar_core::{
     normalize_currency, normalize_subject, normalize_token_address, parse_ohlcv,
-    parse_simple_price, parse_token_facts, parse_token_meta, MarketSnapshot, Subject, TokenFacts,
-    TokenHistory, TokenMeta,
+    parse_simple_price, parse_token_facts, parse_token_meta, parse_token_quote, MarketSnapshot,
+    Subject, TokenFacts, TokenHistory, TokenMeta, TokenQuote,
 };
 use worker::wasm_bindgen::JsValue;
 use worker::{console_warn, Date, Delay, Env, Error, Fetch, Method, Request, RequestInit, Result};
@@ -17,6 +17,7 @@ const DEFAULT_BASE_URL: &str = "https://pro-api.coingecko.com/api/v3";
 const MAX_ATTEMPTS: usize = 3;
 const CACHE_TTL_SECS: u64 = 300;
 const CACHE_LIMIT: usize = 256;
+const QUOTE_TTL_SECS: u64 = 60;
 
 #[derive(Clone)]
 struct CachedPool {
@@ -37,6 +38,7 @@ struct PoolPick {
 thread_local! {
     static POOL_CACHE: RefCell<HashMap<String, (CachedPool, u64)>> = RefCell::new(HashMap::new());
     static META_CACHE: RefCell<HashMap<String, (TokenMeta, u64)>> = RefCell::new(HashMap::new());
+    static QUOTE_CACHE: RefCell<HashMap<String, (Value, u64)>> = RefCell::new(HashMap::new());
 }
 
 fn cached_pool(address: &str, now: u64) -> Option<CachedPool> {
@@ -78,6 +80,29 @@ fn cached_meta(address: &str, now: u64) -> Option<TokenMeta> {
             .filter(|(_, expires)| *expires > now)
             .map(|(value, _)| value.clone())
     })
+}
+
+fn cached_quote(address: &str, now: u64) -> Option<Value> {
+    QUOTE_CACHE.with(|cache| {
+        cache
+            .borrow()
+            .get(address)
+            .filter(|(_, expires)| *expires > now)
+            .map(|(value, _)| value.clone())
+    })
+}
+
+fn remember_quote(address: &str, value: &Value, now: u64) {
+    QUOTE_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= CACHE_LIMIT {
+            cache.retain(|_, (_, expires)| *expires > now);
+        }
+        cache.insert(
+            address.to_owned(),
+            (value.clone(), now.saturating_add(QUOTE_TTL_SECS)),
+        );
+    });
 }
 
 fn remember_meta(address: &str, meta: &TokenMeta, now: u64) {
@@ -137,6 +162,22 @@ impl PriceClient {
         }
     }
 
+    pub(crate) async fn fetch_token_price_body(&self, address: &str) -> Result<Value> {
+        let address =
+            normalize_token_address(address).map_err(|err| Error::RustError(err.to_string()))?;
+        let now = now_unix();
+        if let Some(body) = cached_quote(&address, now) {
+            return Ok(body);
+        }
+        let body = self
+            .fetch_json(&format!(
+                "/onchain/simple/networks/solana/token_price/{address}?include_24hr_price_change=true"
+            ))
+            .await?;
+        remember_quote(&address, &body, now);
+        Ok(body)
+    }
+
     pub async fn fetch_token_facts(&self, address: &str) -> Result<TokenFacts> {
         let address =
             normalize_token_address(address).map_err(|err| Error::RustError(err.to_string()))?;
@@ -153,17 +194,34 @@ impl PriceClient {
                 json!({ "data": [] })
             });
         let price = self
-            .fetch_json(&format!(
-                "/onchain/simple/networks/solana/token_price/{address}?include_24hr_price_change=true"
-            ))
+            .fetch_token_price_body(&address)
             .await
             .unwrap_or_else(|err| {
                 console_warn!("price unavailable for {address}: {err}");
                 json!({})
             });
+        let top_holders = match self
+            .fetch_json(&format!(
+                "/onchain/networks/solana/tokens/{address}/top_holders?holders=20"
+            ))
+            .await
+        {
+            Ok(body) => Some(body),
+            Err(err) => {
+                console_warn!("top holders unavailable for {address}: {err}");
+                None
+            }
+        };
 
-        parse_token_facts(&address, &info, &pools, &price, now_unix())
-            .map_err(|err| Error::RustError(err.to_string()))
+        parse_token_facts(
+            &address,
+            &info,
+            &pools,
+            &price,
+            top_holders.as_ref(),
+            now_unix(),
+        )
+        .map_err(|err| Error::RustError(err.to_string()))
     }
 
     /// Fetch the hourly/daily OHLCV of a token's deepest pool.
@@ -215,6 +273,15 @@ impl PriceClient {
             .await?;
         let mut history =
             parse_ohlcv(&address, &pool, &body).map_err(|err| Error::RustError(err.to_string()))?;
+        let quote = match self.fetch_token_price_body(&address).await {
+            Ok(body) => parse_token_quote(&address, &body),
+            Err(err) => {
+                console_warn!("price unavailable for {address}: {err}");
+                TokenQuote::default()
+            }
+        };
+        history.price_usd = quote.price_usd;
+        history.change_24h = quote.change_24h;
         history.reserve_usd = (pick.reserve > 0.0).then_some(pick.reserve);
         history.pool_age_hours = pick
             .created_at

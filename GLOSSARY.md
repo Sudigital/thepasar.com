@@ -41,6 +41,9 @@ term is resolved, add it here; keep this page vocabulary only.
   reporting raw and liquidity-adjusted return.
 - **Prediction** - a user-authored directional price call with a target and
   horizon, reviewed by JEV.
+- **JEV** - ThePasar's pre-save review model: it returns add / wait / skip
+  probabilities for a strategy or a 0-100% probability (noul) that a price call
+  lands. Never a CoinGecko field.
 - **Forecast** - a model-computed forward view over the next N candles; a
   range, never a verdict.
 - **Forecast cone** - the P10/P50/P90 percentiles of a forecast.
@@ -57,9 +60,9 @@ term is resolved, add it here; keep this page vocabulary only.
 - **Signal mode** - the Conservative, Balanced, or Aggressive preset that sets
   the token signal's buy and watch thresholds.
 - **Signal board** - the deterministic numeric summary of the visible chart
-  tokens in the chart chat.
-- **Chart brief** - the chat-style summary of the visible chart tokens; its
-  numeric facts come from the Signal board.
+  tokens in the chart brief.
+- **Chart brief** - the read-only snapshot summary of the visible chart tokens;
+  its numeric facts come from the Signal board.
 - **API** - the Rust Cloudflare Worker at `apps/api`; the only backend.
 
 ## Product invariants

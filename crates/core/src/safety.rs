@@ -9,6 +9,10 @@ const MAX_TOP10_PCT: f64 = 60.0;
 const CAUTION_TOP10_PCT: f64 = 40.0;
 const MIN_POOL_AGE_DAYS: f64 = 1.0;
 const MAX_SELL_PRESSURE: f64 = 0.6;
+const AVOID_GT_SCORE: f64 = 30.0;
+const CAUTION_GT_SCORE: f64 = 50.0;
+const AVOID_DEV_HOLDING_PCT: f64 = 10.0;
+const CAUTION_DEV_HOLDING_PCT: f64 = 5.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -23,6 +27,7 @@ pub enum SafetyVerdict {
 pub struct SafetyCheck {
     pub verdict: SafetyVerdict,
     pub reasons: Vec<String>,
+    pub passed: Vec<String>,
     pub evidence: TokenFacts,
     pub evidence_hash: String,
     pub computed_by: String,
@@ -32,17 +37,17 @@ pub struct SafetyCheck {
 pub fn check(facts: TokenFacts) -> SafetyCheck {
     let mut verdict = SafetyVerdict::LooksOk;
     let mut reasons = Vec::new();
-    let honeypot = facts.is_honeypot.as_deref().map(str::trim);
+    let mut passed = Vec::new();
 
-    if honeypot.is_some_and(|value| value.eq_ignore_ascii_case("yes")) {
-        verdict = escalate(verdict, SafetyVerdict::Avoid);
-        reasons.push("The honeypot flag is set.".to_owned());
-    }
-    if facts.mint_authority.is_some() {
+    if facts.security_checked && facts.mint_authority.is_none() {
+        passed.push("Mint authority is renounced.".to_owned());
+    } else if facts.mint_authority.is_some() {
         verdict = escalate(verdict, SafetyVerdict::Avoid);
         reasons.push("The mint authority is still live.".to_owned());
     }
-    if facts.freeze_authority.is_some() {
+    if facts.security_checked && facts.freeze_authority.is_none() {
+        passed.push("Freeze authority is renounced.".to_owned());
+    } else if facts.freeze_authority.is_some() {
         verdict = escalate(verdict, SafetyVerdict::Avoid);
         reasons.push("The freeze authority is still live.".to_owned());
     }
@@ -50,14 +55,23 @@ pub fn check(facts: TokenFacts) -> SafetyCheck {
         if liquidity < MIN_LIQUIDITY_USD {
             verdict = escalate(verdict, SafetyVerdict::Avoid);
             reasons.push(format!("Liquidity is below ${MIN_LIQUIDITY_USD:.0}."));
+        } else if liquidity >= CAUTION_LIQUIDITY_USD {
+            passed.push(format!(
+                "Liquidity is at least ${CAUTION_LIQUIDITY_USD:.0}."
+            ));
         }
     }
     if let Some(top10) = facts.top10_holder_pct {
         if top10 > MAX_TOP10_PCT {
             verdict = escalate(verdict, SafetyVerdict::Avoid);
             reasons.push(format!(
-                "The top 10 wallets hold more than {MAX_TOP10_PCT:.0}%."
+                "Top 10 wallets excluding LP hold more than {MAX_TOP10_PCT:.0}%."
             ));
+        } else if top10 > CAUTION_TOP10_PCT {
+            verdict = escalate(verdict, SafetyVerdict::Caution);
+            reasons.push("Top 10 holder concentration excluding LP is high.".to_owned());
+        } else {
+            passed.push(format!("Top 10 excluding LP hold {top10:.1}%."));
         }
     }
 
@@ -68,9 +82,29 @@ pub fn check(facts: TokenFacts) -> SafetyCheck {
             verdict = escalate(verdict, SafetyVerdict::Caution);
             reasons.push("The security facts are unavailable.".to_owned());
         }
-        if honeypot.is_some_and(|value| value.eq_ignore_ascii_case("unknown")) {
-            verdict = escalate(verdict, SafetyVerdict::Caution);
-            reasons.push("The honeypot status is unknown.".to_owned());
+        if let Some(score) = facts.gt_score {
+            if score < AVOID_GT_SCORE {
+                verdict = escalate(verdict, SafetyVerdict::Avoid);
+                reasons.push(format!("The GT score is very low ({score:.0})."));
+            } else if score < CAUTION_GT_SCORE {
+                verdict = escalate(verdict, SafetyVerdict::Caution);
+                reasons.push(format!("The GT score is low ({score:.0})."));
+            } else {
+                passed.push(format!("GT score is {score:.0}."));
+            }
+        }
+        if let Some(holding) = facts.developer_holding_pct {
+            if holding > AVOID_DEV_HOLDING_PCT {
+                verdict = escalate(verdict, SafetyVerdict::Avoid);
+                reasons.push(format!(
+                    "The developer holds more than {AVOID_DEV_HOLDING_PCT:.0}%."
+                ));
+            } else if holding > CAUTION_DEV_HOLDING_PCT {
+                verdict = escalate(verdict, SafetyVerdict::Caution);
+                reasons.push("The developer holding is high.".to_owned());
+            } else {
+                passed.push(format!("Developer holds {holding:.1}%."));
+            }
         }
         if facts.price_usd.is_none() {
             verdict = escalate(verdict, SafetyVerdict::Caution);
@@ -86,16 +120,12 @@ pub fn check(facts: TokenFacts) -> SafetyCheck {
                 reasons.push("Liquidity is thin.".to_owned());
             }
         }
-        if let Some(top10) = facts.top10_holder_pct {
-            if top10 > CAUTION_TOP10_PCT {
-                verdict = escalate(verdict, SafetyVerdict::Caution);
-                reasons.push("Top 10 holder concentration is high.".to_owned());
-            }
-        }
         if let Some(age) = facts.pool_age_days {
             if age < MIN_POOL_AGE_DAYS {
                 verdict = escalate(verdict, SafetyVerdict::Caution);
                 reasons.push("The oldest pool is less than a day old.".to_owned());
+            } else {
+                passed.push("Oldest pool is at least a day old.".to_owned());
             }
         }
         if let (Some(buys), Some(sells)) = (facts.buys_24h, facts.sells_24h) {
@@ -114,6 +144,7 @@ pub fn check(facts: TokenFacts) -> SafetyCheck {
     SafetyCheck {
         verdict,
         reasons,
+        passed,
         evidence: facts,
         evidence_hash,
         computed_by: "ThePasar".to_owned(),
@@ -154,6 +185,7 @@ mod tests {
             volume_24h: Some(50_000.0),
             gt_score: Some(59.0),
             is_honeypot: Some("no".to_owned()),
+            developer_holding_pct: Some(0.0),
             mint_authority: None,
             freeze_authority: None,
             security_checked: true,
@@ -170,6 +202,22 @@ mod tests {
         let check = check(base_facts());
         assert_eq!(check.verdict, SafetyVerdict::LooksOk);
         assert!(check.reasons.is_empty());
+        assert!(check
+            .passed
+            .iter()
+            .any(|item| item.contains("Mint authority is renounced")));
+        assert!(check
+            .passed
+            .iter()
+            .any(|item| item.contains("Freeze authority is renounced")));
+        assert!(check
+            .passed
+            .iter()
+            .any(|item| item.contains("Top 10 excluding LP hold 30.0%")));
+        assert!(check
+            .passed
+            .iter()
+            .any(|item| item.contains("Developer holds 0.0%")));
     }
 
     #[test]
@@ -184,14 +232,44 @@ mod tests {
     }
 
     #[test]
-    fn cautions_on_unknown_honeypot_and_concentration() {
+    fn ignores_unknown_honeypot_on_solana() {
         let mut facts = base_facts();
         facts.is_honeypot = Some("unknown".to_owned());
-        assert_eq!(check(facts).verdict, SafetyVerdict::Caution);
+        let result = check(facts);
+        assert_eq!(result.verdict, SafetyVerdict::LooksOk);
+        assert!(!result
+            .reasons
+            .iter()
+            .any(|reason| reason.to_lowercase().contains("honeypot")));
+    }
 
+    #[test]
+    fn cautions_and_avoids_low_gt_score() {
+        let mut low = base_facts();
+        low.gt_score = Some(45.0);
+        assert_eq!(check(low).verdict, SafetyVerdict::Caution);
+
+        let mut very_low = base_facts();
+        very_low.gt_score = Some(20.0);
+        assert_eq!(check(very_low).verdict, SafetyVerdict::Avoid);
+    }
+
+    #[test]
+    fn cautions_on_concentration() {
         let mut concentrated = base_facts();
         concentrated.top10_holder_pct = Some(45.0);
         assert_eq!(check(concentrated).verdict, SafetyVerdict::Caution);
+    }
+
+    #[test]
+    fn cautions_and_avoids_developer_holding() {
+        let mut high = base_facts();
+        high.developer_holding_pct = Some(6.0);
+        assert_eq!(check(high).verdict, SafetyVerdict::Caution);
+
+        let mut very_high = base_facts();
+        very_high.developer_holding_pct = Some(12.0);
+        assert_eq!(check(very_high).verdict, SafetyVerdict::Avoid);
     }
 
     #[test]

@@ -96,7 +96,7 @@ export function ManageSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full overflow-y-auto sm:max-w-xl"
+        className="w-full overflow-x-hidden overflow-y-auto sm:max-w-3xl"
       >
         <SheetHeader>
           <SheetTitle>Manage</SheetTitle>
@@ -107,9 +107,9 @@ export function ManageSheet({
         <Tabs
           value={tab}
           onValueChange={(value) => onTabChange(value as ManageTab)}
-          className="px-4 pb-8"
+          className="min-w-0 px-4 pb-8"
         >
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-2 gap-1 sm:grid-cols-4">
             <TabsTrigger value="watchlist">Watchlist</TabsTrigger>
             <TabsTrigger value="signals">Signals</TabsTrigger>
             <TabsTrigger value="strategies">Strategies</TabsTrigger>
@@ -163,6 +163,7 @@ export function ManageSheet({
                 ) : (
                   <Watchlist
                     addresses={addresses}
+                    meta={meta}
                     onScan={(address) => void onScan(address)}
                     onDelete={onDeleteAddress}
                     pending={pending}

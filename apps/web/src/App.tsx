@@ -24,8 +24,9 @@ import {
 } from "@/components/ui/dialog";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
-import { api } from "@/lib/api";
+import { api as liveApi } from "@/lib/api";
 import { MAX_CHART_TOKENS, watchlistLabels } from "@/lib/chart";
+import { demoApi } from "@/lib/demo";
 import { errorMessage } from "@/lib/errors";
 import type { ForecastModelId } from "@/lib/prediction";
 import {
@@ -62,6 +63,7 @@ export const PRIVY_READY_TIMEOUT_MS = 10_000;
 export default function App() {
   const { ready, authenticated, login, logout, user, getAccessToken } = usePrivy();
   const [initTimedOut, setInitTimedOut] = useState(false);
+  const [demo, setDemo] = useState(false);
 
   useEffect(() => {
     if (ready) {
@@ -75,11 +77,22 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [ready]);
 
+  if (demo) {
+    return (
+      <Dashboard
+        user={null}
+        onLogout={() => setDemo(false)}
+        getToken={async () => null}
+        client={demoApi}
+        demo
+      />
+    );
+  }
   if (!ready) {
     return initTimedOut ? <InitProblem /> : <Loading />;
   }
   if (!authenticated) {
-    return <SignIn onLogin={login} />;
+    return <SignIn onLogin={login} onDemo={() => setDemo(true)} />;
   }
   return <Dashboard user={user} onLogout={logout} getToken={getAccessToken} />;
 }
@@ -88,11 +101,16 @@ function Dashboard({
   user,
   onLogout,
   getToken,
+  client = liveApi,
+  demo = false,
 }: {
   user: User | null;
   onLogout: () => void;
   getToken: () => Promise<string | null>;
+  client?: typeof liveApi;
+  demo?: boolean;
 }) {
+  const api = client;
   const [addresses, setAddresses] = useState<WatchAddress[]>([]);
   const [tokenColors, setTokenColors] = useState<TokenColors>(() =>
     readTokenColors(),
@@ -183,12 +201,15 @@ function Dashboard({
   }
 
   const requireToken = useCallback(async () => {
+    if (demo) {
+      return "demo";
+    }
     const token = await getToken();
     if (!token) {
       throw new Error("Session expired. Sign in again.");
     }
     return token;
-  }, [getToken]);
+  }, [getToken, demo]);
 
   const loadTokenInsights = useCallback(
     async (address: string, window: Timeframe, refresh: boolean) => {
@@ -257,6 +278,7 @@ function Dashboard({
   const live = useLivePrices(
     addresses.slice(0, MAX_CHART_TOKENS).map((item) => item.address),
     requireToken,
+    !demo,
   );
 
   const load = useCallback(async () => {
@@ -700,7 +722,9 @@ function Dashboard({
     void handleAdd([scanResult.evidence.address]);
   }
 
-  const identity = user?.email?.address ?? user?.wallet?.address ?? "Signed in";
+  const identity = demo
+    ? "Demo · read-only"
+    : (user?.email?.address ?? user?.wallet?.address ?? "Signed in");
 
   function openManage(tab: ManageTab) {
     setManageTab(tab);

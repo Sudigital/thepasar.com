@@ -46,6 +46,9 @@ describe("PredictionForm", () => {
       }),
     );
     expect(await screen.findByText(/JEV 72%/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/ThePasar's pre-save review/i),
+    ).toBeInTheDocument();
     expect(onCreate).not.toHaveBeenCalled();
   });
 });

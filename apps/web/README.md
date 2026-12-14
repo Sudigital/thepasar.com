@@ -16,6 +16,8 @@ The API base URL points at the Rust Worker (`apps/api`), for example
 ## What works
 
 - Privy sign-in (email or wallet).
+- Read-only **View demo** with a preloaded watchlist, chart, insights, signals,
+  predictions, and saved strategy.
 - Token scan via `POST /v1/scan` (the Rust Worker): verdict, reasons, liquidity,
   holders, authorities, evidence hash.
 - Watchlist, watch rules, saved JSON strategies with backtests, chart bands,

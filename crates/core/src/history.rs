@@ -33,6 +33,10 @@ pub struct TokenHistory {
     pub symbol: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price_usd: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_24h: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,6 +105,8 @@ pub fn parse_ohlcv(address: &str, pool: &str, body: &Value) -> Result<TokenHisto
         name: None,
         symbol: None,
         image: None,
+        price_usd: None,
+        change_24h: None,
     })
 }
 

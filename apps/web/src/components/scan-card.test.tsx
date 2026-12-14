@@ -6,7 +6,13 @@ import type { ScanResult } from "@/lib/types";
 
 const RESULT: ScanResult = {
   verdict: "caution",
-  reasons: ["The honeypot status is unknown.", "Top 10 holder concentration is high."],
+  reasons: ["Top 10 holder concentration excluding LP is high."],
+  passed: [
+    "Mint authority is renounced.",
+    "Freeze authority is renounced.",
+    "GT score is 59.",
+    "Developer holds 0.0%.",
+  ],
   evidence: {
     address: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
     name: "Bonk",
@@ -15,6 +21,7 @@ const RESULT: ScanResult = {
     change_24h: 1.2,
     liquidity_usd: 666_573,
     top10_holder_pct: 40.36,
+    developer_holding_pct: 0,
     security_checked: true,
     observed_at: 1_760_000_000,
   },
@@ -28,7 +35,12 @@ describe("ScanCard", () => {
     render(<ScanCard result={RESULT} />);
 
     expect(screen.getByText("Caution")).toBeInTheDocument();
-    expect(screen.getByText(/honeypot status is unknown/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Top 10 holder concentration excluding LP is high/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Passed checks")).toBeInTheDocument();
+    expect(screen.getByText(/Mint authority is renounced/i)).toBeInTheDocument();
+    expect(screen.getByText(/Developer holds 0.0%/i)).toBeInTheDocument();
     expect(screen.getByText(/Data by Coingecko API/)).toBeInTheDocument();
     expect(screen.getByText(/not Coingecko's/)).toBeInTheDocument();
   });

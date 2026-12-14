@@ -64,7 +64,9 @@ function JevNote({
               ? "secondary"
               : "outline"
         }
-        title={`${decision.model} · ${Object.entries(decision.answer.probabilities)
+        title={`${decision.model} · ThePasar JEV pre-save review · ${Object.entries(
+          decision.answer.probabilities,
+        )
           .map(([key, value]) => `${key} ${Math.round(value * 100)}%`)
           .join(" · ")}`}
       >
@@ -83,7 +85,7 @@ function JevNote({
               ? "outline"
               : "destructive"
         }
-        title={decision.model}
+        title={`${decision.model} · ThePasar JEV pre-save review: probability the call lands`}
       >
         JEV {Math.round(decision.answer.noul * 100)}%
       </Badge>

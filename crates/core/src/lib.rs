@@ -25,8 +25,8 @@ pub use insights::{
 };
 pub use market::{
     normalize_asset, normalize_currency, normalize_subject, normalize_token_address, parse_iso8601,
-    parse_simple_price, parse_token_facts, IdentifierError, MarketSnapshot, SnapshotError, Subject,
-    TokenFacts,
+    parse_simple_price, parse_token_facts, parse_token_quote, IdentifierError, MarketSnapshot,
+    SnapshotError, Subject, TokenFacts, TokenQuote,
 };
 pub use monitor::{
     MonitorConfig, MonitorError, MonitorSpec, MonitorState, MonitorStatus, DEFAULT_INTERVAL_SECS,

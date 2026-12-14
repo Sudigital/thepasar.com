@@ -12,6 +12,7 @@ export interface TokenEvidence {
   volume_24h?: number | null;
   gt_score?: number | null;
   is_honeypot?: string | null;
+  developer_holding_pct?: number | null;
   mint_authority?: string | null;
   freeze_authority?: string | null;
   security_checked: boolean;
@@ -25,6 +26,7 @@ export interface TokenEvidence {
 export interface ScanResult {
   verdict: SafetyVerdict;
   reasons: string[];
+  passed?: string[];
   evidence: TokenEvidence;
   evidence_hash: string;
   computed_by: string;
@@ -183,6 +185,8 @@ export interface HistorySeries {
   name?: string | null;
   symbol?: string | null;
   image?: string | null;
+  price_usd?: number | null;
+  change_24h?: number | null;
 }
 
 export interface HistoryErrorEntry {

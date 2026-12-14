@@ -131,6 +131,22 @@ export function ScanCard({
           </Alert>
         )}
 
+        {result.passed && result.passed.length > 0 ? (
+          <Alert>
+            <AlertTitle>Passed checks</AlertTitle>
+            <AlertDescription>
+              <ul className="flex flex-col gap-2">
+                {result.passed.map((item) => (
+                  <li key={item} className="flex gap-2 text-sm">
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-verdict-ok" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
         <Table>
           <TableHeader>
             <TableRow>

@@ -98,6 +98,24 @@ export const api = {
       body: JSON.stringify({ addresses, timeframe, limit }),
     }),
 
+  demoHistory: (
+    addresses: string[],
+    timeframe: "minute" | "hour" | "day",
+    limit: number,
+  ) =>
+    request<HistoryResponse>("/v1/demo/history", null, {
+      method: "POST",
+      body: JSON.stringify({ addresses, timeframe, limit }),
+    }),
+
+  demoInsights: (address: string, timeframe: string, refresh = false) =>
+    request<TokenInsight>(
+      `/v1/demo/insights/${encodeURIComponent(address)}?timeframe=${encodeURIComponent(
+        timeframe,
+      )}${refresh ? "&refresh=1" : ""}`,
+      null,
+    ),
+
   tokenInsights: (
     token: string | null,
     address: string,

@@ -89,9 +89,11 @@ function ExternalNode({ className }: { className?: string }) {
 
 function PrivyNode({
   onLogin,
+  onDemo,
   className,
 }: {
   onLogin: () => void;
+  onDemo: () => void;
   className?: string;
 }) {
   return (
@@ -128,8 +130,17 @@ function PrivyNode({
         </span>
         Continue with Privy
       </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="mt-2 h-9 w-full text-xs"
+        onClick={onDemo}
+      >
+        View demo (read-only)
+      </Button>
       <p className="mt-1.5 font-mono text-[9px] tracking-[0.08em] text-muted-foreground uppercase">
-        Privy secured · server-side key
+        No login · preloaded watchlist · Privy secured
       </p>
     </article>
   );
@@ -143,7 +154,13 @@ type Wire = {
 };
 
 
-export function SignIn({ onLogin }: { onLogin: () => void }) {
+export function SignIn({
+  onLogin,
+  onDemo,
+}: {
+  onLogin: () => void;
+  onDemo: () => void;
+}) {
   const graphRef = useRef<HTMLDivElement>(null);
   const privyRef = useRef<HTMLDivElement>(null);
   const externalRef = useRef<HTMLDivElement>(null);
@@ -430,7 +447,7 @@ export function SignIn({ onLogin }: { onLogin: () => void }) {
                 ref={privyRef}
                 className="relative z-10 w-full xl:absolute xl:top-[33%] xl:left-[calc(-8rem-1.5rem)] xl:w-[16rem]"
               >
-                <PrivyNode onLogin={onLogin} />
+                <PrivyNode onLogin={onLogin} onDemo={onDemo} />
               </div>
               <div
                 ref={externalRef}
@@ -445,7 +462,7 @@ export function SignIn({ onLogin }: { onLogin: () => void }) {
                 <DiagramNode
                   label="Scan"
                   title="Paste a mint"
-                  body="liquidity · top-10 · mint + freeze · honeypot"
+                  body="liquidity · top-10 ex-LP · mint + freeze · dev hold"
                   accent="var(--chart-1)"
                   icon={Coins}
                 />

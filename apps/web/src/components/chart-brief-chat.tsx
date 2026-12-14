@@ -65,7 +65,7 @@ export function ChartBriefChat({
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-2">
         <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium">
           <Sparkles className="size-3.5 text-muted-foreground" />
-          AI chart chat
+          Chart brief
           {source ? (
             <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
               {source === "ai" ? "AI" : "Local"}

@@ -670,8 +670,9 @@ export function RuleForm({
           ) : null}
           {preview ? <JevPreview decision={preview} /> : null}
           <p className="text-xs text-muted-foreground">
-            JEV reviews the token and rule before you save. The big chart stays
-            focused on watchlist performance.
+            JEV is ThePasar&apos;s pre-save review of the token and rule: it
+            scores add / wait / skip. The big chart stays focused on watchlist
+            performance.
           </p>
         </TabsContent>
 
