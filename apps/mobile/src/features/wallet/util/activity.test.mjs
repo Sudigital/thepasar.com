@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { getTransactionStatus, groupTransactionsByDate } from './activity.ts'
+import { formatDate, getTransactionStatus, groupTransactionsByDate } from './activity.ts'
 
 function transaction(blockTime, confirmationStatus = 'finalized', err = null) {
   return {
@@ -12,16 +12,18 @@ function transaction(blockTime, confirmationStatus = 'finalized', err = null) {
   }
 }
 
-test('groups consecutive transactions by UTC date and isolates unknown times', () => {
+test('keeps one group per displayed date even when an unknown time interleaves', () => {
+  const sameDay = 1700000000n
   const groups = groupTransactionsByDate([
-    transaction(1700000000n),
-    transaction(1700000100n),
+    transaction(sameDay),
+    transaction(sameDay + 100n),
     transaction(null),
+    transaction(sameDay + 60n),
     transaction(1700100000n),
   ])
 
-  expect(groups.map((group) => group.dateKey)).toEqual(['2023-11-14', 'unknown', '2023-11-16'])
-  expect(groups.map((group) => group.transactions.length)).toEqual([2, 1, 1])
+  expect(groups.map((group) => group.title)).toEqual([formatDate(sameDay), 'Unknown date', formatDate(1700100000n)])
+  expect(groups.map((group) => group.transactions.length)).toEqual([3, 1, 1])
 })
 
 test('an error wins over the confirmation status', () => {

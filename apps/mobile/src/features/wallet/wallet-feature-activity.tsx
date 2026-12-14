@@ -15,6 +15,12 @@ import { formatTime, getTransactionStatus, groupTransactionsByDate } from '@/fea
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { formatError } from '@/features/wallet/util/format-error'
 
+const STATUS_COLORS: Record<'danger' | 'muted' | 'success', 'color-10' | 'green-300' | 'red-300'> = {
+  danger: 'red-300',
+  muted: 'color-10',
+  success: 'green-300',
+}
+
 export function WalletFeatureActivity() {
   const wallet = useMobileWallet()
   const { account, connect } = wallet
@@ -56,12 +62,6 @@ function WalletFeatureActivityList({ account }: { account: Account }) {
   // A failed refetch keeps the last list, so say so rather than passing it off as current.
   const isStale = transactions !== undefined && activity.isError
   const tint = theme['accent-background']?.val ?? theme.color.val
-  const statusColor = (tone: 'danger' | 'muted' | 'success') =>
-    tone === 'success'
-      ? (theme['green-300']?.val ?? tint)
-      : tone === 'danger'
-        ? (theme['red-300']?.val ?? tint)
-        : (theme['color-10']?.val ?? theme.color.val)
 
   return (
     <YStack gap={16}>
@@ -97,7 +97,7 @@ function WalletFeatureActivityList({ account }: { account: Account }) {
             </Text>
           ) : null}
           {groups.map((group) => (
-            <YStack gap={8} key={group.dateKey}>
+            <YStack gap={8} key={group.title}>
               <Text color="color-10" fontSize={12}>
                 {group.title}
               </Text>
@@ -130,7 +130,7 @@ function WalletFeatureActivityList({ account }: { account: Account }) {
                           </Text>
                         </YStack>
                         <YStack items="flex-end" gap={4}>
-                          <Text color={statusColor(transactionStatus.tone)} fontSize={11} fontWeight="600">
+                          <Text color={STATUS_COLORS[transactionStatus.tone]} fontSize={11} fontWeight="600">
                             {transactionStatus.label}
                           </Text>
                           <Text color="color-10" fontSize={11}>
@@ -150,7 +150,7 @@ function WalletFeatureActivityList({ account }: { account: Account }) {
       ) : (
         <Card gap={12} p={16}>
           <Text fontWeight="600">No recent activity</Text>
-          <Text color="color-10">Seal a check on a token and it will appear in this ledger.</Text>
+          <Text color="color-10">Transactions from this wallet, including sealed checks, appear here.</Text>
           <Button onPress={() => router.push('/')}>Scan a token</Button>
         </Card>
       )}

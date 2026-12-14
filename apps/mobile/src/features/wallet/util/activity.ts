@@ -8,7 +8,6 @@ export type ActivityTransaction = {
 }
 
 export type ActivityGroup = {
-  dateKey: string
   title: string
   transactions: ActivityTransaction[]
 }
@@ -45,31 +44,21 @@ export function formatTime(blockTime: ActivityTransaction['blockTime']) {
   return timeFormatter.format(new Date(Number(blockTime) * 1000))
 }
 
-export function getDateKey(blockTime: ActivityTransaction['blockTime']) {
-  if (blockTime === null) {
-    return 'unknown'
+export function groupTransactionsByDate(transactions: readonly ActivityTransaction[]): ActivityGroup[] {
+  const groups = new Map<string, ActivityGroup>()
+
+  for (const transaction of transactions) {
+    const title = formatDate(transaction.blockTime)
+    const group = groups.get(title)
+
+    if (group) {
+      group.transactions.push(transaction)
+    } else {
+      groups.set(title, { title, transactions: [transaction] })
+    }
   }
 
-  return new Date(Number(blockTime) * 1000).toISOString().slice(0, 10)
-}
-
-export function groupTransactionsByDate(transactions: readonly ActivityTransaction[]): ActivityGroup[] {
-  return transactions.reduce<ActivityGroup[]>((groups, transaction) => {
-    const dateKey = getDateKey(transaction.blockTime)
-    const lastGroup = groups[groups.length - 1]
-
-    if (lastGroup?.dateKey === dateKey) {
-      lastGroup.transactions.push(transaction)
-      return groups
-    }
-
-    groups.push({
-      dateKey,
-      title: formatDate(transaction.blockTime),
-      transactions: [transaction],
-    })
-    return groups
-  }, [])
+  return [...groups.values()]
 }
 
 export function getTransactionStatus(transaction: ActivityTransaction): ActivityStatus {

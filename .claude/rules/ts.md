@@ -12,10 +12,11 @@ paths:
 
 # TypeScript / Bun gate
 
-Workspace: `apps/web` (Vite + React + Tailwind + shadcn/ui). The repo has no
-separate linter or formatter; TypeScript, Vitest, and the production build are
-the gate. Delete this note and add lint/format rows when those tools are
-introduced.
+Workspaces: `apps/web` (Vite + React + Tailwind + shadcn/ui) and `apps/mobile`
+(Expo + React Native + Tamagui). Run only the table for the workspace the change
+touches. The web app has no linter or formatter; the mobile app does.
+
+### Web
 
 | Step | Command |
 | --- | --- |
@@ -23,5 +24,15 @@ introduced.
 | Typecheck | `cd apps/web && bun run typecheck` |
 | Build | `cd apps/web && bun run build` |
 
-All three pass only at zero errors and zero warnings. Vite bundle-size warnings
-are failures: fix the cause rather than raising `chunkSizeWarningLimit`.
+### Mobile
+
+| Step | Command |
+| --- | --- |
+| Narrow test | `cd apps/mobile && bun test src` |
+| Typecheck | `cd apps/mobile && bunx tsc --noEmit` |
+| Lint | `cd apps/mobile && bun run lint:check` |
+| Format check | `cd apps/mobile && bun run format:check` |
+| Build | `cd apps/mobile && bun run build` |
+
+Every step passes only at zero errors and zero warnings. Vite bundle-size
+warnings are failures: fix the cause rather than raising `chunkSizeWarningLimit`.

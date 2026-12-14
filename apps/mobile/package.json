@@ -16,16 +16,15 @@
     "test": "bun test src",
     "web": "expo start --web"
   },
-  "displayName": "Expo Kit Wallet example",
-  "description": "A Solana mobile app template with Expo, React Native, Solana Kit, Mobile Wallet Adapter actions, and Uniwind.",
+  "displayName": "Pasar Scan",
+  "description": "Pasar Scan: a Solana token safety scanner for ThePasar.",
   "usecase": "Mobile",
   "keywords": [
     "expo",
     "mobile-wallet-adapter",
     "react-native",
     "solana-kit",
-    "tailwind",
-    "uniwind",
+    "tamagui",
     "wallet",
     "wallet-ui"
   ],
@@ -64,7 +63,6 @@
     "@solana/kit": "^8.5.0",
     "@solana/kit-plugin-rpc": "^0.19.0",
     "@tamagui/config": "^3.3.3",
-    "@tamagui/native": "^3.3.3",
     "@tanstack/react-query": "^5.100.14",
     "@wallet-ui/react-native-kit": "^4.4.1",
     "expo": "~58.1.3",
