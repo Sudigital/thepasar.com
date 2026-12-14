@@ -112,6 +112,8 @@ export interface Prediction {
   address: string;
   direction: PredictionDirection;
   targetPrice: number;
+  entryPrice?: number | null;
+  entryAt?: string | null;
   horizonHours: number;
   note: string | null;
   jev?: JevDecision | null;
@@ -176,6 +178,8 @@ export interface HistorySeries {
   pool: string;
   points: HistoryPoint[];
   reserve_usd?: number | null;
+  pool_age_hours?: number | null;
+  recent_buy_ratio?: number | null;
   name?: string | null;
   symbol?: string | null;
   image?: string | null;
@@ -427,4 +431,91 @@ export interface TokenInsight {
   errors: Record<string, string>;
   receipts: Record<string, InsightReceipt>;
   fetched_at: number;
+}
+
+export type ChartBriefStance =
+  | "buy"
+  | "watch"
+  | "review"
+  | "reduce-risk"
+  | "no-action";
+export type ChartBriefActionKind = "add_rule" | "add_prediction" | "open_token";
+
+export interface ChartBriefAction {
+  kind: ChartBriefActionKind;
+  label: string;
+  address?: string | null;
+}
+
+export interface ChartBriefMessage {
+  id: string;
+  role: "assistant" | "system";
+  stance: ChartBriefStance;
+  tokenAddress?: string | null;
+  title: string;
+  body: string;
+  actions: ChartBriefAction[];
+}
+
+export interface ChartBrief {
+  source: "ai" | "local";
+  generatedAt: number;
+  messages: ChartBriefMessage[];
+}
+
+export interface ChartBriefPrediction {
+  direction: PredictionDirection;
+  targetPrice: number;
+  horizonHours: number;
+  status: string;
+  jevNoul?: number | null;
+}
+
+export interface ChartBriefStrategy {
+  name: string;
+  signals: string[];
+  filters: string[];
+  combineMode: "AND" | "OR";
+  netReturnPct?: number | null;
+  winRatePct?: number | null;
+  totalTrades?: number | null;
+}
+
+export interface ChartBriefForecast {
+  model: string;
+  horizon: number;
+  expectedMovePct: number;
+  regime: string;
+  upPct: number;
+  flatPct: number;
+  downPct: number;
+}
+
+export interface ChartBriefToken {
+  address: string;
+  symbol: string;
+  name: string;
+  priceLabel: string;
+  changePct: number;
+  strategy: ChartBriefStrategy | null;
+  prediction: ChartBriefPrediction | null;
+  forecast: ChartBriefForecast | null;
+  signal: TokenSignal | null;
+}
+
+export interface ChartBriefInput {
+  timeframe: string;
+  tokens: ChartBriefToken[];
+}
+
+export type TokenSignalAction = "Buy" | "Watch" | "Avoid";
+export type TokenSignalConviction = "high" | "medium" | "low";
+
+export interface TokenSignal {
+  score: number;
+  action: TokenSignalAction;
+  conviction: TokenSignalConviction;
+  reasons: string[];
+  bullishDrivers: number;
+  bearishDrivers: number;
 }

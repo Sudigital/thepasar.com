@@ -405,7 +405,7 @@ fn authority(value: Option<&Value>) -> Option<String> {
         .map(str::to_owned)
 }
 
-pub(crate) fn parse_iso8601(raw: &str) -> Option<u64> {
+pub fn parse_iso8601(raw: &str) -> Option<u64> {
     let value = raw.trim();
     let bytes = value.as_bytes();
     if bytes.len() < 19 || bytes[4] != b'-' || bytes[7] != b'-' || bytes[10] != b'T' {

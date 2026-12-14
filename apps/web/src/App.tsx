@@ -27,6 +27,19 @@ import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { MAX_CHART_TOKENS, watchlistLabels } from "@/lib/chart";
 import { errorMessage } from "@/lib/errors";
+import type { ForecastModelId } from "@/lib/prediction";
+import {
+  mergePredictionHistory,
+  predictionHistoryPlan,
+} from "@/lib/prediction-history";
+import { readSignalMode, saveSignalMode } from "@/lib/signal-mode";
+import type { SignalMode } from "@/lib/token-signal";
+import {
+  assignTokenColors,
+  readTokenColors,
+  saveTokenColors,
+  type TokenColors,
+} from "@/lib/token-colors";
 import type {
   SavedJsonStrategy,
   SaveJsonStrategyInput,
@@ -34,6 +47,7 @@ import type {
 import { aggregateSeries, TIMEFRAME_CONFIG, type Timeframe } from "@/lib/timeframes";
 import { useLivePrices } from "@/lib/use-live-prices";
 import type {
+  ChartBriefInput,
   HistorySeries,
   TokenMeta,
   Prediction,
@@ -80,6 +94,9 @@ function Dashboard({
   getToken: () => Promise<string | null>;
 }) {
   const [addresses, setAddresses] = useState<WatchAddress[]>([]);
+  const [tokenColors, setTokenColors] = useState<TokenColors>(() =>
+    readTokenColors(),
+  );
   const [rules, setRules] = useState<WatchRule[]>([]);
   const [signals, setSignals] = useState<Signal[]>([]);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
@@ -95,12 +112,28 @@ function Dashboard({
   const [strategyOpen, setStrategyOpen] = useState(false);
   const [predictionOpen, setPredictionOpen] = useState(false);
   const [predictions, setPredictions] = useState<Prediction[]>([]);
+  const [forecastOn, setForecastOn] = useState(true);
+  const [forecastModel, setForecastModel] =
+    useState<ForecastModelId>("monte_carlo_gbm");
+  const [forecastHorizon, setForecastHorizon] = useState(12);
+  const [strategyInitialAddress, setStrategyInitialAddress] = useState<
+    string | null
+  >(null);
+  const [strategyEditingRule, setStrategyEditingRule] =
+    useState<WatchRule | null>(null);
+  const [predictionInitialAddress, setPredictionInitialAddress] = useState<
+    string | null
+  >(null);
   const [timeframe, setTimeframe] = useState<Timeframe>("1m");
-  const [chartInfoOpen, setChartInfoOpen] = useState(false);
+  const [chartInfoOpen, setChartInfoOpen] = useState(true);
+  const [signalMode, setSignalMode] = useState<SignalMode>(() =>
+    readSignalMode(),
+  );
   const [telegramOpen, setTelegramOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [manageTab, setManageTab] = useState<ManageTab>("watchlist");
   const [history, setHistory] = useState<HistorySeries[]>([]);
+  const [predictionHistory, setPredictionHistory] = useState<HistorySeries[]>([]);
   const [historyPending, setHistoryPending] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
 
@@ -108,7 +141,29 @@ function Dashboard({
     const token = await requireToken();
     const { config } = await api.createStrategyConfig(token, input);
     setJsonStrategies((previous) => [config, ...previous]);
+    closeStrategyForm();
+  }
+
+  function openStrategyForm(address?: string | null, rule?: WatchRule | null) {
+    setStrategyInitialAddress(address ?? null);
+    setStrategyEditingRule(rule ?? null);
+    setStrategyOpen(true);
+  }
+
+  function closeStrategyForm() {
     setStrategyOpen(false);
+    setStrategyInitialAddress(null);
+    setStrategyEditingRule(null);
+  }
+
+  function openPredictionForm(address?: string | null) {
+    setPredictionInitialAddress(address ?? null);
+    setPredictionOpen(true);
+  }
+
+  function closePredictionForm() {
+    setPredictionOpen(false);
+    setPredictionInitialAddress(null);
   }
 
   async function handleDeleteJsonStrategy(id: string) {
@@ -139,6 +194,19 @@ function Dashboard({
     async (address: string, window: Timeframe, refresh: boolean) => {
       const token = await requireToken();
       return api.tokenInsights(token, address, window, refresh);
+    },
+    [requireToken],
+  );
+
+  const updateSignalMode = useCallback((mode: SignalMode) => {
+    setSignalMode(mode);
+    saveSignalMode(mode);
+  }, []);
+
+  const loadChartBrief = useCallback(
+    async (input: ChartBriefInput) => {
+      const token = await requireToken();
+      return api.chartBrief(token, input);
     },
     [requireToken],
   );
@@ -179,6 +247,8 @@ function Dashboard({
       return {
         points: series?.points ?? [],
         reserveUsd: series?.reserve_usd ?? null,
+        poolAgeHours: series?.pool_age_hours ?? null,
+        recentBuyRatio: series?.recent_buy_ratio ?? null,
       };
     },
     [requireToken],
@@ -204,6 +274,17 @@ function Dashboard({
     setSignals(signalRows.signals);
     setPredictions(predictionRows.predictions);
   }, [requireToken]);
+
+  useEffect(() => {
+    const next = assignTokenColors(
+      addresses.map((item) => item.address),
+      tokenColors,
+    );
+    if (JSON.stringify(next) !== JSON.stringify(tokenColors)) {
+      setTokenColors(next);
+      saveTokenColors(next);
+    }
+  }, [addresses, tokenColors]);
 
   useEffect(() => {
     let active = true;
@@ -293,6 +374,67 @@ function Dashboard({
     };
   }, [addresses, timeframe, requireToken]);
 
+  useEffect(() => {
+    if (predictions.length === 0) {
+      setPredictionHistory([]);
+      return;
+    }
+    let active = true;
+    void (async () => {
+      try {
+        const token = await requireToken();
+        const plan = predictionHistoryPlan(predictions, Date.now() / 1_000);
+        const tasks: Array<
+          Promise<{ kind: "hour" | "day"; series: HistorySeries[] }>
+        > = [];
+        for (const chunk of plan.chunks) {
+          if (plan.hourlyLimit !== null) {
+            tasks.push(
+              api
+                .history(token, chunk, "hour", plan.hourlyLimit)
+                .then((result) => ({
+                  kind: "hour" as const,
+                  series: result.series,
+                })),
+            );
+          }
+          if (plan.dailyLimit !== null) {
+            tasks.push(
+              api
+                .history(token, chunk, "day", plan.dailyLimit)
+                .then((result) => ({
+                  kind: "day" as const,
+                  series: result.series,
+                })),
+            );
+          }
+        }
+        const results = await Promise.all(tasks);
+        if (!active) {
+          return;
+        }
+        setPredictionHistory(
+          mergePredictionHistory(
+            results
+              .filter((item) => item.kind === "hour")
+              .flatMap((item) => item.series),
+            results
+              .filter((item) => item.kind === "day")
+              .flatMap((item) => item.series),
+            plan.chunks.flat(),
+          ),
+        );
+      } catch {
+        if (active) {
+          setPredictionHistory([]);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [predictions, requireToken]);
+
   const chartLabels = useMemo(() => watchlistLabels(addresses), [addresses]);
   const tokenOrder = useMemo(
     () => addresses.map((item) => item.address),
@@ -300,6 +442,9 @@ function Dashboard({
   );
   const latestPrices = useMemo(() => {
     const prices: Record<string, number | null> = {};
+    for (const item of predictionHistory) {
+      prices[item.address] = item.points.at(-1)?.close ?? null;
+    }
     for (const item of history) {
       prices[item.address] = item.points.at(-1)?.close ?? null;
     }
@@ -307,7 +452,18 @@ function Dashboard({
       prices[address] = livePrice.price;
     }
     return prices;
-  }, [history, live.prices]);
+  }, [history, predictionHistory, live.prices]);
+
+  const predictionStatusHistory = useMemo(() => {
+    if (predictionHistory.length === 0) {
+      return history;
+    }
+    const covered = new Set(predictionHistory.map((item) => item.address));
+    return [
+      ...predictionHistory,
+      ...history.filter((item) => !covered.has(item.address)),
+    ];
+  }, [history, predictionHistory]);
 
   const tokenMeta = useMemo(() => {
     const map: Record<string, TokenMeta> = {};
@@ -416,7 +572,7 @@ function Dashboard({
         ...results.map((result) => result.rule),
         ...current,
       ]);
-      setStrategyOpen(false);
+      closeStrategyForm();
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -454,7 +610,7 @@ function Dashboard({
       const token = await requireToken();
       const { prediction } = await api.createPrediction(token, input);
       setPredictions((current) => [prediction, ...current]);
-      setPredictionOpen(false);
+      closePredictionForm();
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -471,7 +627,7 @@ function Dashboard({
       setRules((current) =>
         current.map((rule) => (rule.id === updatedRule.id ? updatedRule : rule)),
       );
-      setStrategyOpen(false);
+      closeStrategyForm();
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -486,6 +642,22 @@ function Dashboard({
       const token = await requireToken();
       await api.deleteRule(token, id);
       setRules((current) => current.filter((rule) => rule.id !== id));
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function handleDeletePrediction(id: string) {
+    setActionPending(true);
+    setError(null);
+    try {
+      const token = await requireToken();
+      await api.deletePrediction(token, id);
+      setPredictions((current) =>
+        current.filter((prediction) => prediction.id !== id),
+      );
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -544,8 +716,8 @@ function Dashboard({
         onOverview={() => setManageOpen(false)}
         onNavigate={openManage}
         onAddToken={() => setTokenOpen(true)}
-        onAddStrategy={() => setStrategyOpen(true)}
-        onAddPrediction={() => setPredictionOpen(true)}
+        onAddStrategy={() => openStrategyForm()}
+        onAddPrediction={() => openPredictionForm()}
         onTelegram={() => setTelegramOpen(true)}
         onLogout={onLogout}
       />
@@ -562,11 +734,25 @@ function Dashboard({
             note={historyError}
             strategies={rules}
             jsonStrategies={jsonStrategies}
+            predictions={predictions}
+            predictionHistory={predictionHistory}
+            colors={tokenColors}
+            forecastOn={forecastOn}
+            forecastModel={forecastModel}
+            forecastHorizon={forecastHorizon}
+            onForecastOnChange={setForecastOn}
+            onForecastModelChange={setForecastModel}
+            onForecastHorizonChange={setForecastHorizon}
             livePrices={live.prices}
             liveConnected={live.connected}
             infoOpen={chartInfoOpen}
             onInfoOpenChange={setChartInfoOpen}
             onSelectToken={setInsightAddress}
+            loadBrief={loadChartBrief}
+            onAddRule={(address) => openStrategyForm(address)}
+            onAddPrediction={(address) => openPredictionForm(address)}
+            signalMode={signalMode}
+            onSignalModeChange={updateSignalMode}
           />
           <SidebarTrigger className="absolute top-3 left-3 z-30 bg-background/90 backdrop-blur" />
         </div>
@@ -601,6 +787,7 @@ function Dashboard({
         predictions={predictions}
         prices={latestPrices}
         meta={tokenMeta}
+        history={predictionStatusHistory}
         pending={actionPending}
         scanAddress={scanAddress}
         onScanAddressChange={setScanAddress}
@@ -611,8 +798,8 @@ function Dashboard({
         onWatch={handleWatch}
         onDeleteAddress={(id) => void handleDeleteAddress(id)}
         onDeleteRule={(id) => void handleDeleteRule(id)}
-        onAddStrategy={() => setStrategyOpen(true)}
-        onAddPrediction={() => setPredictionOpen(true)}
+        onAddStrategy={() => openStrategyForm()}
+        onAddPrediction={() => openPredictionForm()}
       />
 
       <TokenDialog
@@ -643,10 +830,36 @@ function Dashboard({
         }}
         onNavigate={setInsightAddress}
         loadInsights={loadTokenInsights}
+        rules={rules}
+        strategies={jsonStrategies}
+        predictions={predictions}
+        prices={latestPrices}
+        history={history}
+        predictionHistory={predictionStatusHistory}
+        forecastOn={forecastOn}
+        forecastModel={forecastModel}
+        forecastHorizon={forecastHorizon}
+        pending={actionPending}
+        onAddStrategy={() => openStrategyForm(insightAddress)}
+        onEditRule={(rule) => openStrategyForm(rule.address, rule)}
+        onDeleteRule={(id) => void handleDeleteRule(id)}
+        onDeleteStrategy={(id) => void handleDeleteJsonStrategy(id)}
+        onAddPrediction={() => openPredictionForm(insightAddress)}
+        onDeletePrediction={(id) => void handleDeletePrediction(id)}
+        signalMode={signalMode}
+        onSignalModeChange={updateSignalMode}
       />
       <StrategyDialog
         open={strategyOpen}
-        onOpenChange={setStrategyOpen}
+        onOpenChange={(open) => {
+          if (open) {
+            setStrategyOpen(true);
+          } else {
+            closeStrategyForm();
+          }
+        }}
+        initialAddress={strategyInitialAddress}
+        editingRule={strategyEditingRule}
         addresses={addresses}
         rules={rules}
         meta={tokenMeta}
@@ -663,8 +876,17 @@ function Dashboard({
       />
       <PredictionDialog
         open={predictionOpen}
-        onOpenChange={setPredictionOpen}
+        onOpenChange={(open) => {
+          if (open) {
+            setPredictionOpen(true);
+          } else {
+            closePredictionForm();
+          }
+        }}
+        initialAddress={predictionInitialAddress}
         addresses={addresses}
+        prices={latestPrices}
+        meta={tokenMeta}
         onCreate={handleCreatePrediction}
         onPreview={previewPrediction}
         pending={actionPending}

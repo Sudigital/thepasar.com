@@ -1,9 +1,11 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  Info as InfoIcon,
   PanelRightClose,
   PanelRightOpen,
   RotateCcw,
+  Sparkles,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -20,6 +22,8 @@ import {
   YAxis,
 } from "recharts";
 
+import { ChartBriefChat } from "@/components/chart-brief-chat";
+import { ForecastExplainerDialog } from "@/components/forecast-explainer-dialog";
 import { TokenDisplay } from "@/components/token-display";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -30,6 +34,17 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Empty,
   EmptyDescription,
@@ -56,32 +71,39 @@ import {
   buildChartData,
   chartExtent,
   chartWindow,
+  clipPredictionLine,
   prepareSeries,
   type PreparedSeries,
 } from "@/lib/chart";
+import {
+  isForecastExplainerDismissed,
+  setForecastExplainerDismissed,
+} from "@/lib/forecast-explainer";
 import { formatUsd } from "@/lib/format";
+import {
+  FORECAST_HORIZONS,
+  FORECAST_MODEL_HINTS,
+  FORECAST_MODEL_IDS,
+  FORECAST_MODEL_LABELS,
+  runForecast,
+  type ForecastModelId,
+} from "@/lib/prediction";
+import { buildChartBriefToken } from "@/lib/chart-brief";
+import { buildPredictionMarker } from "@/lib/prediction-markers";
+import { SIGNAL_MODE_LABELS, type SignalMode } from "@/lib/token-signal";
 import { TIMEFRAMES, TIMEFRAME_CONFIG, type Timeframe } from "@/lib/timeframes";
+import { useChartBrief } from "@/lib/use-chart-brief";
 import type { LivePrice } from "@/lib/use-live-prices";
 import type { SavedJsonStrategy } from "@/lib/saved-strategies";
 import type {
+  ChartBrief,
+  ChartBriefAction,
+  ChartBriefInput,
+  ChartBriefMessage,
   HistorySeries,
-  RuleOperator,
+  Prediction,
   WatchRule,
 } from "@/lib/types";
-
-const OPERATOR_LABELS: Record<RuleOperator, string> = {
-  lt: "drops below",
-  lte: "is at most",
-  gt: "rises above",
-  gte: "is at least",
-};
-
-const METRIC_LABELS: Record<WatchRule["conditions"]["metric"], string> = {
-  price: "price",
-  change_24h: "24h change",
-  liquidity_usd: "liquidity",
-  top10_holder_pct: "top-10 holders",
-};
 
 interface StrategyBand {
   rule: WatchRule;
@@ -138,11 +160,25 @@ function PriceChartComponent({
   note = null,
   strategies = [],
   jsonStrategies = [],
+  predictions = [],
+  predictionHistory = [],
+  colors = {},
+  forecastOn,
+  forecastModel,
+  forecastHorizon,
+  onForecastOnChange,
+  onForecastModelChange,
+  onForecastHorizonChange,
   livePrices = {},
   liveConnected = false,
   infoOpen = false,
   onInfoOpenChange,
   onSelectToken,
+  loadBrief,
+  onAddRule,
+  onAddPrediction,
+  signalMode = "conservative",
+  onSignalModeChange = () => {},
 }: {
   series: HistorySeries[];
   labels: Record<string, string>;
@@ -154,15 +190,33 @@ function PriceChartComponent({
   note?: string | null;
   strategies?: WatchRule[];
   jsonStrategies?: SavedJsonStrategy[];
+  predictions?: Prediction[];
+  predictionHistory?: HistorySeries[];
+  colors?: Record<string, number>;
+  forecastOn: boolean;
+  forecastModel: ForecastModelId;
+  forecastHorizon: number;
+  onForecastOnChange: (on: boolean) => void;
+  onForecastModelChange: (model: ForecastModelId) => void;
+  onForecastHorizonChange: (horizon: number) => void;
   livePrices?: Record<string, LivePrice>;
   liveConnected?: boolean;
   infoOpen?: boolean;
   onInfoOpenChange?: (open: boolean) => void;
   onSelectToken?: (address: string) => void;
+  loadBrief?: (input: ChartBriefInput) => Promise<ChartBrief>;
+  onAddRule?: (address: string) => void;
+  onAddPrediction?: (address: string) => void;
+  signalMode?: SignalMode;
+  onSignalModeChange?: (mode: SignalMode) => void;
 }) {
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [viewDomain, setViewDomain] = useState<[number, number] | null>(null);
   const [panning, setPanning] = useState(false);
+  const [explainerOpen, setExplainerOpen] = useState(false);
+  const [explainerDismissed, setExplainerDismissed] = useState(() =>
+    isForecastExplainerDismissed(),
+  );
   const chartRef = useRef<HTMLDivElement | null>(null);
   const panRef = useRef<{ x: number; domain: [number, number] } | null>(null);
   const panFrame = useRef<number | null>(null);
@@ -203,18 +257,173 @@ function PriceChartComponent({
     }
     return { liveRow: row, liveValues: values };
   }, [prepared, livePrices, liveTime]);
+  const colorFor = (item: PreparedSeries) => {
+    const assigned = colors[item.address];
+    const fallback = preparedAll.findIndex(
+      (candidate) => candidate.address === item.address,
+    );
+    const index =
+      typeof assigned === "number" && assigned >= 0 && assigned < 6
+        ? assigned
+        : fallback;
+    return `var(--chart-${(index % 6) + 1})`;
+  };
+  const forecasts = useMemo(() => {
+    if (!forecastOn) {
+      return [];
+    }
+    return prepared.flatMap((item) => {
+      const raw = series.find((candidate) => candidate.address === item.address);
+      if (!raw) {
+        return [];
+      }
+      const live = livePrices[item.address];
+      const livePrice =
+        live && Number.isFinite(live.price) && live.price > 0
+          ? live.price
+          : null;
+      const anchorPrice = livePrice ?? item.lastPrice;
+      const anchorTime =
+        livePrice !== null
+          ? liveTime
+          : (item.points.at(-1)?.time ?? liveTime);
+      const result = runForecast({
+        address: item.address,
+        points: raw.points,
+        model: forecastModel,
+        horizon: forecastHorizon,
+        intervalSecs: timeframeConfig.seconds,
+        anchorPrice,
+        anchorTime,
+      });
+      return result.cone.length > 0
+        ? [
+            {
+              key: `forecast-${item.address}`,
+              item,
+              result,
+              anchorPrice,
+              anchorTime,
+              color: colorFor(item),
+            },
+          ]
+        : [];
+    });
+  }, [
+    forecastOn,
+    prepared,
+    series,
+    forecastModel,
+    forecastHorizon,
+    timeframeConfig.seconds,
+    preparedAll,
+    livePrices,
+    liveTime,
+    colors,
+  ]);
+  const forecastSpan =
+    forecasts.length > 0 ? forecastHorizon * timeframeConfig.seconds : 0;
+  const forecastStart =
+    forecasts.length > 0
+      ? Math.max(
+          ...forecasts.map((forecast) => forecast.anchorTime),
+        )
+      : null;
+  const predictionMarkersAll = useMemo(
+    () =>
+      predictions.flatMap((prediction) => {
+        const item = prepared.find(
+          (candidate) => candidate.address === prediction.address,
+        );
+        const raw = series.find(
+          (candidate) => candidate.address === prediction.address,
+        );
+        const predictionRaw =
+          predictionHistory.find(
+            (candidate) => candidate.address === prediction.address,
+          ) ?? raw;
+        if (!item || !raw || !predictionRaw) {
+          return [];
+        }
+        const marker = buildPredictionMarker(
+          prediction,
+          predictionRaw.points,
+          item.basePrice,
+          liveTime,
+          livePrices[prediction.address]?.price ?? item.lastPrice,
+        );
+        return marker
+          ? [
+              {
+                ...marker,
+                label: item.label,
+                color: colorFor(item),
+              },
+            ]
+          : [];
+      }),
+    [
+      predictions,
+      prepared,
+      series,
+      predictionHistory,
+      liveTime,
+      preparedAll,
+      livePrices,
+      colors,
+    ],
+  );
   const extent = useMemo(() => {
     const computed = chartExtent(prepared);
+    if (!computed) {
+      return null;
+    }
     const liveMin = liveValues.length > 0 ? Math.min(...liveValues) : null;
     const liveMax = liveValues.length > 0 ? Math.max(...liveValues) : null;
-    return computed && liveMin !== null && liveMax !== null
-      ? {
-          ...computed,
-          min: Math.min(computed.min, liveMin),
-          max: Math.max(computed.max, liveMax),
-        }
-      : computed;
-  }, [prepared, liveValues]);
+    const forecastValues = forecasts.flatMap(({ item, result }) =>
+      result.cone.flatMap((point) => [
+        (point.p10 / item.basePrice - 1) * 100,
+        (point.p90 / item.basePrice - 1) * 100,
+      ]),
+    );
+    const axisSpan = computed.max - computed.min;
+    const markerTolerance = Math.max(axisSpan * 0.5, 2);
+    const markerValues = predictionMarkersAll
+      .filter(
+        (marker) =>
+          marker.entryTime <= computed.end &&
+          marker.expiresAt >= computed.start,
+      )
+      .flatMap((marker) => [marker.entryPct, marker.outcomePct])
+      .filter(
+        (value) =>
+          value >= computed.min - markerTolerance &&
+          value <= computed.max + markerTolerance,
+      );
+    const forecastMin =
+      forecastValues.length > 0 ? Math.min(...forecastValues) : null;
+    const forecastMax =
+      forecastValues.length > 0 ? Math.max(...forecastValues) : null;
+    const markerMin =
+      markerValues.length > 0 ? Math.min(...markerValues) : null;
+    const markerMax =
+      markerValues.length > 0 ? Math.max(...markerValues) : null;
+    return {
+      ...computed,
+      min: Math.min(
+        computed.min,
+        liveMin ?? computed.min,
+        forecastMin ?? computed.min,
+        markerMin ?? computed.min,
+      ),
+      max: Math.max(
+        computed.max,
+        liveMax ?? computed.max,
+        forecastMax ?? computed.max,
+        markerMax ?? computed.max,
+      ),
+    };
+  }, [prepared, liveValues, forecasts, predictionMarkersAll]);
   const strategyBandWidth = useMemo(
     () =>
       extent
@@ -222,12 +431,27 @@ function PriceChartComponent({
         : 0.15,
     [extent],
   );
-  const colorFor = (item: PreparedSeries) => {
-    const index = preparedAll.findIndex(
-      (candidate) => candidate.address === item.address,
-    );
-    return `var(--chart-${(index % 6) + 1})`;
-  };
+  const plotEnd = extent
+    ? Math.max(extent.end, liveTime) + forecastSpan
+    : null;
+  const predictionMarkers = useMemo(
+    () =>
+      extent && plotEnd !== null
+        ? predictionMarkersAll
+            .filter(
+              (marker) =>
+                marker.entryTime <= plotEnd &&
+                marker.expiresAt >= extent.start,
+            )
+            .map((marker) => ({
+              ...marker,
+              targetInRange:
+                marker.targetPct >= extent.min &&
+                marker.targetPct <= extent.max,
+            }))
+        : [],
+    [predictionMarkersAll, extent, plotEnd],
+  );
 
   const latestPerToken = useMemo(() => {
     const latest = new Map<string, WatchRule>();
@@ -275,7 +499,7 @@ function PriceChartComponent({
       });
     }
     return bands;
-  }, [latestPerToken, preparedAll, series, extent]);
+  }, [latestPerToken, preparedAll, series, extent, colors]);
 
   const jsonBands = useMemo(() => {
     const latest = new Map<string, SavedJsonStrategy>();
@@ -297,7 +521,7 @@ function PriceChartComponent({
         },
       ];
     });
-  }, [jsonStrategies, preparedAll]);
+  }, [jsonStrategies, preparedAll, colors]);
 
   const config: ChartConfig = useMemo(
     () =>
@@ -321,7 +545,7 @@ function PriceChartComponent({
           },
         ]),
       ),
-    [prepared],
+    [prepared, colors],
   );
 
   const { data, chartData } = useMemo(() => {
@@ -330,35 +554,119 @@ function PriceChartComponent({
       liveValues.length > 0
         ? [...baseData, liveRow as (typeof baseData)[number]]
         : baseData;
-    const nextChartData = nextData.map((row) => {
-      const next: Record<string, number | null> = { ...row };
-      for (const [index, band] of strategyBands.entries()) {
-        if (hidden[band.series.address]) {
-          continue;
-        }
-        const lineValue = row[band.series.key];
-        if (typeof lineValue !== "number") {
-          continue;
-        }
-        next[`strategy${index}Lower`] = lineValue - strategyBandWidth;
-        next[`strategy${index}Band`] = strategyBandWidth * 2;
-        next[`strategy${index}Upper`] = lineValue + strategyBandWidth;
+    const rows = new Map<number, Record<string, number | null>>();
+    for (const row of nextData) {
+      rows.set(row.time, { ...row });
+    }
+    for (const [index, forecast] of forecasts.entries()) {
+      const anchorPct =
+        (forecast.anchorPrice / forecast.item.basePrice - 1) * 100;
+      const anchor =
+        rows.get(forecast.anchorTime) ?? { time: forecast.anchorTime };
+      anchor[`forecast${index}Lower`] = anchorPct;
+      anchor[`forecast${index}Band`] = 0;
+      anchor[`forecast${index}P10`] = anchorPct;
+      anchor[`forecast${index}P50`] = anchorPct;
+      anchor[`forecast${index}P90`] = anchorPct;
+      rows.set(forecast.anchorTime, anchor);
+      for (const point of forecast.result.cone) {
+        const p10 = (point.p10 / forecast.item.basePrice - 1) * 100;
+        const p50 = (point.p50 / forecast.item.basePrice - 1) * 100;
+        const p90 = (point.p90 / forecast.item.basePrice - 1) * 100;
+        const row = rows.get(point.time) ?? { time: point.time };
+        row[`forecast${index}Lower`] = p10;
+        row[`forecast${index}Band`] = p90 - p10;
+        row[`forecast${index}P10`] = p10;
+        row[`forecast${index}P50`] = p50;
+        row[`forecast${index}P90`] = p90;
+        rows.set(point.time, row);
       }
+    }
+    for (const [index, marker] of predictionMarkers.entries()) {
+      if (!extent) {
+        continue;
+      }
+      const item = prepared.find(
+        (candidate) => candidate.address === marker.address,
+      );
+      let lineOutcomeTime = marker.outcomeTime;
+      let lineOutcomePct = marker.outcomePct;
+      if (marker.status === "Open" && item) {
+        let latestTime: number | null = null;
+        let latestPct: number | null = null;
+        for (const [time, row] of rows) {
+          const value = row[item.key];
+          if (
+            typeof value === "number" &&
+            (latestTime === null || time > latestTime)
+          ) {
+            latestTime = time;
+            latestPct = value;
+          }
+        }
+        if (latestTime !== null && latestPct !== null) {
+          lineOutcomeTime = latestTime;
+          lineOutcomePct = latestPct;
+        }
+      }
+      const plotEnd = Math.max(extent.end, liveTime) + forecastSpan;
+      const start = Math.max(marker.entryTime, extent.start);
+      const end = Math.min(lineOutcomeTime, plotEnd);
+      const span = lineOutcomeTime - marker.entryTime;
+      if (span <= 0 || end <= start) {
+        continue;
+      }
+      const ratioAt = (time: number) =>
+        Math.min(1, Math.max(0, (time - marker.entryTime) / span));
+      const startPct =
+        marker.entryPct +
+        (lineOutcomePct - marker.entryPct) * ratioAt(start);
+      const endPct =
+        marker.entryPct +
+        (lineOutcomePct - marker.entryPct) * ratioAt(end);
+      const samples = clipPredictionLine({
+        startTime: start,
+        endTime: end,
+        startPct,
+        endPct,
+        min: extent.min,
+        max: extent.max,
+      });
+      for (const sample of samples) {
+        const row = rows.get(sample.time) ?? { time: sample.time };
+        row[`prediction${index}`] = sample.pct;
+        rows.set(sample.time, row);
+      }
+    }
+    const nextChartData = [...rows.values()]
+      .sort((left, right) => (left.time ?? 0) - (right.time ?? 0))
+      .map((row) => {
+        const next: Record<string, number | null> = { ...row };
+        for (const [index, band] of strategyBands.entries()) {
+          if (hidden[band.series.address]) {
+            continue;
+          }
+          const lineValue = row[band.series.key];
+          if (typeof lineValue !== "number") {
+            continue;
+          }
+          next[`strategy${index}Lower`] = lineValue - strategyBandWidth;
+          next[`strategy${index}Upper`] = lineValue + strategyBandWidth;
+        }
 
-      for (const [index, band] of jsonBands.entries()) {
-        if (hidden[band.address]) {
-          continue;
+        for (const [index, band] of jsonBands.entries()) {
+          if (hidden[band.address]) {
+            continue;
+          }
+          const lineValue = row[band.series.key];
+          if (typeof lineValue !== "number") {
+            continue;
+          }
+          next[`json${index}Lower`] = lineValue - strategyBandWidth;
+          next[`json${index}Upper`] = lineValue + strategyBandWidth;
         }
-        const lineValue = row[band.series.key];
-        if (typeof lineValue !== "number") {
-          continue;
-        }
-        next[`json${index}Lower`] = lineValue - strategyBandWidth;
-        next[`json${index}Band`] = strategyBandWidth * 2;
-        next[`json${index}Upper`] = lineValue + strategyBandWidth;
-      }
-      return next;
-    });
+        return next;
+      });
     return { data: nextData, chartData: nextChartData };
   }, [
     prepared,
@@ -368,6 +676,11 @@ function PriceChartComponent({
     jsonBands,
     hidden,
     strategyBandWidth,
+    forecasts,
+    predictionMarkers,
+    extent,
+    liveTime,
+    forecastSpan,
   ]);
 
   const lastPoints = useMemo(
@@ -397,33 +710,165 @@ function PriceChartComponent({
           ];
         })
         .sort((a, b) => a.y - b.y),
-    [prepared, data, livePrices],
+    [prepared, data, livePrices, colors],
   );
 
-  const missingTokens = useMemo(
-    () =>
-      [...latestPerToken.keys()].filter(
-        (address) => !preparedAll.some((item) => item.address === address),
-      ),
-    [latestPerToken, preparedAll],
+  const briefKey = [
+    prepared.map((item) => item.address).join(","),
+    timeframe,
+    forecastModel,
+    forecastHorizon,
+    predictions
+      .map((prediction) => `${prediction.id}:${prediction.targetPrice}`)
+      .join(","),
+    strategies
+      .map((rule) => `${rule.id}:${rule.conditions.metric}:${rule.conditions.value}`)
+      .join(","),
+    jsonStrategies.map((saved) => saved.id).join(","),
+    signalMode,
+  ].join("|");
+
+  const buildBriefInput = useCallback(
+    (): ChartBriefInput => ({
+      timeframe,
+      tokens: prepared.map((item) => {
+        const livePrice = livePrices[item.address]?.price;
+        const price =
+          typeof livePrice === "number" && livePrice > 0
+            ? livePrice
+            : item.lastPrice;
+        const forecast = forecasts.find(
+          (candidate) => candidate.item.address === item.address,
+        );
+        const raw = series.find(
+          (candidate) => candidate.address === item.address,
+        );
+        const predictionRaw =
+          predictionHistory.find(
+            (candidate) => candidate.address === item.address,
+          ) ?? raw;
+        return buildChartBriefToken({
+          address: item.address,
+          symbol: item.symbol,
+          name: item.name,
+          fallbackLabel: item.label,
+          price,
+          changePct: item.lastPct,
+          savedStrategy:
+            jsonStrategies.find((candidate) =>
+              candidate.addresses.includes(item.address),
+            ) ?? null,
+          rule: latestPerToken.get(item.address) ?? null,
+          predictions,
+          points: predictionRaw?.points ?? [],
+          forecast: forecast?.result ?? null,
+          forecastModel: forecast ? forecastModel : null,
+          forecastHorizon,
+          signalMode,
+          now: liveTime,
+        });
+      }),
+    }),
+    [
+      timeframe,
+      prepared,
+      livePrices,
+      forecasts,
+      series,
+      predictionHistory,
+      jsonStrategies,
+      latestPerToken,
+      predictions,
+      forecastModel,
+      forecastHorizon,
+      signalMode,
+      liveTime,
+    ],
   );
-  const missingJsonTokens = useMemo(() => {
-    const missing = new Set<string>();
-    for (const saved of jsonStrategies) {
-      for (const address of saved.addresses) {
-        if (!preparedAll.some((item) => item.address === address)) {
-          missing.add(address);
-        }
-      }
-    }
-    return [...missing];
-  }, [jsonStrategies, preparedAll]);
-  const outsideRange = useMemo(
+
+  const liveDigest = useMemo(
     () =>
-      strategyBands.filter(
-        (band) => band.thresholdPct !== null && !band.inRange,
-      ),
-    [strategyBands],
+      prepared
+        .map((item) => {
+          const live = livePrices[item.address];
+          const price =
+            typeof live?.price === "number" && live.price > 0
+              ? live.price
+              : item.lastPrice;
+          const change = live?.change24h;
+          return `${item.symbol?.replace(/^\$/, "") ?? item.label} ${formatUsd(price)}${
+            typeof change === "number"
+              ? ` ${change >= 0 ? "+" : ""}${change.toFixed(2)}%`
+              : ""
+          }`;
+        })
+        .join(" · "),
+    [prepared, livePrices],
+  );
+
+  const {
+    brief,
+    loading: briefLoading,
+    error: briefError,
+    liveMessages,
+    refreshBrief,
+  } = useChartBrief({
+    infoOpen,
+    loadBrief,
+    cacheKey: briefKey,
+    timeframe,
+    liveDigest,
+    buildInput: buildBriefInput,
+  });
+
+  const handleBriefAction = (
+    action: ChartBriefAction,
+    address: string | null,
+  ) => {
+    if (!address) return;
+    if (action.kind === "open_token") {
+      onSelectToken?.(address);
+    } else if (action.kind === "add_rule") {
+      onAddRule?.(address);
+    } else if (action.kind === "add_prediction") {
+      onAddPrediction?.(address);
+    }
+  };
+
+  const signalInput = useMemo(
+    () => (infoOpen ? buildBriefInput() : null),
+    [infoOpen, buildBriefInput],
+  );
+  const signalBoard = useMemo<ChartBriefMessage | null>(() => {
+    if (!signalInput || signalInput.tokens.length === 0) {
+      return null;
+    }
+    return {
+      id: "signal-board",
+      role: "assistant",
+      stance: signalInput.tokens.some(
+        (token) => token.signal?.action === "Buy",
+      )
+        ? "buy"
+        : "review",
+      tokenAddress: null,
+      title: `Signal board · ${SIGNAL_MODE_LABELS[signalMode]}`,
+      body: signalInput.tokens
+        .map(
+          (token) =>
+            `${token.symbol || "Token"} ${token.signal?.action ?? "Watch"} ${token.signal?.score ?? 50}`,
+        )
+        .join(" · "),
+      actions: [],
+    };
+  }, [signalInput, signalMode]);
+  const briefMessages = useMemo(
+    () => [
+      ...(brief?.messages ?? []),
+      ...(signalBoard ? [signalBoard] : []),
+      ...liveMessages,
+    ],
+    [brief, signalBoard, liveMessages],
   );
 
   const formatTime = (time: number) => {
@@ -443,6 +888,17 @@ function PriceChartComponent({
     }
     return clock;
   };
+  const formatPopoverTime = (time: number) => {
+    const date = new Date(time * 1000);
+    return `${date.toLocaleDateString([], {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    })} · ${date.toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    })}`;
+  };
   const latestPointTime = series.reduce(
     (max, item) => Math.max(max, item.points.at(-1)?.time ?? 0),
     0,
@@ -452,14 +908,17 @@ function PriceChartComponent({
   const defaultDomain: [number, number] | null = window
     ? [
         Math.max(window.end, liveTime) - rangeHours * 3_600,
-        Math.max(window.end, liveTime) + rangeHours * 3_600 * 0.04,
+        Math.max(window.end, liveTime) +
+          Math.max(rangeHours * 3_600 * 0.04, forecastSpan),
       ]
     : extent
-      ? [extent.start, extent.end]
+      ? [extent.start, extent.end + forecastSpan]
       : null;
   const minSpan = timeframeConfig.seconds * 5;
   const dataStart = extent?.start ?? null;
-  const dataEnd = extent ? Math.max(extent.end, liveTime) : null;
+  const dataEnd = extent
+    ? Math.max(extent.end, liveTime) + forecastSpan
+    : null;
   const clampView = (start: number, end: number): [number, number] => {
     const lower = dataStart ?? start;
     const upper = dataEnd ?? end;
@@ -489,7 +948,7 @@ function PriceChartComponent({
   zoomRef.current = { view: viewDomain ?? defaultDomain, zoomAt };
   useEffect(() => {
     setViewDomain(null);
-  }, [timeframe, seriesKey]);
+  }, [timeframe, seriesKey, forecastSpan]);
   useEffect(() => {
     const element = chartRef.current;
     if (!element) return;
@@ -585,125 +1044,42 @@ function PriceChartComponent({
   };
 
   return (
-    <div className="relative h-full min-h-0 overflow-hidden">
+    <div
+      className={`relative h-full min-h-0 overflow-hidden transition-[margin] duration-200 ${
+        infoOpen ? "sm:mr-[28rem]" : ""
+      }`}
+    >
       <Sheet open={infoOpen} onOpenChange={onInfoOpenChange} modal={false}>
         <SheetContent
           side="right"
           overlay={false}
+          showCloseButton={false}
+          onInteractOutside={(event) => event.preventDefault()}
+          onEscapeKeyDown={(event) => event.preventDefault()}
           className="w-full sm:max-w-md"
         >
           <SheetHeader>
-            <SheetTitle>Chart details</SheetTitle>
+            <SheetTitle>Chart brief</SheetTitle>
             <SheetDescription>
-              {preparedAll.length} token
-              {preparedAll.length === 1 ? "" : "s"} · % change · {timeframe}{" "}
-              candles
-              {preparedAll.length > prepared.length
-                ? ` · ${preparedAll.length - prepared.length} hidden`
-                : ""}
-              {strategyBands.length > 0
-                ? ` · strategy bands on ${strategyBands.length} token${
-                    strategyBands.length === 1 ? "" : "s"
-                  }`
-                : ""}
+              Live AI/JEV chat from {prepared.length} visible token
+              {prepared.length === 1 ? "" : "s"}; newest message at the
+              bottom.
             </SheetDescription>
           </SheetHeader>
-          <div className="grid gap-3 overflow-y-auto px-4 pb-6 text-sm">
-            {strategyBands.length > 0 ? (
-              <div className="grid gap-2">
-                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  Strategy bands
-                </p>
-                {strategyBands.map((band) => (
-                  <div
-                    key={band.rule.id}
-                    className="flex flex-wrap items-center gap-2 rounded-md border border-border/60 px-2 py-1.5"
-                  >
-                    <span
-                      className="size-2 rounded-full"
-                      style={{
-                        backgroundColor: band.color,
-                        opacity: 0.6,
-                      }}
-                    />
-                    <TokenDisplay
-                      address={band.series.address}
-                      meta={{
-                        symbol: band.series.symbol,
-                        name: band.series.name,
-                        image: band.series.image,
-                      }}
-                      fallbackLabel={band.series.label}
-                    />
-                    <span className="text-xs text-muted-foreground">
-                      ·{" "}
-                      {band.rule.conditions.metric === "price"
-                        ? ""
-                        : `${METRIC_LABELS[band.rule.conditions.metric]} `}
-                      {OPERATOR_LABELS[band.rule.conditions.operator]}{" "}
-                      {band.rule.conditions.value}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-  
-          {jsonBands.length > 0 ? (
-            <div className="grid gap-2">
-              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                Saved JSON strategies
-              </p>
-              {jsonBands.map((band) => (
-                <div key={band.key} className="flex items-center gap-2">
-                  <span
-                    className="size-2 rounded-full"
-                    style={{ backgroundColor: band.color, opacity: 0.6 }}
-                  />
-                  <TokenDisplay
-                    address={band.address}
-                    meta={{
-                      symbol: band.series.symbol,
-                      name: band.series.name,
-                      image: band.series.image,
-                    }}
-                    fallbackLabel={band.series.label}
-                  />
-                  <span className="text-xs text-muted-foreground">
-                    · {band.name}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : null}
-            {missingTokens.length > 0 ? (
-              <p className="text-xs text-muted-foreground">
-                Saved strategy on {missingTokens.length} token
-                {missingTokens.length === 1 ? "" : "s"} not in the watchlist;
-                add the token to draw its band.
-              </p>
-            ) : null}
-            {missingJsonTokens.length > 0 ? (
-              <p className="text-xs text-muted-foreground">
-                Saved JSON strategy on {missingJsonTokens.length} token
-                {missingJsonTokens.length === 1 ? "" : "s"} not in the chart data;
-                add the token to draw its band.
-              </p>
-            ) : null}
-            {outsideRange.length > 0 ? (
-              <p className="text-xs text-muted-foreground">
-                {outsideRange.length} trigger
-                {outsideRange.length === 1 ? "" : "s"} outside the visible
-                chart range - edit the threshold to see the line.
-              </p>
-            ) : null}
-            {strategyBands.length === 0 &&
-            missingTokens.length === 0 &&
-            missingJsonTokens.length === 0 &&
-            outsideRange.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                No strategy overlays on this chart yet.
-              </p>
-            ) : null}
+          <div className="min-h-0 flex-1 overflow-hidden">
+            <ChartBriefChat
+              messages={briefMessages}
+              loading={briefLoading}
+              error={briefError}
+              source={brief?.source ?? null}
+              onRefresh={refreshBrief}
+              onAction={handleBriefAction}
+              mode={signalMode}
+              onModeChange={onSignalModeChange}
+              onClose={
+                onInfoOpenChange ? () => onInfoOpenChange(false) : undefined
+              }
+            />
           </div>
         </SheetContent>
       </Sheet>
@@ -738,6 +1114,73 @@ function PriceChartComponent({
               ))}
             </SelectContent>
           </Select>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                aria-label="Forecast settings"
+                style={{ height: 22 }}
+                className="rounded-full px-2 py-0 text-[11px] font-medium [&_svg]:size-3"
+              >
+                <Sparkles className="size-3" />
+                {forecastOn ? "Forecast" : "Forecast off"}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-60">
+              <DropdownMenuCheckboxItem
+                checked={forecastOn}
+                onCheckedChange={(value) => onForecastOnChange(value === true)}
+              >
+                Show forecasts
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>Model</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={forecastModel}
+                onValueChange={(value) => {
+                  if (FORECAST_MODEL_IDS.includes(value as ForecastModelId)) {
+                    onForecastModelChange(value as ForecastModelId);
+                    if (!explainerDismissed) {
+                      setExplainerOpen(true);
+                    }
+                  }
+                }}
+              >
+                {FORECAST_MODEL_IDS.map((model) => (
+                  <DropdownMenuRadioItem
+                    key={model}
+                    value={model}
+                    title={FORECAST_MODEL_HINTS[model]}
+                  >
+                    {FORECAST_MODEL_LABELS[model]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>Horizon (candles)</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={String(forecastHorizon)}
+                onValueChange={(value) =>
+                  onForecastHorizonChange(Number(value))
+                }
+              >
+                {FORECAST_HORIZONS.map((horizon) => (
+                  <DropdownMenuRadioItem
+                    key={horizon}
+                    value={String(horizon)}
+                  >
+                    {horizon}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setExplainerOpen(true)}>
+                <InfoIcon className="size-3.5" />
+                What this means
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-500">
             <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
             {liveConnected
@@ -836,6 +1279,7 @@ function PriceChartComponent({
                   tickMargin={8}
                 />
                 <YAxis
+                  allowDataOverflow
                   domain={[extent.min, extent.max]}
                   tickFormatter={(value) => `${Number(value).toFixed(1)}%`}
                   tickLine={false}
@@ -887,7 +1331,9 @@ function PriceChartComponent({
                     <ChartTooltipContent
                       labelFormatter={(_, payload) => {
                         const time = payload?.[0]?.payload?.time;
-                        return typeof time === "number" ? formatTime(time) : "";
+                        return typeof time === "number"
+                          ? formatPopoverTime(time)
+                          : "";
                       }}
                     />
                   }
@@ -896,25 +1342,6 @@ function PriceChartComponent({
                   hidden[band.series.address]
                     ? []
                     : [
-                        <Area
-                          key={`${band.rule.id}-lower`}
-                          dataKey={`strategy${index}Lower`}
-                          stackId={`band-${index}`}
-                          stroke="none"
-                          fill="transparent"
-                          isAnimationActive={false}
-                          tooltipType="none"
-                        />,
-                        <Area
-                          key={`${band.rule.id}-band`}
-                          dataKey={`strategy${index}Band`}
-                          stackId={`band-${index}`}
-                          stroke="none"
-                          fill={band.color}
-                          fillOpacity={0.08}
-                          isAnimationActive={false}
-                          tooltipType="none"
-                        />,
                         <Line
                           key={`${band.rule.id}-upper`}
                           dataKey={`strategy${index}Upper`}
@@ -965,6 +1392,170 @@ function PriceChartComponent({
                           : []),
                       ],
                 )}
+                {forecastStart !== null ? (
+                  <ReferenceLine
+                    className="forecast-start"
+                    x={forecastStart}
+                    stroke="var(--border)"
+                    strokeDasharray="2 4"
+                    label={{
+                      value: "forecast →",
+                      position: "insideTopLeft",
+                      fill: "var(--muted-foreground)",
+                      fontSize: 9,
+                    }}
+                  />
+                ) : null}
+                {predictionMarkers.flatMap((marker) => {
+                  const segmentStart = Math.max(marker.entryTime, extent.start);
+                  const segmentEnd = Math.min(marker.expiresAt, extent.end);
+                  const lastPoint =
+                    marker.status === "Open"
+                      ? lastPoints.find(
+                          (point) => point.key === marker.address,
+                        )
+                      : null;
+                  const outcomeX = lastPoint?.x ?? marker.outcomeTime;
+                  const outcomeY = lastPoint?.y ?? marker.outcomePct;
+                  const elements = [];
+                  if (marker.targetInRange && segmentEnd > segmentStart) {
+                    elements.push(
+                      <ReferenceLine
+                        key={`${marker.id}-target`}
+                        className="prediction-target"
+                        segment={[
+                          { x: segmentStart, y: marker.targetPct },
+                          { x: segmentEnd, y: marker.targetPct },
+                        ]}
+                        stroke={marker.color}
+                        strokeOpacity={0.55}
+                        strokeDasharray="4 4"
+                      />,
+                    );
+                  }
+                  if (
+                    marker.entryTime >= extent.start &&
+                    marker.entryTime <= (plotEnd ?? extent.end)
+                  ) {
+                    elements.push(
+                      <ReferenceDot
+                        key={`${marker.id}-entry`}
+                        className="prediction-entry"
+                        x={marker.entryTime}
+                        y={marker.entryPct}
+                        r={4}
+                        fill={marker.color}
+                        stroke="var(--background)"
+                        strokeWidth={2}
+                      />,
+                    );
+                  }
+                  if (
+                    outcomeX >= extent.start &&
+                    outcomeX <= (plotEnd ?? extent.end)
+                  ) {
+                    elements.push(
+                      <ReferenceDot
+                        key={`${marker.id}-outcome`}
+                        className="prediction-outcome"
+                        x={outcomeX}
+                        y={outcomeY}
+                        r={5}
+                        fill={
+                          marker.status === "Hit" ? marker.color : "none"
+                        }
+                        stroke={
+                          marker.status === "Hit"
+                            ? "var(--background)"
+                            : marker.color
+                        }
+                        strokeWidth={2}
+                        label={{
+                          value: marker.status.toUpperCase(),
+                          position: "top",
+                          fill: marker.color,
+                          fontSize: 9,
+                        }}
+                      />,
+                    );
+                  }
+                  return elements;
+                })}
+                {predictionMarkers.flatMap((marker, index) => [
+                  <Line
+                    key={`${marker.id}-call`}
+                    className="prediction-call"
+                    dataKey={`prediction${index}`}
+                    type="step"
+                    stroke={marker.color}
+                    strokeDasharray="4 4"
+                    strokeWidth={1.5}
+                    dot={false}
+                    connectNulls
+                    isAnimationActive={false}
+                    tooltipType="none"
+                  />,
+                ])}
+                {forecasts.flatMap(({ item, color }, index) => [
+                  <Area
+                    key={`forecast-${item.address}-lower`}
+                    dataKey={`forecast${index}Lower`}
+                    stackId={`forecast-${index}`}
+                    stroke="none"
+                    fill="transparent"
+                    isAnimationActive={false}
+                    tooltipType="none"
+                  />,
+                  <Area
+                    key={`forecast-${item.address}-band`}
+                    dataKey={`forecast${index}Band`}
+                    stackId={`forecast-${index}`}
+                    stroke="none"
+                    fill={color}
+                    fillOpacity={0.06}
+                    isAnimationActive={false}
+                    tooltipType="none"
+                  />,
+                  <Line
+                    key={`forecast-${item.address}-p90`}
+                    dataKey={`forecast${index}P90`}
+                    type="step"
+                    stroke={color}
+                    strokeOpacity={0.45}
+                    strokeDasharray="3 5"
+                    strokeWidth={1}
+                    dot={false}
+                    connectNulls
+                    isAnimationActive={false}
+                    tooltipType="none"
+                  />,
+                  <Line
+                    key={`forecast-${item.address}-p10`}
+                    dataKey={`forecast${index}P10`}
+                    type="step"
+                    stroke={color}
+                    strokeOpacity={0.45}
+                    strokeDasharray="3 5"
+                    strokeWidth={1}
+                    dot={false}
+                    connectNulls
+                    isAnimationActive={false}
+                    tooltipType="none"
+                  />,
+                  <Line
+                    key={`forecast-${item.address}-p50`}
+                    className="forecast-median"
+                    dataKey={`forecast${index}P50`}
+                    type="step"
+                    stroke={color}
+                    strokeDasharray="5 4"
+                    strokeWidth={2}
+                    dot={false}
+                    connectNulls
+                    isAnimationActive={false}
+                    tooltipType="none"
+                  />,
+                ])}
                 {prepared.map((item) => (
                   <Line
                     key={item.key}
@@ -982,25 +1573,6 @@ function PriceChartComponent({
                   hidden[band.address]
                     ? []
                     : [
-                        <Area
-                          key={`${band.key}-lower`}
-                          dataKey={`json${index}Lower`}
-                          stackId={`json-band-${index}`}
-                          stroke="none"
-                          fill="transparent"
-                          isAnimationActive={false}
-                          tooltipType="none"
-                        />,
-                        <Area
-                          key={`${band.key}-band`}
-                          dataKey={`json${index}Band`}
-                          stackId={`json-band-${index}`}
-                          stroke="none"
-                          fill={band.color}
-                          fillOpacity={0.08}
-                          isAnimationActive={false}
-                          tooltipType="none"
-                        />,
                         <Line
                           key={`${band.key}-upper`}
                           dataKey={`json${index}Upper`}
@@ -1042,9 +1614,9 @@ function PriceChartComponent({
         <div className="absolute inset-x-0 bottom-0 z-10 border-t border-border/60 bg-background/85 backdrop-blur">
           <div className="flex flex-nowrap items-center gap-4 px-3 py-2">
             <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
-              {preparedAll.map((item, index) => {
+              {preparedAll.map((item) => {
                 const visible = !hidden[item.address];
-                const color = `var(--chart-${(index % 6) + 1})`;
+                const color = colorFor(item);
                 return (
                   <div
                     key={item.address}
@@ -1148,6 +1720,17 @@ function PriceChartComponent({
           </p>
         </div>
       ) : null}
+      <ForecastExplainerDialog
+        open={explainerOpen}
+        model={forecastModel}
+        horizon={forecastHorizon}
+        dismissed={explainerDismissed}
+        onOpenChange={setExplainerOpen}
+        onDontShowAgainChange={(value) => {
+          setExplainerDismissed(value);
+          setForecastExplainerDismissed(value);
+        }}
+      />
     </div>
   );
 }

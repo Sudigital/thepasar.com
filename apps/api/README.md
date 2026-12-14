@@ -22,7 +22,9 @@ live in `src/monitor.rs`.
 | DELETE | `/v1/rules/:id` | Privy bearer |
 | GET/POST | `/v1/strategy-configs` | Privy bearer |
 | DELETE | `/v1/strategy-configs/:id` | Privy bearer |
+| POST | `/v1/chart-brief` | Privy bearer |
 | GET/POST | `/v1/predictions` | Privy bearer |
+| DELETE | `/v1/predictions/:id` | Privy bearer |
 | POST | `/v1/decisions` | Privy bearer |
 | GET | `/v1/signals` | Privy bearer |
 | POST | `/v1/telegram/link` | Privy bearer |
@@ -64,7 +66,8 @@ Secrets (`.dev.vars` locally, `wrangler secret put` on deploy):
 Apply `apps/api/migrations/*.sql` in filename order. `0000_base.sql` creates the
 Consumer tables, `0001_predictions.sql` adds predictions, `0002_jev_decisions.sql`
 adds JEV columns, `0003_strategy_configs.sql` creates the strategy tables, and
-`0004_strategy_configs_user_fk.sql` adds the user cascade foreign key.
+`0004_strategy_configs_user_fk.sql` adds the user cascade foreign key;
+`0005_prediction_entry_price.sql` adds the prediction entry price and time.
 
 ## Dev and tests
 

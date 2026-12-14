@@ -43,16 +43,24 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ChevronDown } from "lucide-react";
 import { errorMessage } from "@/lib/errors";
 import { runBacktest, type BacktestResult } from "@/lib/backtest";
 import { shortAddress } from "@/lib/format";
 import {
+  FILTER_HINTS,
+  FILTER_IDS,
   FILTER_LABELS,
   MAX_STRATEGY_TOKENS,
   PRESETS,
+  SIGNAL_HINTS,
+  SIGNAL_IDS,
   SIGNAL_LABELS,
   parseStrategyJson,
+  type FilterId,
+  type SignalId,
+  type StrategyConfig,
 } from "@/lib/strategy";
 import type {
   HistoryPoint,
@@ -107,6 +115,8 @@ export function RuleForm({
   onSaveJsonStrategy,
   onDeleteJsonStrategy,
   pending,
+  initialAddress,
+  editingRule,
 }: {
   addresses: WatchAddress[];
   rules?: WatchRule[];
@@ -116,16 +126,25 @@ export function RuleForm({
   onDelete?: (id: string) => void | Promise<void>;
   onPreview?: (input: CreateRuleInput) => Promise<JevDecision>;
   loadHistory?: (address: string) => Promise<HistoryPoint[]>;
-  loadBacktestHistory?: (
-    address: string,
-  ) => Promise<{ points: HistoryPoint[]; reserveUsd: number | null }>;
+  loadBacktestHistory?: (address: string) => Promise<{
+    points: HistoryPoint[];
+    reserveUsd: number | null;
+    poolAgeHours: number | null;
+    recentBuyRatio: number | null;
+  }>;
   savedJsonStrategies?: SavedJsonStrategy[];
   onSaveJsonStrategy?: (input: SaveJsonStrategyInput) => Promise<void>;
   onDeleteJsonStrategy?: (id: string) => void;
   pending: boolean;
+  initialAddress?: string | null;
+  editingRule?: WatchRule | null;
 }) {
   const [selectedAddresses, setSelectedAddresses] = useState<string[]>(
-    addresses[0] ? [addresses[0].address] : [],
+    initialAddress && addresses.some((item) => item.address === initialAddress)
+      ? [initialAddress]
+      : addresses[0]
+        ? [addresses[0].address]
+        : [],
   );
   const address = selectedAddresses[0] ?? "";
   const [metric, setMetric] = useState<RuleMetric>("price");
@@ -152,6 +171,37 @@ export function RuleForm({
   const [backtestError, setBacktestError] = useState<string | null>(null);
   const [savePending, setSavePending] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const parsedConfig: StrategyConfig | null = parsedStrategy.config;
+
+  function updateConfig(patch: Partial<StrategyConfig>) {
+    if (!parsedConfig) {
+      return;
+    }
+    setJsonText(JSON.stringify({ ...parsedConfig, ...patch }, null, 2));
+    setJsonPreset("custom");
+  }
+
+  function toggleSignal(id: SignalId) {
+    if (!parsedConfig) {
+      return;
+    }
+    updateConfig({
+      signals: parsedConfig.signals.includes(id)
+        ? parsedConfig.signals.filter((signal) => signal !== id)
+        : [...parsedConfig.signals, id],
+    });
+  }
+
+  function toggleFilter(id: FilterId) {
+    if (!parsedConfig) {
+      return;
+    }
+    updateConfig({
+      filters: parsedConfig.filters.includes(id)
+        ? parsedConfig.filters.filter((filter) => filter !== id)
+        : [...parsedConfig.filters, id],
+    });
+  }
 
   useEffect(() => {
     setBacktestResults([]);
@@ -182,15 +232,16 @@ export function RuleForm({
             : {
                 points: (await loadHistory?.(address)) ?? [],
                 reserveUsd: null,
+                poolAgeHours: null,
+                recentBuyRatio: null,
               };
           return {
             address,
-            result: runBacktest(
-              address,
-              loaded.points,
-              config,
-              loaded.reserveUsd,
-            ),
+            result: runBacktest(address, loaded.points, config, {
+              reserveUsd: loaded.reserveUsd,
+              poolAgeHours: loaded.poolAgeHours,
+              recentBuyRatio: loaded.recentBuyRatio,
+            }),
           };
         }),
       );
@@ -217,6 +268,18 @@ export function RuleForm({
         : `${selectedLabels.length} tokens selected`;
 
   useEffect(() => {
+    if (editingRule) {
+      startEdit(editingRule);
+      return;
+    }
+    setEditingId(null);
+    if (
+      initialAddress &&
+      addresses.some((item) => item.address === initialAddress)
+    ) {
+      setSelectedAddresses([initialAddress]);
+      return;
+    }
     setSelectedAddresses((previous) => {
       const valid = previous.filter((candidate) =>
         addresses.some((item) => item.address === candidate),
@@ -227,7 +290,7 @@ export function RuleForm({
           ? [addresses[0].address]
           : [];
     });
-  }, [addresses]);
+  }, [addresses, initialAddress, editingRule]);
 
   useEffect(() => {
     setPreview(null);
@@ -273,6 +336,20 @@ export function RuleForm({
     const amount = Number(value);
     if (!Number.isFinite(amount)) {
       setError("Enter a number for the threshold.");
+      return null;
+    }
+    if (
+      (metric === "price" || metric === "liquidity_usd") &&
+      amount <= 0
+    ) {
+      setError("Price and liquidity thresholds must be greater than zero.");
+      return null;
+    }
+    if (
+      metric === "top10_holder_pct" &&
+      (amount < 0.01 || amount > 100)
+    ) {
+      setError("Top-10 holder threshold must be between 0.01% and 100%.");
       return null;
     }
     return {
@@ -600,6 +677,71 @@ export function RuleForm({
 
         <TabsContent value="json" className="mt-3 grid gap-3">
           <div className="grid gap-2">
+            <Label>Modules</Label>
+            <div className="flex flex-wrap gap-1.5">
+              {SIGNAL_IDS.map((signal) => {
+                const active = parsedConfig?.signals.includes(signal) ?? false;
+                return (
+                  <Button
+                    key={signal}
+                    type="button"
+                    size="sm"
+                    variant={active ? "default" : "outline"}
+                    className="h-7 px-2 text-xs"
+                    title={SIGNAL_HINTS[signal]}
+                    aria-pressed={active}
+                    onClick={() => toggleSignal(signal)}
+                    disabled={!parsedConfig}
+                  >
+                    {SIGNAL_LABELS[signal]}
+                  </Button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted-foreground">Combine buys</span>
+              <ToggleGroup
+                type="single"
+                value={parsedConfig?.combineMode ?? "AND"}
+                onValueChange={(value) => {
+                  if (value === "AND" || value === "OR") {
+                    updateConfig({ combineMode: value });
+                  }
+                }}
+                variant="outline"
+                size="sm"
+                disabled={!parsedConfig}
+              >
+                <ToggleGroupItem value="AND" className="h-7 px-3 text-xs">
+                  AND
+                </ToggleGroupItem>
+                <ToggleGroupItem value="OR" className="h-7 px-3 text-xs">
+                  OR
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {FILTER_IDS.map((filter) => {
+                const active = parsedConfig?.filters.includes(filter) ?? false;
+                return (
+                  <Button
+                    key={filter}
+                    type="button"
+                    size="sm"
+                    variant={active ? "secondary" : "outline"}
+                    className="h-7 px-2 text-xs"
+                    title={FILTER_HINTS[filter]}
+                    aria-pressed={active}
+                    onClick={() => toggleFilter(filter)}
+                    disabled={!parsedConfig}
+                  >
+                    {FILTER_LABELS[filter]}
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="grid gap-2">
             <Label htmlFor="strategy-preset">Preset</Label>
             <Select
               value={jsonPreset}
@@ -702,7 +844,8 @@ export function RuleForm({
                 <TableHeader>
                   <TableRow>
                     <TableHead>Token</TableHead>
-                    <TableHead>Net</TableHead>
+                    <TableHead>Raw</TableHead>
+                    <TableHead>Adj.</TableHead>
                     <TableHead>Win</TableHead>
                     <TableHead>Trades</TableHead>
                     <TableHead>Drawdown</TableHead>
@@ -713,6 +856,16 @@ export function RuleForm({
                     <TableRow key={address}>
                       <TableCell>
                         <TokenDisplay address={address} meta={meta[address]} />
+                      </TableCell>
+                      <TableCell
+                        className={
+                          result.rawReturnPct >= 0
+                            ? "text-emerald-500"
+                            : "text-destructive"
+                        }
+                      >
+                        {result.rawReturnPct >= 0 ? "+" : ""}
+                        {result.rawReturnPct.toFixed(2)}%
                       </TableCell>
                       <TableCell
                         className={

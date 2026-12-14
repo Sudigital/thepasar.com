@@ -3,6 +3,8 @@ import type {
   SaveJsonStrategyInput,
 } from "@/lib/saved-strategies";
 import type {
+  ChartBrief,
+  ChartBriefInput,
   HistoryResponse,
   JevDecision,
   Prediction,
@@ -165,6 +167,12 @@ export const api = {
 
   recommendations: (token: string | null) => request<Recommendations>("/v1/recommendations", token),
 
+  chartBrief: (token: string | null, input: ChartBriefInput) =>
+    request<ChartBrief>("/v1/chart-brief", token, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
   predictions: (token: string | null) =>
     request<{ predictions: Prediction[] }>("/v1/predictions", token),
 
@@ -183,6 +191,7 @@ export const api = {
       address: string;
       direction: PredictionDirection;
       targetPrice: number;
+      entryPrice?: number;
       horizonHours: number;
       note?: string;
     },
@@ -190,6 +199,11 @@ export const api = {
     request<{ prediction: Prediction }>("/v1/predictions", token, {
       method: "POST",
       body: JSON.stringify(input),
+    }),
+
+  deletePrediction: (token: string | null, id: string) =>
+    request<{ ok: true }>(`/v1/predictions/${id}`, token, {
+      method: "DELETE",
     }),
 
   telegramLink: (token: string | null) =>

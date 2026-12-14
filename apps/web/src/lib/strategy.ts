@@ -1,19 +1,32 @@
 export const SIGNAL_IDS = [
   "ema_cross",
+  "triple_ema",
   "macd_hist",
   "rsi_reversion",
+  "stoch_rsi",
   "bb_breakout",
+  "bb_bounce",
   "vwap_reclaim",
+  "mfi_flow",
+  "psar_flip",
 ] as const;
 
 export const FILTER_IDS = [
   "min_liquidity",
+  "pool_age",
+  "adx_trend",
   "volume_spike",
   "buy_pressure",
   "atr_stop",
 ] as const;
 
 export const MAX_STRATEGY_TOKENS = 6;
+export const MIN_RESERVE_USD = 50_000;
+export const MIN_POOL_AGE_HOURS = 24;
+export const MIN_ADX = 25;
+export const MIN_BUY_RATIO = 0.55;
+export const VOLUME_SPIKE_MULTIPLE = 1.5;
+export const ATR_STOP_MULTIPLE = 2;
 
 export type SignalId = (typeof SIGNAL_IDS)[number];
 export type FilterId = (typeof FILTER_IDS)[number];
@@ -27,39 +40,80 @@ export interface StrategyConfig {
 }
 
 export const SIGNAL_LABELS: Record<SignalId, string> = {
-  ema_cross: "EMA 9/21 cross",
+  ema_cross: "EMA 12/26 cross",
+  triple_ema: "Triple EMA ribbon",
   macd_hist: "MACD histogram",
   rsi_reversion: "RSI reversion",
+  stoch_rsi: "Stoch RSI cross",
   bb_breakout: "Bollinger breakout",
+  bb_bounce: "Bollinger bounce",
   vwap_reclaim: "VWAP reclaim",
+  mfi_flow: "MFI flow",
+  psar_flip: "Parabolic SAR flip",
 };
 
 export const FILTER_LABELS: Record<FilterId, string> = {
   min_liquidity: "Min liquidity",
+  pool_age: "Pool age",
+  adx_trend: "ADX trend",
   volume_spike: "Volume spike",
   buy_pressure: "Buy pressure",
-  atr_stop: "ATR stop",
+  atr_stop: "ATR trailing stop",
+};
+
+export const SIGNAL_HINTS: Record<SignalId, string> = {
+  ema_cross: "Buy when EMA(12) > EMA(26); sell when it flips below.",
+  triple_ema: "Buy when EMA(8) > EMA(21) > EMA(55); sell when EMA(8) < EMA(21).",
+  macd_hist: "Buy when the MACD histogram is positive; sell when negative.",
+  rsi_reversion: "Buy RSI(14) < 30; sell RSI(14) > 70.",
+  stoch_rsi: "Buy a %K/%D cross under 20; sell a cross above 80.",
+  bb_breakout: "Buy a close above the upper Bollinger band; sell below the middle.",
+  bb_bounce: "Buy a reclaim of the lower band; sell at the upper band.",
+  vwap_reclaim: "Buy above cumulative VWAP; sell below it.",
+  mfi_flow: "Buy MFI(14) < 25; sell MFI(14) > 80.",
+  psar_flip: "Buy when Parabolic SAR is below the low; sell when above the high.",
+};
+
+export const FILTER_HINTS: Record<FilterId, string> = {
+  min_liquidity: "Pool reserve must clear the minimum (default $50,000).",
+  pool_age: "Pool must be at least 24 hours old.",
+  adx_trend: "ADX(14) must be above 25.",
+  volume_spike: "Candle volume must exceed 1.5x the 20-candle average.",
+  buy_pressure: "24h buys must be at least 55% of trades.",
+  atr_stop: "Exit when the close drops 2 ATR below the trailing peak.",
 };
 
 export const PRESETS: StrategyConfig[] = [
   {
-    name: "Memecoin Momentum Sniper",
-    signals: ["ema_cross", "vwap_reclaim"],
+    name: "Parabolic Memecoin Rider",
+    signals: ["triple_ema", "psar_flip"],
     combineMode: "AND",
-    filters: ["min_liquidity", "volume_spike", "atr_stop"],
-    minReserveUsd: 50_000,
+    filters: ["min_liquidity", "pool_age", "atr_stop"],
+    minReserveUsd: MIN_RESERVE_USD,
   },
   {
-    name: "Dip Buyer / Mean Reversion",
-    signals: ["rsi_reversion", "bb_breakout"],
-    combineMode: "OR",
+    name: "Intraday DEX Scalper",
+    signals: ["vwap_reclaim", "stoch_rsi"],
+    combineMode: "AND",
+    filters: ["volume_spike", "buy_pressure"],
+  },
+  {
+    name: "Volatility Squeeze Hunter",
+    signals: ["bb_breakout", "macd_hist"],
+    combineMode: "AND",
+    filters: ["adx_trend", "volume_spike"],
+  },
+  {
+    name: "Smart-Money Dip Buyer",
+    signals: ["rsi_reversion", "mfi_flow"],
+    combineMode: "AND",
     filters: ["min_liquidity", "buy_pressure"],
-    minReserveUsd: 50_000,
+    minReserveUsd: MIN_RESERVE_USD,
   },
   {
-    name: "Trend + Momentum Confirmation",
-    signals: ["ema_cross", "macd_hist"],
-    combineMode: "AND",
+    name: "Tokenized Stock Mean Reverter",
+    signals: ["bb_bounce", "rsi_reversion"],
+    combineMode: "OR",
     filters: ["atr_stop"],
   },
 ];

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildChartData,
   chartExtent,
+  clipPredictionLine,
   cursorPoint,
   prepareSeries,
   truncateText,
@@ -136,6 +137,74 @@ describe("chartExtent", () => {
 
   it("returns null without points", () => {
     expect(chartExtent([])).toBeNull();
+  });
+});
+
+describe("clipPredictionLine", () => {
+  it("clips an upward segment to the extent bounds", () => {
+    const samples = clipPredictionLine({
+      startTime: 0,
+      endTime: 100,
+      startPct: -20,
+      endPct: 40,
+      min: 0,
+      max: 10,
+    });
+
+    expect(samples.length).toBeGreaterThan(1);
+    for (const sample of samples) {
+      expect(sample.pct).toBeGreaterThanOrEqual(-1e-9);
+      expect(sample.pct).toBeLessThanOrEqual(10 + 1e-9);
+    }
+    expect(samples[0].pct).toBeCloseTo(0);
+    expect(samples.at(-1)?.pct).toBeCloseTo(10);
+    expect(samples[0].time).toBeCloseTo(100 / 3);
+    expect(samples.at(-1)?.time).toBeCloseTo(50);
+  });
+
+  it("clips a downward segment to the extent bounds", () => {
+    const samples = clipPredictionLine({
+      startTime: 0,
+      endTime: 100,
+      startPct: 40,
+      endPct: -20,
+      min: 0,
+      max: 10,
+    });
+
+    expect(samples.length).toBeGreaterThan(1);
+    for (const sample of samples) {
+      expect(sample.pct).toBeGreaterThanOrEqual(-1e-9);
+      expect(sample.pct).toBeLessThanOrEqual(10 + 1e-9);
+    }
+    expect(samples[0].pct).toBeCloseTo(10);
+    expect(samples.at(-1)?.pct).toBeCloseTo(0);
+    expect(samples[0].time).toBeCloseTo(50);
+    expect(samples.at(-1)?.time).toBeCloseTo(200 / 3);
+  });
+
+  it("drops segments outside the extent and keeps flat in-range segments", () => {
+    expect(
+      clipPredictionLine({
+        startTime: 0,
+        endTime: 100,
+        startPct: 20,
+        endPct: 30,
+        min: 0,
+        max: 10,
+      }),
+    ).toEqual([]);
+
+    const flat = clipPredictionLine({
+      startTime: 0,
+      endTime: 100,
+      startPct: 5,
+      endPct: 5,
+      min: 0,
+      max: 10,
+    });
+    expect(flat.length).toBeGreaterThan(1);
+    expect(flat.every((sample) => sample.pct === 5)).toBe(true);
   });
 });
 

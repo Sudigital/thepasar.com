@@ -1,9 +1,30 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState, type ComponentProps } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PriceChart } from "@/components/price-chart";
-import type { SavedJsonStrategy } from "@/lib/saved-strategies";
-import type { HistorySeries, WatchRule } from "@/lib/types";
+import type { ForecastModelId } from "@/lib/prediction";
+import type {
+  ChartBriefInput,
+  HistorySeries,
+  Prediction,
+  WatchRule,
+} from "@/lib/types";
+
+const FORECAST_PROPS = {
+  forecastOn: true,
+  forecastModel: "monte_carlo_gbm" as const,
+  forecastHorizon: 12,
+  onForecastOnChange: vi.fn(),
+  onForecastModelChange: vi.fn(),
+  onForecastHorizonChange: vi.fn(),
+};
+
+function TestPriceChart(
+  props: Omit<ComponentProps<typeof PriceChart>, keyof typeof FORECAST_PROPS>,
+) {
+  return <PriceChart {...FORECAST_PROPS} {...props} />;
+}
 
 const SERIES: HistorySeries[] = [
   {
@@ -25,10 +46,179 @@ const SERIES: HistorySeries[] = [
 ];
 
 describe("PriceChart", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("uses the stable token color map in the bottom legend", () => {
+    render(
+      <div style={{ height: 400 }}>
+        <TestPriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          colors={{ a: 3, b: 0 }}
+        />
+      </div>,
+    );
+
+    const bonk = screen.getByRole("checkbox", { name: /toggle BONK/i });
+    const wif = screen.getByRole("checkbox", { name: /toggle WIF/i });
+    expect(bonk.style.backgroundColor).toBe("var(--chart-4)");
+    expect(wif.style.backgroundColor).toBe("var(--chart-1)");
+  });
+
+  it("opens the forecast explanation when the model changes", async () => {
+    function ControlledChart() {
+      const [model, setModel] =
+        useState<ForecastModelId>("monte_carlo_gbm");
+      return (
+        <PriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          forecastOn
+          forecastModel={model}
+          forecastHorizon={12}
+          onForecastOnChange={vi.fn()}
+          onForecastModelChange={setModel}
+          onForecastHorizonChange={vi.fn()}
+        />
+      );
+    }
+
+    render(
+      <div style={{ height: 400 }}>
+        <ControlledChart />
+      </div>,
+    );
+
+    const trigger = screen.getByRole("button", {
+      name: /forecast settings/i,
+    });
+    fireEvent.pointerDown(trigger);
+    fireEvent.click(trigger);
+    fireEvent.click(
+      await screen.findByRole("menuitemradio", {
+        name: /ATR volatility cone/i,
+      }),
+    );
+
+    expect(
+      await screen.findByText("Forecast and prediction guide"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/ATR volatility cone/)).toBeInTheDocument();
+  });
+
+  it("draws forecast lines and prediction entry/outcome markers", () => {
+    const now = Math.floor(Date.now() / 1_000);
+    const points = Array.from({ length: 100 }, (_, index) => ({
+      time: now - (99 - index) * 3_600,
+      close: 100 + Math.sin(index / 6) * 2 + index * 0.1,
+      open: 100 + Math.sin(index / 6) * 2 + index * 0.1,
+      high: 101 + Math.sin(index / 6) * 2 + index * 0.1,
+      low: 99 + Math.sin(index / 6) * 2 + index * 0.1,
+      volume: 1_000 + index,
+    }));
+    const longSeries: HistorySeries[] = [
+      { address: "a", pool: "pool-a", points },
+    ];
+    const entry = points[50];
+    const prediction: Prediction = {
+      id: "prediction-1",
+      address: "a",
+      direction: "up",
+      targetPrice: entry.close * 1.01,
+      entryPrice: entry.close,
+      entryAt: new Date(entry.time * 1_000).toISOString(),
+      horizonHours: 24,
+      note: null,
+      createdAt: new Date(entry.time * 1_000).toISOString(),
+    };
+    const offRange = points[70];
+    const farPrediction: Prediction = {
+      id: "prediction-2",
+      address: "a",
+      direction: "up",
+      targetPrice: offRange.close * 2,
+      entryPrice: offRange.close,
+      entryAt: new Date(offRange.time * 1_000).toISOString(),
+      horizonHours: 24,
+      note: null,
+      createdAt: new Date(offRange.time * 1_000).toISOString(),
+    };
+    const { container } = render(
+      <div style={{ height: 500 }}>
+        <TestPriceChart
+          series={longSeries}
+          labels={{ a: "BONK" }}
+          timeframe="1h"
+          onTimeframeChange={vi.fn()}
+          predictions={[prediction, farPrediction]}
+        />
+      </div>,
+    );
+
+    expect(screen.getByRole("button", { name: /forecast settings/i })).toBeInTheDocument();
+    expect(container.querySelectorAll(".forecast-median")).toHaveLength(1);
+    expect(container.querySelectorAll(".prediction-entry")).toHaveLength(2);
+    expect(container.querySelectorAll(".prediction-target")).toHaveLength(1);
+    expect(container.querySelectorAll(".prediction-outcome")).toHaveLength(2);
+    expect(
+      container.querySelectorAll('.prediction-outcome circle[fill="none"]'),
+    ).toHaveLength(1);
+    expect(container.querySelectorAll(".prediction-call")).toHaveLength(2);
+  });
+
+  it("draws an off-range Hit call line clipped to the chart", () => {
+    const now = Math.floor(Date.now() / 1_000);
+    const points = Array.from({ length: 100 }, (_, index) => {
+      const close = 100 + Math.sin(index / 6) * 0.5;
+      return {
+        time: now - (99 - index) * 3_600,
+        close,
+        open: close,
+        high: index === 60 ? 160 : close + 0.5,
+        low: close - 0.5,
+        volume: 1,
+      };
+    });
+    const entry = points[50];
+    const prediction: Prediction = {
+      id: "prediction-hit",
+      address: "a",
+      direction: "up",
+      targetPrice: 150,
+      entryPrice: entry.close,
+      entryAt: new Date(entry.time * 1_000).toISOString(),
+      horizonHours: 24,
+      note: null,
+      createdAt: new Date(entry.time * 1_000).toISOString(),
+    };
+    const { container } = render(
+      <div style={{ height: 500 }}>
+        <TestPriceChart
+          series={[{ address: "a", pool: "pool-a", points }]}
+          labels={{ a: "BONK" }}
+          timeframe="1h"
+          onTimeframeChange={vi.fn()}
+          predictions={[prediction]}
+        />
+      </div>,
+    );
+
+    expect(container.querySelectorAll(".prediction-call")).toHaveLength(1);
+    expect(
+      container.querySelector(".prediction-call path")?.getAttribute("d") ?? "",
+    ).toMatch(/L/);
+  });
+
   it("overlays one line per token with a legend", () => {
     const { container } = render(
       <div style={{ height: 400 }}>
-        <PriceChart
+        <TestPriceChart
           series={SERIES}
           labels={{ a: "BONK", b: "WIF" }}
           timeframe="5m"
@@ -50,11 +240,237 @@ describe("PriceChart", () => {
     expect(screen.getAllByText(/Data by Coingecko API/i)).toHaveLength(1);
   });
 
+  it("reserves sidebar space when chart details are open", () => {
+    const { container } = render(
+      <div style={{ height: 400 }}>
+        <TestPriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          infoOpen
+        />
+      </div>,
+    );
+
+    expect(
+      container.querySelector('[class*="sm:mr-[28rem]"]'),
+    ).not.toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /^Close$/i }),
+    ).toBeNull();
+  });
+
+  it("keeps prediction status Hit when the chart timeframe window changes", async () => {
+    const now = Math.floor(Date.now() / 1_000);
+    const created = now - 3 * 86_400;
+    const prediction: Prediction = {
+      id: "prediction-old-hit",
+      address: "a",
+      direction: "up",
+      targetPrice: 110,
+      entryPrice: 100,
+      entryAt: new Date(created * 1_000).toISOString(),
+      horizonHours: 168,
+      note: null,
+      createdAt: new Date(created * 1_000).toISOString(),
+    };
+    const predictionHistory: HistorySeries[] = [
+      {
+        address: "a",
+        pool: "pool-a",
+        points: [
+          {
+            time: created + 3_600,
+            close: 103,
+            open: 102,
+            high: 112,
+            low: 101,
+            volume: 1,
+          },
+          {
+            time: now - 3_600,
+            close: 105,
+            open: 105,
+            high: 106,
+            low: 104,
+            volume: 1,
+          },
+        ],
+      },
+    ];
+    const chartWindow = (start: number): HistorySeries[] => [
+      {
+        address: "a",
+        pool: "pool-a",
+        points: [
+          {
+            time: start,
+            close: 105,
+            open: 105,
+            high: 106,
+            low: 104,
+            volume: 1,
+          },
+          {
+            time: now,
+            close: 105,
+            open: 105,
+            high: 106,
+            low: 104,
+            volume: 1,
+          },
+        ],
+      },
+    ];
+    const inputs: ChartBriefInput[] = [];
+    const loadBrief = vi.fn(async (input: ChartBriefInput) => {
+      inputs.push(input);
+      return { source: "local" as const, generatedAt: 1, messages: [] };
+    });
+    const props = {
+      labels: { a: "BONK" },
+      onTimeframeChange: vi.fn(),
+      predictions: [prediction],
+      predictionHistory,
+      infoOpen: true,
+      loadBrief,
+    };
+    const { rerender } = render(
+      <div style={{ height: 400 }}>
+        <TestPriceChart
+          {...props}
+          series={chartWindow(now - 5 * 3_600)}
+          timeframe="5m"
+        />
+      </div>,
+    );
+
+    await waitFor(() => expect(inputs.length).toBeGreaterThan(0));
+    expect(inputs.at(-1)?.tokens[0].prediction?.status).toBe("Hit");
+
+    rerender(
+      <div style={{ height: 400 }}>
+        <TestPriceChart
+          {...props}
+          series={chartWindow(now - 48 * 3_600)}
+          timeframe="1d"
+        />
+      </div>,
+    );
+
+    await waitFor(() => expect(inputs.length).toBeGreaterThan(1));
+    expect(inputs.at(-1)?.tokens[0].prediction?.status).toBe("Hit");
+  });
+
+  it("does not load the brief while details are closed", async () => {
+    const loadBrief = vi
+      .fn()
+      .mockResolvedValue({ source: "ai", generatedAt: 1, messages: [] });
+    render(
+      <div style={{ height: 400 }}>
+        <TestPriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          infoOpen={false}
+          onInfoOpenChange={vi.fn()}
+          loadBrief={loadBrief}
+        />
+      </div>,
+    );
+
+    await Promise.resolve();
+    expect(loadBrief).not.toHaveBeenCalled();
+  });
+
+  it("loads the AI chat brief when details are open", async () => {
+    const loadBrief = vi.fn().mockResolvedValue({
+      source: "ai",
+      generatedAt: 1,
+      messages: [
+        {
+          id: "brief-1",
+          role: "assistant",
+          stance: "watch",
+          tokenAddress: "a",
+          title: "BONK chart brief",
+          body: "Evidence line",
+          actions: [],
+        },
+      ],
+    });
+    render(
+      <div style={{ height: 400 }}>
+        <TestPriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          infoOpen
+          onInfoOpenChange={vi.fn()}
+          loadBrief={loadBrief}
+        />
+      </div>,
+    );
+
+    expect(await screen.findByText("BONK chart brief")).toBeInTheDocument();
+    expect(screen.getByText("AI chart chat")).toBeInTheDocument();
+    expect(loadBrief).toHaveBeenCalled();
+  });
+
+  it("falls back to the local brief when the brief request fails", async () => {
+    const loadBrief = vi.fn().mockRejectedValue(new Error("offline"));
+    render(
+      <div style={{ height: 400 }}>
+        <TestPriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          infoOpen
+          onInfoOpenChange={vi.fn()}
+          loadBrief={loadBrief}
+        />
+      </div>,
+    );
+
+    expect(await screen.findByText("Local chart summary")).toBeInTheDocument();
+    expect(screen.getByText("Local")).toBeInTheDocument();
+  });
+
+  it("closes the chart brief from the chat header on narrow screens", async () => {
+    const onInfoOpenChange = vi.fn();
+    render(
+      <div style={{ height: 400 }}>
+        <TestPriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          infoOpen
+          onInfoOpenChange={onInfoOpenChange}
+        />
+      </div>,
+    );
+
+    const close = screen.getByRole("button", { name: "Close chart brief" });
+    expect(close.className).toContain("sm:hidden");
+    expect(close.parentElement?.className).toContain("flex-wrap");
+    expect(close.parentElement?.parentElement?.className).toContain(
+      "flex-wrap",
+    );
+    expect(screen.getByText("Mode").className).toContain("hidden");
+    fireEvent.click(close);
+    expect(onInfoOpenChange).toHaveBeenCalledWith(false);
+  });
+
   it("opens chart details from an overlay control", () => {
     const onInfoOpenChange = vi.fn();
     render(
       <div style={{ height: 400 }}>
-        <PriceChart
+        <TestPriceChart
           series={SERIES}
           labels={{ a: "BONK", b: "WIF" }}
           timeframe="5m"
@@ -74,7 +490,7 @@ describe("PriceChart", () => {
   it("shows a skeleton while chart data loads", () => {
     render(
       <div style={{ height: 400 }}>
-        <PriceChart
+        <TestPriceChart
           series={[]}
           labels={{}}
           timeframe="5m"
@@ -93,7 +509,7 @@ describe("PriceChart", () => {
   it("keeps the chart visible with a small refresh indicator", () => {
     render(
       <div style={{ height: 400 }}>
-        <PriceChart
+        <TestPriceChart
           series={SERIES}
           labels={{ a: "BONK", b: "WIF" }}
           timeframe="5m"
@@ -108,7 +524,7 @@ describe("PriceChart", () => {
     expect(document.querySelector('[data-slot="skeleton"]')).toBeNull();
   });
 
-  it("adds the strategy as a light band over the watchlist lines", () => {
+  it("adds the strategy as dashed edge lines without an area fill", () => {
     const rule: WatchRule = {
       id: "rule-1",
       address: "a",
@@ -121,7 +537,7 @@ describe("PriceChart", () => {
     };
     const { container } = render(
       <div style={{ height: 400 }}>
-        <PriceChart
+        <TestPriceChart
           series={SERIES}
           labels={{ a: "BONK", b: "WIF" }}
           timeframe="5m"
@@ -132,118 +548,19 @@ describe("PriceChart", () => {
     );
 
     expect(screen.getByRole("img")).toBeInTheDocument();
-    expect(container.querySelectorAll(".recharts-area-area").length).toBeGreaterThan(
-      0,
-    );
+    expect(container.querySelectorAll(".recharts-area-area")).toHaveLength(0);
+    expect(
+      container.querySelectorAll(".recharts-line-curve").length,
+    ).toBeGreaterThan(2);
     expect(
       screen.queryByRole("checkbox", { name: /toggle strategy band/i }),
     ).not.toBeInTheDocument();
   });
 
-  it("names a saved strategy token that is not in the chart data", () => {
-    const saved: SavedJsonStrategy = {
-      id: "saved-1",
-      name: "Saved strategy",
-      addresses: ["missing"],
-      config: {
-        name: "Saved strategy",
-        signals: ["ema_cross"],
-        combineMode: "AND",
-        filters: [],
-      },
-      intervalSecs: 300,
-      telegramEnabled: true,
-      results: [],
-      createdAt: "2026-12-13T00:00:00.000Z",
-    };
-    render(
-      <div style={{ height: 400 }}>
-        <PriceChart
-          series={SERIES}
-          labels={{ a: "BONK", b: "WIF" }}
-          timeframe="5m"
-          onTimeframeChange={vi.fn()}
-          jsonStrategies={[saved]}
-          infoOpen
-          onInfoOpenChange={vi.fn()}
-        />
-      </div>,
-    );
-
-    expect(
-      screen.getAllByText(/Saved JSON strategy on 1 token not in the chart data/i),
-    ).toHaveLength(1);
-  });
-
-  it("shows the saved strategy notice in details without chart data", () => {
-    const saved: SavedJsonStrategy = {
-      id: "saved-1",
-      name: "Saved strategy",
-      addresses: ["missing"],
-      config: {
-        name: "Saved strategy",
-        signals: ["ema_cross"],
-        combineMode: "AND",
-        filters: [],
-      },
-      intervalSecs: 300,
-      telegramEnabled: true,
-      results: [],
-      createdAt: "2026-12-13T00:00:00.000Z",
-    };
-    render(
-      <div style={{ height: 400 }}>
-        <PriceChart
-          series={[]}
-          labels={{}}
-          timeframe="5m"
-          onTimeframeChange={vi.fn()}
-          jsonStrategies={[saved]}
-          infoOpen
-          onInfoOpenChange={vi.fn()}
-        />
-      </div>,
-    );
-
-    expect(
-      screen.getByText(/Saved JSON strategy on 1 token not in the chart data/i),
-    ).toBeInTheDocument();
-  });
-
-  it("labels a non-price strategy band with its metric", () => {
-    const rule: WatchRule = {
-      id: "rule-liquidity",
-      address: "a",
-      conditions: { metric: "liquidity_usd", operator: "lt", value: 50_000 },
-      intervalSecs: 300,
-      telegramEnabled: true,
-      active: true,
-      monitorId: "monitor-1",
-      createdAt: "2026-12-13T00:00:00.000Z",
-    };
-    render(
-      <div style={{ height: 400 }}>
-        <PriceChart
-          series={SERIES}
-          labels={{ a: "BONK", b: "WIF" }}
-          timeframe="5m"
-          onTimeframeChange={vi.fn()}
-          strategies={[rule]}
-          infoOpen
-          onInfoOpenChange={vi.fn()}
-        />
-      </div>,
-    );
-
-    expect(
-      screen.getByText(/liquidity drops below 50000/),
-    ).toBeInTheDocument();
-  });
-
   it("keeps the legend available after hiding the last token", () => {
     render(
       <div style={{ height: 400 }}>
-        <PriceChart
+        <TestPriceChart
           series={[SERIES[0]]}
           labels={{ a: "BONK" }}
           timeframe="5m"
@@ -263,7 +580,7 @@ describe("PriceChart", () => {
   it("hides a line when its legend checkbox is turned off", () => {
     const { container } = render(
       <div style={{ height: 400 }}>
-        <PriceChart
+        <TestPriceChart
           series={SERIES}
           labels={{ a: "BONK", b: "WIF" }}
           timeframe="5m"
@@ -279,7 +596,7 @@ describe("PriceChart", () => {
   it("shows an empty state without series", () => {
     render(
       <div style={{ height: 400 }}>
-        <PriceChart
+        <TestPriceChart
           series={[]}
           labels={{}}
           timeframe="1h"
@@ -295,7 +612,7 @@ describe("PriceChart", () => {
     const onSelectToken = vi.fn();
     render(
       <div style={{ height: 400 }}>
-        <PriceChart
+        <TestPriceChart
           series={SERIES}
           labels={{ a: "BONK", b: "WIF" }}
           timeframe="5m"

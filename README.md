@@ -3,7 +3,9 @@
 Long Tail hackathon submission. Two products on one monorepo and one Rust API.
 
 - **Pasar Watch** (Consumer) - `apps/web`: Privy sign-in, Solana token scan, a
-  multi-address watchlist, watch rules, saved JSON strategies with backtests, signals, and Telegram delivery.
+  multi-address watchlist, watch rules, saved JSON strategies with backtests,
+  token-scoped Strategy/Prediction tabs in the insight dialog, signals, and
+  Telegram delivery.
 - **Pasar Scan** (Seeker) - `apps/mobile`: native Android scan, safety card, and
   an on-chain memo seal through the Mobile Wallet Adapter.
 
@@ -32,7 +34,8 @@ Long Tail hackathon submission. Two products on one monorepo and one Rust API.
 - `POST /v1/history` - OHLCV closes for up to 6 mints (deepest pool per mint, Privy bearer)
 - `GET /v1/tokens/:address/insights` - one token's market, safety, holders, pools, top traders, trades, tokenized-stock identity, and news (Privy bearer; `timeframe` query)
 - `GET|POST /v1/strategy-configs`, `DELETE /v1/strategy-configs/:id`
-- `GET|POST /v1/predictions`, `POST /v1/decisions`
+- `POST /v1/chart-brief` - AI/JEV chat brief from the visible-token snapshot
+- `GET|POST /v1/predictions`, `DELETE /v1/predictions/:id`, `POST /v1/decisions`
 - `GET|POST /v1/rules`, `PUT|DELETE /v1/rules/:id`
 - `POST /v1/evaluate`, `POST /v1/price/evaluate`
 - `POST /v1/monitors`, `GET|DELETE /v1/monitors/:id` (internal secret)
@@ -53,6 +56,40 @@ The response carries a per-section `errors` map and a `receipts` map naming the
 CoinGecko endpoint and fetch time behind each block; the watch chart's token
 dialog renders it in five tabs. Every surface shows "Data by Coingecko API";
 verdicts and scores are ThePasar's.
+
+## Strategy and forecast
+
+Pasar Watch ships a composable strategy catalog: ten signal modules
+(`ema_cross`, `triple_ema`, `macd_hist`, `rsi_reversion`, `stoch_rsi`,
+`bb_breakout`, `bb_bounce`, `vwap_reclaim`, `mfi_flow`, `psar_flip`) and six
+guardrail filters (`min_liquidity`, `pool_age`, `adx_trend`, `volume_spike`,
+`buy_pressure`, `atr_stop`). The browser backtest and the Rust live monitor use
+the same source semantics. The backtest reports raw return and a
+liquidity-adjusted return after reserve-based slippage and 0.2% fees.
+
+The watch chart draws four transparent forecasts for every visible token:
+
+- **Monte Carlo GBM** - 500 seeded paths from the last 100 log returns; P10,
+  P50, and P90.
+- **ATR volatility cone** - the EMA(12) slope projected forward and widened by
+  1.5 ATR(14) per square-root step.
+- **Markov regime** - up, flat, and down states from half-standard-deviation
+  moves, with a smoothed transition matrix for next-candle odds.
+- **OU mean reversion** - an AR(1) pull back to the 20-candle mean with an
+  Ornstein-Uhlenbeck variance band.
+
+Token tabs and the AI chat share one deterministic signal: 35% strategy
+backtest quality, 30% forecast direction/odds, 20% JEV confidence, and 15%
+price momentum. Buy needs two aligned drivers (one in Aggressive mode) and a
+score of at least 70 in Conservative, 60 in Balanced, or 50 in Aggressive; any
+bearish driver blocks Buy. Below the mode's watch floor (45, 40, 35) or two
+bearish drivers is Avoid; otherwise Watch.
+The P50 forecast is the dotted line; P10 and P90 are the dashed cone. Manual
+predictions show as a token-colored entry circle, a dashed target segment across
+their horizon, and an outcome circle: filled for Hit, hollow for Missed, ring
+for Open, which marks the live position while the call is still active. Forecasts run client-side from the same closed CoinGecko candles, are
+seeded per token/candle/model, and are never persisted (ADR 0006). Open "What
+this means" in the Forecast menu for the in-app explanation.
 
 ## How Solana is used
 

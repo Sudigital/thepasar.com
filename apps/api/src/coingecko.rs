@@ -22,6 +22,16 @@ const CACHE_LIMIT: usize = 256;
 struct CachedPool {
     pool: String,
     reserve: f64,
+    created_at: Option<u64>,
+    recent_buy_ratio: Option<f64>,
+}
+
+#[derive(Clone)]
+struct PoolPick {
+    pool: String,
+    reserve: f64,
+    created_at: Option<u64>,
+    recent_buy_ratio: Option<f64>,
 }
 
 thread_local! {
@@ -39,7 +49,7 @@ fn cached_pool(address: &str, now: u64) -> Option<CachedPool> {
     })
 }
 
-fn remember_pool(address: &str, pool: &str, reserve: f64, now: u64) {
+fn remember_pool(address: &str, pick: &PoolPick, now: u64) {
     POOL_CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
         if cache.len() >= CACHE_LIMIT {
@@ -49,8 +59,10 @@ fn remember_pool(address: &str, pool: &str, reserve: f64, now: u64) {
             address.to_owned(),
             (
                 CachedPool {
-                    pool: pool.to_owned(),
-                    reserve,
+                    pool: pick.pool.clone(),
+                    reserve: pick.reserve,
+                    created_at: pick.created_at,
+                    recent_buy_ratio: pick.recent_buy_ratio,
                 },
                 now.saturating_add(CACHE_TTL_SECS),
             ),
@@ -166,16 +178,22 @@ impl PriceClient {
         let info_url = format!("/onchain/networks/solana/tokens/{address}/info");
         let pools_url = format!("/onchain/networks/solana/tokens/{address}/pools?page=1");
         let now = now_unix();
-        let (pool, reserve) = match cached_pool(&address, now) {
-            Some(value) => (value.pool, value.reserve),
+        let pick = match cached_pool(&address, now) {
+            Some(value) => PoolPick {
+                pool: value.pool,
+                reserve: value.reserve,
+                created_at: value.created_at,
+                recent_buy_ratio: value.recent_buy_ratio,
+            },
             None => {
                 let pools = self.fetch_json(&pools_url).await?;
-                let (pool, reserve) = best_pool(&pools)
+                let pick = best_pool(&pools)
                     .ok_or_else(|| Error::RustError(format!("no pools for {address}")))?;
-                remember_pool(&address, &pool, reserve, now);
-                (pool, reserve)
+                remember_pool(&address, &pick, now);
+                pick
             }
         };
+        let pool = pick.pool;
         let meta = match cached_meta(&address, now) {
             Some(meta) => meta,
             None => {
@@ -197,7 +215,11 @@ impl PriceClient {
             .await?;
         let mut history =
             parse_ohlcv(&address, &pool, &body).map_err(|err| Error::RustError(err.to_string()))?;
-        history.reserve_usd = (reserve > 0.0).then_some(reserve);
+        history.reserve_usd = (pick.reserve > 0.0).then_some(pick.reserve);
+        history.pool_age_hours = pick
+            .created_at
+            .map(|created| now.saturating_sub(created) as f64 / 3_600.0);
+        history.recent_buy_ratio = pick.recent_buy_ratio;
         history.name = meta.name;
         history.symbol = meta.symbol;
         history.image = meta.image;
@@ -350,6 +372,64 @@ impl PriceClient {
                 "coingecko": !markets.is_empty(),
             },
             "generatedAt": now_unix(),
+        }))
+    }
+
+    /// Build a chat-style AI brief from the visible chart snapshot.
+    pub async fn fetch_chart_brief(&self, key: &str, snapshot: Value) -> Result<Value> {
+        self.brief_with_ai(key, &snapshot).await
+    }
+
+    async fn brief_with_ai(&self, key: &str, snapshot: &Value) -> Result<Value> {
+        let prompt = format!(
+            "You are Pasar's chart analyst. Write a concise research chat from the snapshot only. \
+             Do not use any digits in title or body. Do not mention prices, percentages, scores, counts, dates, timeframes, or forecast magnitudes; the server appends exact facts. Do not give financial advice or trade instructions. \
+             Return JSON: {{\"messages\":[{{\"stance\":\"buy|watch|review|reduce-risk|no-action\",\
+             \"tokenAddress\":\"<mint or null>\",\"title\":\"<max 80 chars>\",\"body\":\"<max 280 chars>\",\
+             \"actions\":[{{\"kind\":\"add_rule|add_prediction|open_token\"}}]}}]}}. \
+             At most 7 messages. Prefer one overall message then the most important tokens. \
+             tokenAddress must be one of the snapshot addresses or null. Use only these action kinds. \
+             Snapshot: {}",
+            serde_json::to_string(snapshot)?
+        );
+        let body = json!({
+            "model": "gpt-4o-mini",
+            "temperature": 0.25,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": "You write short, evidence-based Solana research chat. You never invent metrics and never instruct trades."},
+                {"role": "user", "content": prompt}
+            ]
+        });
+        let auth = format!("Bearer {key}");
+        let response = self
+            .fetch_external_post(
+                "https://api.openai.com/v1/chat/completions",
+                &[("authorization", auth.as_str())],
+                &body.to_string(),
+            )
+            .await?;
+        let content = response
+            .pointer("/choices/0/message/content")
+            .and_then(Value::as_str)
+            .ok_or_else(|| Error::RustError("OpenAI returned no content".to_owned()))?;
+        let parsed: Value = serde_json::from_str(content)
+            .map_err(|err| Error::RustError(format!("OpenAI JSON: {err}")))?;
+        let messages = normalize_brief_messages(parsed.get("messages"), snapshot);
+        if messages.is_empty() {
+            return Err(Error::RustError(
+                "OpenAI returned no usable messages".to_owned(),
+            ));
+        }
+        if !brief_messages_have_no_digits(&messages) {
+            return Err(Error::RustError(
+                "OpenAI used a digit despite the qualitative-only instruction".to_owned(),
+            ));
+        }
+        Ok(json!({
+            "source": "ai",
+            "generatedAt": now_unix(),
+            "messages": messages,
         }))
     }
 
@@ -540,7 +620,15 @@ fn json_text(value: &Value, key: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn best_pool(pools: &Value) -> Option<(String, f64)> {
+fn numeric(value: Option<&Value>) -> Option<f64> {
+    match value {
+        Some(Value::Number(number)) => number.as_f64(),
+        Some(Value::String(text)) => text.parse().ok(),
+        _ => None,
+    }
+}
+
+fn best_pool(pools: &Value) -> Option<PoolPick> {
     pools
         .get("data")?
         .as_array()?
@@ -548,14 +636,33 @@ fn best_pool(pools: &Value) -> Option<(String, f64)> {
         .filter_map(|pool| {
             let attributes = pool.get("attributes")?;
             let address = attributes.get("address")?.as_str()?;
-            let reserve = match attributes.get("reserve_in_usd") {
-                Some(Value::Number(number)) => number.as_f64().unwrap_or(0.0),
-                Some(Value::String(text)) => text.parse().unwrap_or(0.0),
-                _ => 0.0,
+            let reserve = numeric(attributes.get("reserve_in_usd")).unwrap_or(0.0);
+            let h24 = attributes
+                .get("transactions")
+                .and_then(|value| value.get("h24"));
+            let buys = h24
+                .and_then(|value| value.get("buys"))
+                .and_then(Value::as_u64);
+            let sells = h24
+                .and_then(|value| value.get("sells"))
+                .and_then(Value::as_u64);
+            let recent_buy_ratio = match (buys, sells) {
+                (Some(buys), Some(sells)) if buys + sells > 0 => {
+                    Some(buys as f64 / (buys + sells) as f64)
+                }
+                _ => None,
             };
-            Some((address.to_owned(), reserve))
+            Some(PoolPick {
+                pool: address.to_owned(),
+                reserve,
+                created_at: attributes
+                    .get("pool_created_at")
+                    .and_then(Value::as_str)
+                    .and_then(thepasar_core::parse_iso8601),
+                recent_buy_ratio,
+            })
         })
-        .max_by(|left, right| left.1.total_cmp(&right.1))
+        .max_by(|left, right| left.reserve.total_cmp(&right.reserve))
 }
 
 fn now_unix() -> u64 {
@@ -570,9 +677,183 @@ fn truncate(text: &str, max_chars: usize) -> String {
     truncated
 }
 
+fn brief_messages_have_no_digits(messages: &[Value]) -> bool {
+    messages.iter().all(|message| {
+        ["title", "body"].iter().all(|key| {
+            message
+                .get(*key)
+                .and_then(Value::as_str)
+                .map(|text| !text.chars().any(|character| character.is_numeric()))
+                .unwrap_or(true)
+        })
+    })
+}
+
+fn allowed_addresses(snapshot: &Value) -> Vec<String> {
+    snapshot
+        .get("tokens")
+        .and_then(Value::as_array)
+        .map(|tokens| {
+            tokens
+                .iter()
+                .filter_map(|token| token.get("address").and_then(Value::as_str))
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn brief_text(value: Option<&Value>, max: usize) -> Option<String> {
+    value
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(|text| text.chars().take(max).collect())
+}
+
+fn brief_stance(value: Option<&Value>) -> &'static str {
+    match value.and_then(Value::as_str) {
+        Some("buy") => "buy",
+        Some("watch") => "watch",
+        Some("review") => "review",
+        Some("reduce-risk") => "reduce-risk",
+        _ => "no-action",
+    }
+}
+
+fn brief_actions(value: Option<&Value>, address: Option<&str>) -> Vec<Value> {
+    let mut actions = Vec::new();
+    let Some(address) = address else {
+        return actions;
+    };
+    let Some(items) = value.and_then(Value::as_array) else {
+        return actions;
+    };
+    for item in items {
+        let Some(kind) = item.get("kind").and_then(Value::as_str) else {
+            continue;
+        };
+        let label = match kind {
+            "add_rule" => "Add rule",
+            "add_prediction" => "Add prediction",
+            "open_token" => "Open token",
+            _ => continue,
+        };
+        if actions
+            .iter()
+            .any(|action| action.get("kind").and_then(Value::as_str) == Some(kind))
+        {
+            continue;
+        }
+        actions.push(json!({
+            "kind": kind,
+            "label": label,
+            "address": address,
+        }));
+        if actions.len() >= 3 {
+            break;
+        }
+    }
+    actions
+}
+
+fn normalize_brief_messages(raw: Option<&Value>, snapshot: &Value) -> Vec<Value> {
+    let addresses = allowed_addresses(snapshot);
+    let Some(items) = raw.and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut messages = Vec::new();
+    for (index, item) in items.iter().take(7).enumerate() {
+        let Some(title) = brief_text(item.get("title"), 80) else {
+            continue;
+        };
+        let Some(body) = brief_text(item.get("body"), 280) else {
+            continue;
+        };
+        let address = item
+            .get("tokenAddress")
+            .and_then(Value::as_str)
+            .filter(|address| addresses.iter().any(|candidate| candidate == address))
+            .map(str::to_owned);
+        messages.push(json!({
+            "id": format!("ai-{index}"),
+            "role": "assistant",
+            "stance": brief_stance(item.get("stance")),
+            "tokenAddress": address,
+            "title": title,
+            "body": body,
+            "actions": brief_actions(item.get("actions"), address.as_deref()),
+        }));
+    }
+    messages
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_ai_messages_that_contain_digits() {
+        let invented = json!([{
+            "title": "WIF buy",
+            "body": "Forecast implies a 17.8% increase."
+        }]);
+        assert!(!brief_messages_have_no_digits(invented.as_array().unwrap()));
+        let unicode_digits = json!([{
+            "title": "WIF buy",
+            "body": "Forecast implies a １７％ increase."
+        }]);
+        assert!(!brief_messages_have_no_digits(
+            unicode_digits.as_array().unwrap()
+        ));
+        let supported = json!([{
+            "title": "WIF buy",
+            "body": "Momentum and forecast agree; the signal board carries the exact numbers."
+        }]);
+        assert!(brief_messages_have_no_digits(supported.as_array().unwrap()));
+    }
+
+    #[test]
+    fn ai_brief_drops_actions_when_no_token_address_is_valid() {
+        let snapshot = json!({ "tokens": [{ "address": "mint-a" }] });
+        let overall = json!([{
+            "stance": "review",
+            "tokenAddress": null,
+            "title": "Overall",
+            "body": "Summary",
+            "actions": [{ "kind": "add_rule" }, { "kind": "open_token" }]
+        }]);
+        let messages = normalize_brief_messages(Some(&overall), &snapshot);
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0]["actions"].as_array().expect("actions").len(), 0);
+
+        let token_message = json!([{
+            "stance": "watch",
+            "tokenAddress": "mint-a",
+            "title": "BONK",
+            "body": "Watch closely",
+            "actions": [{ "kind": "open_token" }]
+        }]);
+        let messages = normalize_brief_messages(Some(&token_message), &snapshot);
+        assert_eq!(messages[0]["actions"].as_array().expect("actions").len(), 1);
+    }
+
+    #[test]
+    fn ai_brief_rejects_unknown_addresses_and_actions() {
+        let snapshot = json!({ "tokens": [{ "address": "mint-a" }] });
+        let raw = json!([{
+            "stance": "trade-now",
+            "tokenAddress": "mint-b",
+            "title": "Bad",
+            "body": "Do not use",
+            "actions": [{ "kind": "execute_trade" }]
+        }]);
+        let messages = normalize_brief_messages(Some(&raw), &snapshot);
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0]["stance"], "no-action");
+        assert!(messages[0]["tokenAddress"].is_null());
+        assert_eq!(messages[0]["actions"].as_array().expect("actions").len(), 0);
+    }
 
     #[test]
     fn picks_the_deepest_pool_and_keeps_its_reserve() {
@@ -583,6 +864,26 @@ mod tests {
                 { "attributes": { "address": "missing" } }
             ]
         });
-        assert_eq!(best_pool(&pools), Some(("deep".to_owned(), 50_000.0)));
+        let pick = best_pool(&pools).expect("pick");
+        assert_eq!(pick.pool, "deep");
+        assert_eq!(pick.reserve, 50_000.0);
+        assert_eq!(pick.recent_buy_ratio, None);
+    }
+
+    #[test]
+    fn reads_pool_age_and_buy_pressure() {
+        let pools = json!({
+            "data": [{
+                "attributes": {
+                    "address": "deep",
+                    "reserve_in_usd": "50000",
+                    "pool_created_at": "2026-12-01T00:00:00Z",
+                    "transactions": { "h24": { "buys": 60, "sells": 40 } }
+                }
+            }]
+        });
+        let pick = best_pool(&pools).expect("pick");
+        assert_eq!(pick.created_at, Some(1_796_083_200));
+        assert_eq!(pick.recent_buy_ratio, Some(0.6));
     }
 }
