@@ -36,113 +36,116 @@ struct PoolPick {
     recent_buy_ratio: Option<f64>,
 }
 
+struct BoundedCache<T> {
+    entries: HashMap<String, (T, u64)>,
+}
+
+impl<T> Default for BoundedCache<T> {
+    fn default() -> Self {
+        Self {
+            entries: HashMap::new(),
+        }
+    }
+}
+
+impl<T: Clone> BoundedCache<T> {
+    fn get(&self, key: &str, now: u64) -> Option<T> {
+        self.entries
+            .get(key)
+            .filter(|(_, expires)| *expires > now)
+            .map(|(value, _)| value.clone())
+    }
+
+    fn insert(&mut self, key: String, value: T, expires_at: u64, now: u64) {
+        if self.entries.len() >= CACHE_LIMIT {
+            self.entries.retain(|_, (_, expires)| *expires > now);
+            if self.entries.len() >= CACHE_LIMIT {
+                self.entries.clear();
+            }
+        }
+        self.entries.insert(key, (value, expires_at));
+    }
+
+    #[cfg(test)]
+    fn clear(&mut self) {
+        self.entries.clear();
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.entries.len()
+    }
+}
+
 thread_local! {
-    static POOL_CACHE: RefCell<HashMap<String, (CachedPool, u64)>> = RefCell::new(HashMap::new());
-    static META_CACHE: RefCell<HashMap<String, (TokenMeta, u64)>> = RefCell::new(HashMap::new());
-    static QUOTE_CACHE: RefCell<HashMap<String, (Value, u64)>> = RefCell::new(HashMap::new());
-    static HISTORY_CACHE: RefCell<HashMap<String, (TokenHistory, u64)>> =
-        RefCell::new(HashMap::new());
+    static POOL_CACHE: RefCell<BoundedCache<CachedPool>> = RefCell::new(BoundedCache::default());
+    static META_CACHE: RefCell<BoundedCache<TokenMeta>> = RefCell::new(BoundedCache::default());
+    static QUOTE_CACHE: RefCell<BoundedCache<Value>> = RefCell::new(BoundedCache::default());
+    static HISTORY_CACHE: RefCell<BoundedCache<TokenHistory>> =
+        RefCell::new(BoundedCache::default());
 }
 
 fn cached_history(key: &str, now: u64) -> Option<TokenHistory> {
-    HISTORY_CACHE.with(|cache| {
-        cache
-            .borrow()
-            .get(key)
-            .filter(|(_, expires)| *expires > now)
-            .map(|(history, _)| history.clone())
-    })
+    HISTORY_CACHE.with(|cache| cache.borrow().get(key, now))
 }
 
 fn remember_history(key: &str, history: &TokenHistory, now: u64) {
     HISTORY_CACHE.with(|cache| {
-        let mut cache = cache.borrow_mut();
-        if cache.len() >= CACHE_LIMIT {
-            cache.retain(|_, (_, expires)| *expires > now);
-            if cache.len() >= CACHE_LIMIT {
-                cache.clear();
-            }
-        }
-        cache.insert(
+        cache.borrow_mut().insert(
             key.to_owned(),
-            (history.clone(), now.saturating_add(HISTORY_TTL_SECS)),
+            history.clone(),
+            now.saturating_add(HISTORY_TTL_SECS),
+            now,
         );
     });
 }
 
 fn cached_pool(address: &str, now: u64) -> Option<CachedPool> {
-    POOL_CACHE.with(|cache| {
-        cache
-            .borrow()
-            .get(address)
-            .filter(|(_, expires)| *expires > now)
-            .map(|(value, _)| value.clone())
-    })
+    POOL_CACHE.with(|cache| cache.borrow().get(address, now))
 }
 
 fn remember_pool(address: &str, pick: &PoolPick, now: u64) {
     POOL_CACHE.with(|cache| {
-        let mut cache = cache.borrow_mut();
-        if cache.len() >= CACHE_LIMIT {
-            cache.retain(|_, (_, expires)| *expires > now);
-        }
-        cache.insert(
+        cache.borrow_mut().insert(
             address.to_owned(),
-            (
-                CachedPool {
-                    pool: pick.pool.clone(),
-                    reserve: pick.reserve,
-                    created_at: pick.created_at,
-                    recent_buy_ratio: pick.recent_buy_ratio,
-                },
-                now.saturating_add(CACHE_TTL_SECS),
-            ),
+            CachedPool {
+                pool: pick.pool.clone(),
+                reserve: pick.reserve,
+                created_at: pick.created_at,
+                recent_buy_ratio: pick.recent_buy_ratio,
+            },
+            now.saturating_add(CACHE_TTL_SECS),
+            now,
         );
     });
 }
 
 fn cached_meta(address: &str, now: u64) -> Option<TokenMeta> {
-    META_CACHE.with(|cache| {
-        cache
-            .borrow()
-            .get(address)
-            .filter(|(_, expires)| *expires > now)
-            .map(|(value, _)| value.clone())
-    })
+    META_CACHE.with(|cache| cache.borrow().get(address, now))
 }
 
 fn cached_quote(address: &str, now: u64) -> Option<Value> {
-    QUOTE_CACHE.with(|cache| {
-        cache
-            .borrow()
-            .get(address)
-            .filter(|(_, expires)| *expires > now)
-            .map(|(value, _)| value.clone())
-    })
+    QUOTE_CACHE.with(|cache| cache.borrow().get(address, now))
 }
 
 fn remember_quote(address: &str, value: &Value, now: u64) {
     QUOTE_CACHE.with(|cache| {
-        let mut cache = cache.borrow_mut();
-        if cache.len() >= CACHE_LIMIT {
-            cache.retain(|_, (_, expires)| *expires > now);
-        }
-        cache.insert(
+        cache.borrow_mut().insert(
             address.to_owned(),
-            (value.clone(), now.saturating_add(QUOTE_TTL_SECS)),
+            value.clone(),
+            now.saturating_add(QUOTE_TTL_SECS),
+            now,
         );
     });
 }
 
 fn remember_meta(address: &str, meta: &TokenMeta, now: u64) {
     META_CACHE.with(|cache| {
-        let mut cache = cache.borrow_mut();
-        if cache.len() >= CACHE_LIMIT {
-            cache.retain(|_, (_, expires)| *expires > now);
-        }
-        cache.insert(
+        cache.borrow_mut().insert(
             address.to_owned(),
-            (meta.clone(), now.saturating_add(CACHE_TTL_SECS)),
+            meta.clone(),
+            now.saturating_add(CACHE_TTL_SECS),
+            now,
         );
     });
 }
@@ -986,6 +989,18 @@ mod tests {
         let pick = best_pool(&pools).expect("pick");
         assert_eq!(pick.created_at, Some(1_796_083_200));
         assert_eq!(pick.recent_buy_ratio, Some(0.6));
+    }
+
+    #[test]
+    fn quote_cache_stays_bounded_after_capacity() {
+        QUOTE_CACHE.with(|cache| cache.borrow_mut().clear());
+        for index in 0..CACHE_LIMIT {
+            remember_quote(&format!("mint-{index}"), &json!({}), 1_000);
+        }
+        remember_quote("mint-overflow", &json!({}), 1_000);
+
+        let len = QUOTE_CACHE.with(|cache| cache.borrow().len());
+        assert!(len <= CACHE_LIMIT, "cache grew to {len}");
     }
 
     #[test]

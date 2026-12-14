@@ -90,7 +90,11 @@ import {
 } from "@/lib/prediction";
 import { buildChartBriefToken } from "@/lib/chart-brief";
 import { buildPredictionMarker } from "@/lib/prediction-markers";
-import { SIGNAL_MODE_LABELS, type SignalMode } from "@/lib/token-signal";
+import {
+  SIGNAL_MODE_LABELS,
+  type SignalMode,
+  type SignalResolver,
+} from "@/lib/token-signal";
 import { TIMEFRAMES, TIMEFRAME_CONFIG, type Timeframe } from "@/lib/timeframes";
 import { useChartBrief } from "@/lib/use-chart-brief";
 import type { LivePrice } from "@/lib/use-live-prices";
@@ -179,6 +183,8 @@ function PriceChartComponent({
   onAddPrediction,
   signalMode = "conservative",
   onSignalModeChange = () => {},
+  resolveSignal,
+  readOnly = false,
 }: {
   series: HistorySeries[];
   labels: Record<string, string>;
@@ -209,6 +215,8 @@ function PriceChartComponent({
   onAddPrediction?: (address: string) => void;
   signalMode?: SignalMode;
   onSignalModeChange?: (mode: SignalMode) => void;
+  resolveSignal?: SignalResolver;
+  readOnly?: boolean;
 }) {
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [viewDomain, setViewDomain] = useState<[number, number] | null>(null);
@@ -765,6 +773,7 @@ function PriceChartComponent({
           forecastModel: forecast ? forecastModel : null,
           forecastHorizon,
           signalMode,
+          resolveSignal,
           now: liveTime,
         });
       }),
@@ -782,6 +791,7 @@ function PriceChartComponent({
       forecastModel,
       forecastHorizon,
       signalMode,
+      resolveSignal,
       liveTime,
     ],
   );
@@ -839,13 +849,19 @@ function PriceChartComponent({
       actions: [],
     };
   }, [signalInput, signalMode]);
-  const briefMessages = useMemo(
-    () => [
+  const briefMessages = useMemo(() => {
+    const messages = [
       ...(brief?.messages ?? []),
       ...(signalBoard ? [signalBoard] : []),
-    ],
-    [brief, signalBoard],
-  );
+    ];
+    if (!readOnly) {
+      return messages;
+    }
+    return messages.map((message) => ({
+      ...message,
+      actions: message.actions.filter((action) => action.kind === "open_token"),
+    }));
+  }, [brief, signalBoard, readOnly]);
 
   const formatTime = (time: number) => {
     const date = new Date(time * 1000);

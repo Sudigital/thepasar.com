@@ -21,10 +21,12 @@ export function NavUser({
   identity,
   onTelegram,
   onLogout,
+  readOnly = false,
 }: {
   identity: string;
   onTelegram: () => void;
   onLogout: () => void;
+  readOnly?: boolean;
 }) {
   const { isMobile, setOpenMobile } = useSidebar();
 
@@ -51,7 +53,9 @@ export function NavUser({
               </Avatar>
               <div className="grid flex-1 text-start text-sm leading-tight">
                 <span className="truncate font-semibold">{identity}</span>
-                <span className="truncate text-xs">Signed in</span>
+                <span className="truncate text-xs">
+                  {readOnly ? "Read-only demo" : "Signed in"}
+                </span>
               </div>
               <ChevronsUpDown className="ms-auto size-4" />
             </SidebarMenuButton>
@@ -71,13 +75,18 @@ export function NavUser({
                 </Avatar>
                 <div className="grid flex-1 text-start text-sm leading-tight">
                   <span className="truncate font-semibold">{identity}</span>
-                  <span className="truncate text-xs">Signed in</span>
+                  <span className="truncate text-xs">
+                    {readOnly ? "Read-only demo" : "Signed in"}
+                  </span>
                 </div>
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onSelect={() => choose(onTelegram)}>
+              <DropdownMenuItem
+                disabled={readOnly}
+                onSelect={() => choose(onTelegram)}
+              >
                 <Send />
                 Telegram alerts
               </DropdownMenuItem>

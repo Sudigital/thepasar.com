@@ -5,10 +5,12 @@ export function TelegramCard({
   onLink,
   url,
   pending,
+  readOnly = false,
 }: {
   onLink: () => void;
   url: string | null;
   pending: boolean;
+  readOnly?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-4">
@@ -16,7 +18,7 @@ export function TelegramCard({
           One link, then every fired rule lands in the chat with its evidence.
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" onClick={onLink} disabled={pending}>
+          <Button type="button" onClick={onLink} disabled={pending || readOnly}>
             {pending ? (
               <>
                 <Spinner data-icon="inline-start" />

@@ -35,6 +35,7 @@ import {
 } from "@/lib/prediction-history";
 import { readSignalMode, saveSignalMode } from "@/lib/signal-mode";
 import type { SignalMode } from "@/lib/token-signal";
+import { useSignalResolver } from "@/lib/use-signal-resolver";
 import {
   assignTokenColors,
   readTokenColors,
@@ -147,6 +148,7 @@ function Dashboard({
   const [signalMode, setSignalMode] = useState<SignalMode>(() =>
     readSignalMode(),
   );
+  const resolveSignal = useSignalResolver();
   const [telegramOpen, setTelegramOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [manageTab, setManageTab] = useState<ManageTab>("watchlist");
@@ -742,6 +744,7 @@ function Dashboard({
         onAddPrediction={() => openPredictionForm()}
         onTelegram={() => setTelegramOpen(true)}
         onLogout={onLogout}
+        readOnly={demo}
       />
       <SidebarInset className="h-svh overflow-hidden">
         <div className="relative h-svh w-full overflow-hidden">
@@ -771,10 +774,16 @@ function Dashboard({
             onInfoOpenChange={setChartInfoOpen}
             onSelectToken={setInsightAddress}
             loadBrief={loadChartBrief}
-            onAddRule={(address) => openStrategyForm(address)}
-            onAddPrediction={(address) => openPredictionForm(address)}
+            onAddRule={
+              demo ? undefined : (address) => openStrategyForm(address)
+            }
+            onAddPrediction={
+              demo ? undefined : (address) => openPredictionForm(address)
+            }
             signalMode={signalMode}
             onSignalModeChange={updateSignalMode}
+            resolveSignal={resolveSignal}
+            readOnly={demo}
           />
           <SidebarTrigger className="absolute top-3 left-3 z-30 bg-background/90 backdrop-blur" />
         </div>
@@ -791,6 +800,7 @@ function Dashboard({
             onLink={() => void handleTelegram()}
             url={telegramUrl}
             pending={actionPending}
+            readOnly={demo}
           />
         </DialogContent>
       </Dialog>
@@ -822,6 +832,7 @@ function Dashboard({
         onDeleteRule={(id) => void handleDeleteRule(id)}
         onAddStrategy={() => openStrategyForm()}
         onAddPrediction={() => openPredictionForm()}
+        readOnly={demo}
       />
 
       <TokenDialog
@@ -839,6 +850,7 @@ function Dashboard({
           const token = await requireToken();
           return api.recommendations(token);
         }}
+        readOnly={demo}
       />
       <TokenInsightsDialog
         open={insightAddress !== null}
@@ -862,14 +874,25 @@ function Dashboard({
         forecastModel={forecastModel}
         forecastHorizon={forecastHorizon}
         pending={actionPending}
-        onAddStrategy={() => openStrategyForm(insightAddress)}
-        onEditRule={(rule) => openStrategyForm(rule.address, rule)}
-        onDeleteRule={(id) => void handleDeleteRule(id)}
-        onDeleteStrategy={(id) => void handleDeleteJsonStrategy(id)}
-        onAddPrediction={() => openPredictionForm(insightAddress)}
-        onDeletePrediction={(id) => void handleDeletePrediction(id)}
+        onAddStrategy={
+          demo ? undefined : () => openStrategyForm(insightAddress)
+        }
+        onEditRule={
+          demo ? undefined : (rule) => openStrategyForm(rule.address, rule)
+        }
+        onDeleteRule={demo ? undefined : (id) => void handleDeleteRule(id)}
+        onDeleteStrategy={
+          demo ? undefined : (id) => void handleDeleteJsonStrategy(id)
+        }
+        onAddPrediction={
+          demo ? undefined : () => openPredictionForm(insightAddress)
+        }
+        onDeletePrediction={
+          demo ? undefined : (id) => void handleDeletePrediction(id)
+        }
         signalMode={signalMode}
         onSignalModeChange={updateSignalMode}
+        resolveSignal={resolveSignal}
       />
       <StrategyDialog
         open={strategyOpen}

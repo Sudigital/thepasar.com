@@ -34,6 +34,7 @@ export function TokenDialog({
   onPaste,
   onRemove,
   loadRecommendations,
+  readOnly = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -43,6 +44,7 @@ export function TokenDialog({
   onPaste: (mints: string[]) => void | Promise<void>;
   onRemove: (id: string) => void | Promise<void>;
   loadRecommendations: () => Promise<Recommendations>;
+  readOnly?: boolean;
 }) {
   const [data, setData] = useState<Recommendations | null>(null);
   const [loading, setLoading] = useState(false);
@@ -206,7 +208,7 @@ export function TokenDialog({
                           type="button"
                           size="sm"
                           variant={watch ? "outline" : "default"}
-                          disabled={pending || (!watch && atLimit)}
+                          disabled={pending || (!watch && atLimit) || readOnly}
                           onClick={() =>
                             watch ? void onRemove(watch.id) : void onAdd(item.address)
                           }
@@ -226,7 +228,7 @@ export function TokenDialog({
           </TabsContent>
 
           <TabsContent value="paste" className="mt-3">
-            <AddressForm onAdd={onPaste} pending={pending} />
+            <AddressForm onAdd={onPaste} pending={pending} readOnly={readOnly} />
           </TabsContent>
         </Tabs>
       </DialogContent>

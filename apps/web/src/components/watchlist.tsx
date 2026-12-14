@@ -23,12 +23,14 @@ export function Watchlist({
   onScan,
   onDelete,
   pending,
+  readOnly = false,
 }: {
   addresses: WatchAddress[];
   meta?: Record<string, TokenMeta>;
   onScan: (address: string) => void;
   onDelete: (id: string) => void;
   pending: boolean;
+  readOnly?: boolean;
 }) {
   if (addresses.length === 0) {
     return (
@@ -52,21 +54,32 @@ export function Watchlist({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {addresses.map((item) => (
+        {addresses.map((item) => {
+          const tokenMeta = meta[item.address];
+          const rawLabel = item.label?.trim() ?? "";
+          const symbol =
+            tokenMeta?.symbol?.trim().replace(/^\$/, "").toLowerCase() ?? "";
+          const name = tokenMeta?.name?.trim().toLowerCase() ?? "";
+          const hasIdentity = symbol !== "" || name !== "";
+          const label = rawLabel.toLowerCase();
+          const labelIsShown =
+            rawLabel !== "" &&
+            (!hasIdentity || label === symbol || label === name);
+          return (
           <TableRow key={item.id}>
             <TableCell>
               <div className="flex flex-col gap-1">
                 <TokenDisplay
                   address={item.address}
-                  meta={meta[item.address]}
+                  meta={tokenMeta}
                   fallbackLabel={item.label}
                 />
-                {item.label ? (
+                {rawLabel && !labelIsShown ? (
                   <Badge
                     variant="secondary"
                     className="w-fit max-w-40 truncate"
                   >
-                    {item.label}
+                    {rawLabel}
                   </Badge>
                 ) : null}
               </div>
@@ -87,14 +100,15 @@ export function Watchlist({
                   variant="ghost"
                   size="sm"
                   onClick={() => onDelete(item.id)}
-                  disabled={pending}
+                  disabled={pending || readOnly}
                 >
                   Remove
                 </Button>
               </div>
             </TableCell>
           </TableRow>
-        ))}
+          );
+        })}
       </TableBody>
     </Table>
   );

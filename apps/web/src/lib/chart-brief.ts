@@ -5,7 +5,11 @@ import {
   type ForecastResult,
 } from "@/lib/prediction";
 import type { SavedJsonStrategy } from "@/lib/saved-strategies";
-import { signalFromChartToken, type SignalMode } from "@/lib/token-signal";
+import {
+  signalFromChartToken,
+  type SignalMode,
+  type SignalResolver,
+} from "@/lib/token-signal";
 import { predictionStatus } from "@/lib/trading-view";
 import type {
   ChartBrief,
@@ -33,6 +37,7 @@ export function buildChartBriefToken(input: {
   forecastModel?: ForecastModelId | null;
   forecastHorizon?: number;
   signalMode?: SignalMode;
+  resolveSignal?: SignalResolver;
   now?: number;
 }): ChartBriefToken {
   const savedResult = input.savedStrategy?.results.find(
@@ -107,7 +112,13 @@ export function buildChartBriefToken(input: {
     forecast,
     signal: null,
   };
-  return { ...token, signal: signalFromChartToken(token, input.signalMode) };
+  const mode = input.signalMode ?? "conservative";
+  return {
+    ...token,
+    signal: input.resolveSignal
+      ? input.resolveSignal(token, mode)
+      : signalFromChartToken(token, mode),
+  };
 }
 
 function stanceFor(token: ChartBriefToken): ChartBriefStance {

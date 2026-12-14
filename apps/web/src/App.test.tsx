@@ -284,4 +284,33 @@ describe("App", () => {
     fireEvent.click(await screen.findByText("Token"));
     expect(onAddToken).toHaveBeenCalledTimes(1);
   });
+
+  it("disables Add actions in read-only mode", async () => {
+    const onAddToken = vi.fn();
+    render(
+      <SidebarProvider>
+        <AppSidebar
+          identity="Demo · read-only"
+          activeTab={null}
+          signalCount={0}
+          onOverview={vi.fn()}
+          onNavigate={vi.fn()}
+          onAddToken={onAddToken}
+          onAddStrategy={vi.fn()}
+          onAddPrediction={vi.fn()}
+          onTelegram={vi.fn()}
+          onLogout={vi.fn()}
+          readOnly
+        />
+      </SidebarProvider>,
+    );
+
+    expect(screen.getByText("Read-only demo")).toBeInTheDocument();
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: /pasar watch/i }),
+      { button: 0, pointerType: "mouse" },
+    );
+    fireEvent.click(await screen.findByText("Token"));
+    expect(onAddToken).not.toHaveBeenCalled();
+  });
 });

@@ -40,7 +40,7 @@ Built 1-15 Dec 2026 for the Long Tail hackathon.
 - `POST /v1/history` - OHLCV closes for up to 6 mints (deepest pool per mint, Privy bearer)
 - `GET /v1/tokens/:address/insights` - one token's market, safety, holders, pools, top traders, trades, tokenized-stock identity, and news (Privy bearer; `timeframe` query)
 - `GET|POST /v1/strategy-configs`, `DELETE /v1/strategy-configs/:id`
-- `POST /v1/chart-brief` - AI/JEV chat brief from the visible-token snapshot
+- `POST /v1/chart-brief` - read-only chart brief from the visible-token snapshot
 - `GET|POST /v1/predictions`, `DELETE /v1/predictions/:id`, `POST /v1/decisions`
 - `GET|POST /v1/rules`, `PUT|DELETE /v1/rules/:id`
 - `POST /v1/evaluate`, `POST /v1/price/evaluate`
@@ -92,7 +92,10 @@ backtest quality, 30% forecast direction/odds, 20% JEV confidence, and 15%
 price momentum. Buy needs two aligned drivers (one in Aggressive mode) and a
 score of at least 70 in Conservative, 60 in Balanced, or 50 in Aggressive; any
 bearish driver blocks Buy. Below the mode's watch floor (45, 40, 35) or two
-bearish drivers is Avoid; otherwise Watch.
+bearish drivers is Avoid; otherwise Watch. A prior Watch is held while the
+score stays within 5 points below the watch floor; a prior Buy only moves
+straight to Avoid with two bearish drivers and a score at least 5 points below
+the floor.
 The P50 forecast is the dotted line; P10 and P90 are the dashed cone. Manual
 predictions show as a token-colored entry circle, a dashed target segment across
 their horizon, and an outcome circle: filled for Hit, hollow for Missed, ring
@@ -133,7 +136,7 @@ bun install && bunx expo start --dev-client
 bash scripts/gate.sh
 ```
 
-## Status / known gaps
+## Status
 
 - `apps/api` is Rust only; the TS BFF is removed (ADR 0003).
 - The Consumer routes are in the Rust Worker: `/v1/me`, `/v1/addresses`,

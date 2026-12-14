@@ -82,6 +82,10 @@ pub fn check(facts: TokenFacts) -> SafetyCheck {
             verdict = escalate(verdict, SafetyVerdict::Caution);
             reasons.push("The security facts are unavailable.".to_owned());
         }
+        if facts.top10_holder_pct.is_none() {
+            verdict = escalate(verdict, SafetyVerdict::Caution);
+            reasons.push("Top 10 holder concentration excluding LP is unavailable.".to_owned());
+        }
         if let Some(score) = facts.gt_score {
             if score < AVOID_GT_SCORE {
                 verdict = escalate(verdict, SafetyVerdict::Avoid);
@@ -92,6 +96,9 @@ pub fn check(facts: TokenFacts) -> SafetyCheck {
             } else {
                 passed.push(format!("GT score is {score:.0}."));
             }
+        } else {
+            verdict = escalate(verdict, SafetyVerdict::Caution);
+            reasons.push("The GT score is unavailable.".to_owned());
         }
         if let Some(holding) = facts.developer_holding_pct {
             if holding > AVOID_DEV_HOLDING_PCT {
@@ -105,6 +112,9 @@ pub fn check(facts: TokenFacts) -> SafetyCheck {
             } else {
                 passed.push(format!("Developer holds {holding:.1}%."));
             }
+        } else {
+            verdict = escalate(verdict, SafetyVerdict::Caution);
+            reasons.push("Developer holding is unavailable.".to_owned());
         }
         if facts.price_usd.is_none() {
             verdict = escalate(verdict, SafetyVerdict::Caution);
@@ -255,10 +265,46 @@ mod tests {
     }
 
     #[test]
+    fn cautions_when_gt_score_is_unavailable() {
+        let mut facts = base_facts();
+        facts.gt_score = None;
+        let result = check(facts);
+        assert_eq!(result.verdict, SafetyVerdict::Caution);
+        assert!(result
+            .reasons
+            .iter()
+            .any(|reason| reason.contains("GT score") && reason.contains("unavailable")));
+    }
+
+    #[test]
     fn cautions_on_concentration() {
         let mut concentrated = base_facts();
         concentrated.top10_holder_pct = Some(45.0);
         assert_eq!(check(concentrated).verdict, SafetyVerdict::Caution);
+    }
+
+    #[test]
+    fn cautions_when_top10_concentration_is_unavailable() {
+        let mut facts = base_facts();
+        facts.top10_holder_pct = None;
+        let result = check(facts);
+        assert_eq!(result.verdict, SafetyVerdict::Caution);
+        assert!(result
+            .reasons
+            .iter()
+            .any(|reason| reason.contains("Top 10") && reason.contains("unavailable")));
+    }
+
+    #[test]
+    fn cautions_when_developer_holding_is_unavailable() {
+        let mut facts = base_facts();
+        facts.developer_holding_pct = None;
+        let result = check(facts);
+        assert_eq!(result.verdict, SafetyVerdict::Caution);
+        assert!(result
+            .reasons
+            .iter()
+            .any(|reason| reason.contains("Developer holding") && reason.contains("unavailable")));
     }
 
     #[test]

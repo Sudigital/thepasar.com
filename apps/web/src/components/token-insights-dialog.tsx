@@ -36,7 +36,7 @@ import { prepareSeries } from "@/lib/chart";
 import { errorMessage } from "@/lib/errors";
 import { shortAddress } from "@/lib/format";
 import { runForecast, type ForecastModelId } from "@/lib/prediction";
-import type { SignalMode } from "@/lib/token-signal";
+import type { SignalMode, SignalResolver } from "@/lib/token-signal";
 import { TIMEFRAME_CONFIG, type Timeframe } from "@/lib/timeframes";
 import type { SavedJsonStrategy } from "@/lib/saved-strategies";
 import type {
@@ -101,6 +101,7 @@ export function TokenInsightsDialog({
   onDeletePrediction,
   signalMode = "conservative",
   onSignalModeChange = () => {},
+  resolveSignal,
 }: {
   open: boolean;
   address: string | null;
@@ -131,6 +132,7 @@ export function TokenInsightsDialog({
   onDeletePrediction?: (id: string) => void;
   signalMode?: SignalMode;
   onSignalModeChange?: (mode: SignalMode) => void;
+  resolveSignal?: SignalResolver;
 }) {
   const [data, setData] = useState<TokenInsight | null>(null);
   const [loading, setLoading] = useState(false);
@@ -190,6 +192,7 @@ export function TokenInsightsDialog({
       forecastModel: forecast ? forecastModel : null,
       forecastHorizon,
       signalMode,
+      resolveSignal,
     }).signal;
   }, [
     address,
@@ -204,6 +207,7 @@ export function TokenInsightsDialog({
     forecastHorizon,
     timeframe,
     signalMode,
+    resolveSignal,
   ]);
 
   useEffect(() => {
@@ -459,12 +463,12 @@ export function TokenInsightsDialog({
                 strategies={strategies}
                 prices={prices}
                 pending={pending}
-                onAdd={() => onAddStrategy?.()}
-                onEdit={(rule) => onEditRule?.(rule)}
-                onStop={(id) => onDeleteRule?.(id)}
-                onDeleteStrategy={(id) => onDeleteStrategy?.(id)}
+                onAdd={onAddStrategy}
+                onEdit={onEditRule}
+                onStop={onDeleteRule}
+                onDeleteStrategy={onDeleteStrategy}
                 signal={signal}
-                onAddPrediction={() => onAddPrediction?.()}
+                onAddPrediction={onAddPrediction}
                 signalMode={signalMode}
                 onSignalModeChange={onSignalModeChange}
               />
@@ -493,10 +497,10 @@ export function TokenInsightsDialog({
                 forecastModel={forecastModel}
                 forecastHorizon={forecastHorizon}
                 pending={pending}
-                onAdd={() => onAddPrediction?.()}
-                onDelete={(id) => onDeletePrediction?.(id)}
+                onAdd={onAddPrediction}
+                onDelete={onDeletePrediction}
                 signal={signal}
-                onAddRule={() => onAddStrategy?.()}
+                onAddRule={onAddStrategy}
                 signalMode={signalMode}
                 onSignalModeChange={onSignalModeChange}
               />

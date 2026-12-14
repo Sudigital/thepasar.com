@@ -44,6 +44,7 @@ export function AppSidebar({
   onAddPrediction,
   onTelegram,
   onLogout,
+  readOnly = false,
 }: {
   identity: string;
   activeTab: ManageTab | null;
@@ -55,6 +56,7 @@ export function AppSidebar({
   onAddPrediction: () => void;
   onTelegram: () => void;
   onLogout: () => void;
+  readOnly?: boolean;
 }) {
   const { setOpenMobile } = useSidebar();
 
@@ -71,6 +73,7 @@ export function AppSidebar({
           onAddToken={() => visit(onAddToken)}
           onAddStrategy={() => visit(onAddStrategy)}
           onAddPrediction={() => visit(onAddPrediction)}
+          readOnly={readOnly}
         />
       </SidebarHeader>
       <SidebarContent>
@@ -112,6 +115,7 @@ export function AppSidebar({
           identity={identity}
           onTelegram={() => visit(onTelegram)}
           onLogout={onLogout}
+          readOnly={readOnly}
         />
       </SidebarFooter>
       <SidebarRail />

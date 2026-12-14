@@ -1,15 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
-  resetSignalHysteresis,
+  createSignalResolver,
   scoreTokenSignal,
   signalFromChartToken,
 } from "@/lib/token-signal";
 import type { ChartBriefToken } from "@/lib/types";
-
-beforeEach(() => {
-  resetSignalHysteresis();
-});
 
 describe("scoreTokenSignal", () => {
   it("returns a high-conviction buy when strategy, forecast, JEV, and momentum agree", () => {
@@ -170,7 +166,8 @@ describe("scoreTokenSignal", () => {
       forecast: null,
       signal: null,
     };
-    expect(signalFromChartToken(base, "aggressive").action).toBe("Watch");
+    const prior = signalFromChartToken(base, "aggressive");
+    expect(prior.action).toBe("Watch");
     const bearish: ChartBriefToken = {
       ...base,
       changePct: -1.4,
@@ -191,7 +188,99 @@ describe("scoreTokenSignal", () => {
         downPct: 60,
       },
     };
-    expect(signalFromChartToken(bearish, "aggressive").action).toBe("Watch");
+    expect(
+      signalFromChartToken(bearish, "aggressive", prior.action).action,
+    ).toBe("Watch");
+  });
+
+  it("evaluates an identical snapshot with the same prior action the same way", () => {
+    const bearish: ChartBriefToken = {
+      address: "mint-idempotent",
+      symbol: "IDEM",
+      name: "Idempotent",
+      priceLabel: "$1.00",
+      changePct: 0,
+      strategy: null,
+      prediction: {
+        direction: "down",
+        targetPrice: 0.9,
+        horizonHours: 24,
+        status: "Invalid",
+        jevNoul: null,
+      },
+      forecast: {
+        model: "Monte Carlo GBM",
+        horizon: 12,
+        expectedMovePct: -4,
+        regime: "TRENDING_DOWN",
+        upPct: 10,
+        flatPct: 20,
+        downPct: 70,
+      },
+      signal: null,
+    };
+    const first = signalFromChartToken(bearish, "conservative", "Buy");
+    const second = signalFromChartToken(bearish, "conservative", "Buy");
+    expect(first.action).toBe("Watch");
+    expect(second.action).toBe("Watch");
+    expect(second).toEqual(first);
+  });
+
+  it("keeps the stabilized action when the same snapshot is resolved repeatedly", () => {
+    const resolve = createSignalResolver();
+    const buy: ChartBriefToken = {
+      address: "mint-resolver",
+      symbol: "RES",
+      name: "Resolver",
+      priceLabel: "$1.00",
+      changePct: 1,
+      strategy: {
+        name: "Momentum",
+        signals: ["ema_cross"],
+        filters: [],
+        combineMode: "AND",
+        netReturnPct: 20,
+        winRatePct: 70,
+        totalTrades: 10,
+      },
+      prediction: null,
+      forecast: {
+        model: "Monte Carlo GBM",
+        horizon: 12,
+        expectedMovePct: 2,
+        regime: "TRENDING_UP",
+        upPct: 70,
+        flatPct: 20,
+        downPct: 10,
+      },
+      signal: null,
+    };
+    const bearish: ChartBriefToken = {
+      ...buy,
+      changePct: 0,
+      strategy: null,
+      prediction: {
+        direction: "down",
+        targetPrice: 0.9,
+        horizonHours: 24,
+        status: "Invalid",
+        jevNoul: null,
+      },
+      forecast: {
+        model: "Monte Carlo GBM",
+        horizon: 12,
+        expectedMovePct: -4,
+        regime: "TRENDING_DOWN",
+        upPct: 10,
+        flatPct: 20,
+        downPct: 70,
+      },
+    };
+    expect(resolve(buy, "conservative").action).toBe("Buy");
+    const first = resolve(bearish, "conservative");
+    const second = resolve(bearish, "conservative");
+    expect(first.action).toBe("Watch");
+    expect(second).toEqual(first);
   });
 
   it("lets the user choose conservative, balanced, or aggressive buy gates", () => {

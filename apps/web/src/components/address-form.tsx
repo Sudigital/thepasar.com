@@ -11,9 +11,11 @@ import { parseMints } from "@/lib/mints";
 export function AddressForm({
   onAdd,
   pending,
+  readOnly = false,
 }: {
   onAdd: (addresses: string[]) => void | Promise<void>;
   pending: boolean;
+  readOnly?: boolean;
 }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +56,7 @@ export function AddressForm({
           autoComplete="off"
           placeholder={"One mint per line\nDezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"}
           className="resize-y font-mono"
+          disabled={readOnly}
         />
       </div>
       <p className="text-xs text-muted-foreground">
@@ -64,7 +67,7 @@ export function AddressForm({
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending || readOnly}>
         {pending ? (
           <>
             <Spinner data-icon="inline-start" />

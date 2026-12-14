@@ -25,11 +25,6 @@ const THRESHOLDS: Record<
 };
 
 const HYSTERESIS_MARGIN = 5;
-const previousActions = new Map<string, TokenSignal["action"]>();
-
-export function resetSignalHysteresis(): void {
-  previousActions.clear();
-}
 
 function stabilizeAction(
   rawAction: TokenSignal["action"],
@@ -205,10 +200,9 @@ export function scoreTokenSignal({
 export function signalFromChartToken(
   token: ChartBriefToken,
   mode: SignalMode = "conservative",
+  previousAction: TokenSignal["action"] | null = null,
 ): TokenSignal {
-  const key = `${mode}:${token.address}`;
-  const previousAction = previousActions.get(key) ?? null;
-  const signal = scoreTokenSignal({
+  return scoreTokenSignal({
     changePct: token.changePct,
     strategy: token.strategy,
     prediction: token.prediction,
@@ -216,6 +210,72 @@ export function signalFromChartToken(
     mode,
     previousAction,
   });
-  previousActions.set(key, signal.action);
-  return signal;
+}
+
+export type SignalResolver = (
+  token: ChartBriefToken,
+  mode?: SignalMode,
+) => TokenSignal;
+
+type ResolverEntry = {
+  snapshot: string;
+  signal: TokenSignal;
+};
+
+function signalSnapshot(token: ChartBriefToken, mode: SignalMode): string {
+  return JSON.stringify([
+    mode,
+    token.address,
+    token.changePct,
+    token.strategy
+      ? [
+          token.strategy.name,
+          token.strategy.signals,
+          token.strategy.filters,
+          token.strategy.combineMode,
+          token.strategy.netReturnPct ?? null,
+          token.strategy.winRatePct ?? null,
+          token.strategy.totalTrades ?? null,
+        ]
+      : null,
+    token.prediction
+      ? [
+          token.prediction.direction,
+          token.prediction.targetPrice,
+          token.prediction.horizonHours,
+          token.prediction.status,
+          token.prediction.jevNoul ?? null,
+        ]
+      : null,
+    token.forecast
+      ? [
+          token.forecast.model,
+          token.forecast.horizon,
+          token.forecast.expectedMovePct,
+          token.forecast.regime,
+          token.forecast.upPct,
+          token.forecast.flatPct,
+          token.forecast.downPct,
+        ]
+      : null,
+  ]);
+}
+
+export function createSignalResolver(): SignalResolver {
+  const entries = new Map<string, ResolverEntry>();
+  return (token, mode = "conservative") => {
+    const key = `${mode}:${token.address}`;
+    const snapshot = signalSnapshot(token, mode);
+    const current = entries.get(key);
+    if (current?.snapshot === snapshot) {
+      return current.signal;
+    }
+    const signal = signalFromChartToken(
+      token,
+      mode,
+      current?.signal.action ?? null,
+    );
+    entries.set(key, { snapshot, signal });
+    return signal;
+  };
 }

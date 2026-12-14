@@ -29,12 +29,14 @@ export function RuleList({
   meta = {},
   onDelete,
   pending,
+  readOnly = false,
 }: {
   rules: WatchRule[];
   prices?: Record<string, number | null>;
   meta?: Record<string, TokenMeta>;
   onDelete: (id: string) => void;
   pending: boolean;
+  readOnly?: boolean;
 }) {
   if (rules.length === 0) {
     return (
@@ -128,7 +130,7 @@ export function RuleList({
                 variant="ghost"
                 size="sm"
                 onClick={() => onDelete(rule.id)}
-                disabled={pending}
+                disabled={pending || readOnly}
               >
                 Stop
               </Button>

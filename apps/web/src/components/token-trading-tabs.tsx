@@ -114,10 +114,10 @@ export function TokenStrategyTab({
   strategies: SavedJsonStrategy[];
   prices: Record<string, number | null>;
   pending: boolean;
-  onAdd: () => void;
-  onEdit: (rule: WatchRule) => void;
-  onStop: (id: string) => void;
-  onDeleteStrategy: (id: string) => void;
+  onAdd?: () => void;
+  onEdit?: (rule: WatchRule) => void;
+  onStop?: (id: string) => void;
+  onDeleteStrategy?: (id: string) => void;
   signal?: TokenSignal | null;
   onAddPrediction?: () => void;
   signalMode?: SignalMode;
@@ -147,9 +147,11 @@ export function TokenStrategyTab({
             The monitor checks these while the browser is closed.
           </p>
         </div>
-        <Button type="button" size="sm" variant="outline" onClick={onAdd}>
-          Add strategy
-        </Button>
+        {onAdd ? (
+          <Button type="button" size="sm" variant="outline" onClick={onAdd}>
+            Add strategy
+          </Button>
+        ) : null}
       </div>
 
       {tokenRules.length === 0 ? (
@@ -186,26 +188,32 @@ export function TokenStrategyTab({
                     <JevNote decision={rule.jev} />
                   </div>
                 </div>
-                <ActionRow pending={pending}>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => onEdit(rule)}
-                    disabled={pending}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => onStop(rule.id)}
-                    disabled={pending}
-                  >
-                    Stop
-                  </Button>
-                </ActionRow>
+                {onEdit || onStop ? (
+                  <ActionRow pending={pending}>
+                    {onEdit ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => onEdit?.(rule)}
+                        disabled={pending}
+                      >
+                        Edit
+                      </Button>
+                    ) : null}
+                    {onStop ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onStop?.(rule.id)}
+                        disabled={pending}
+                      >
+                        Stop
+                      </Button>
+                    ) : null}
+                  </ActionRow>
+                ) : null}
               </div>
             );
           })}
@@ -245,17 +253,19 @@ export function TokenStrategyTab({
                         {strategy.telegramEnabled ? "on" : "off"}
                       </p>
                     </div>
-                    <ActionRow pending={pending}>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => onDeleteStrategy(strategy.id)}
-                        disabled={pending}
-                      >
-                        Delete
-                      </Button>
-                    </ActionRow>
+                    {onDeleteStrategy ? (
+                      <ActionRow pending={pending}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => onDeleteStrategy?.(strategy.id)}
+                          disabled={pending}
+                        >
+                          Delete
+                        </Button>
+                      </ActionRow>
+                    ) : null}
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {strategy.config.signals.map((signal) => (
@@ -322,8 +332,8 @@ export function TokenPredictionTab({
   forecastModel: ForecastModelId;
   forecastHorizon: number;
   pending: boolean;
-  onAdd: () => void;
-  onDelete: (id: string) => void;
+  onAdd?: () => void;
+  onDelete?: (id: string) => void;
   signal?: TokenSignal | null;
   onAddRule?: () => void;
   signalMode?: SignalMode;
@@ -417,9 +427,11 @@ export function TokenPredictionTab({
             Your saved price calls for this token.
           </p>
         </div>
-        <Button type="button" size="sm" variant="outline" onClick={onAdd}>
-          Add prediction
-        </Button>
+        {onAdd ? (
+          <Button type="button" size="sm" variant="outline" onClick={onAdd}>
+            Add prediction
+          </Button>
+        ) : null}
       </div>
 
       {tokenPredictions.length === 0 ? (
@@ -486,17 +498,19 @@ export function TokenPredictionTab({
                   ) : null}
                   <JevNote decision={prediction.jev} />
                 </div>
-                <ActionRow pending={pending}>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => onDelete(prediction.id)}
-                    disabled={pending}
-                  >
-                    Delete
-                  </Button>
-                </ActionRow>
+                {onDelete ? (
+                  <ActionRow pending={pending}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => onDelete?.(prediction.id)}
+                      disabled={pending}
+                    >
+                      Delete
+                    </Button>
+                  </ActionRow>
+                ) : null}
               </div>
             );
           })}
