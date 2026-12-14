@@ -104,6 +104,16 @@ describe("buildPredictionMarker", () => {
     expect(marker?.entryApproximate).toBe(false);
   });
 
+  it("does not draw a wrong-side stored target", () => {
+    const marker = buildPredictionMarker(
+      prediction({ direction: "up", entryPrice: 105, targetPrice: 100 }),
+      [point(NOW - 12 * 3_600, 104), point(NOW - 3_600, 104)],
+      BASE,
+      NOW,
+    );
+    expect(marker).toBeNull();
+  });
+
   it("falls back to the nearest candle for old calls", () => {
     const marker = buildPredictionMarker(
       prediction(),

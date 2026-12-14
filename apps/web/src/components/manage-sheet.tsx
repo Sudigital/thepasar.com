@@ -26,6 +26,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { SavedJsonStrategy } from "@/lib/saved-strategies";
 import type {
+  HistorySeries,
   Prediction,
   ScanResult,
   Signal,
@@ -48,6 +49,7 @@ export function ManageSheet({
   predictions,
   prices,
   meta,
+  history = [],
   pending,
   scanAddress,
   onScanAddressChange,
@@ -74,6 +76,7 @@ export function ManageSheet({
   predictions: Prediction[];
   prices: Record<string, number | null>;
   meta: Record<string, TokenMeta>;
+  history?: HistorySeries[];
   pending: boolean;
   scanAddress: string;
   onScanAddressChange: (value: string) => void;
@@ -249,6 +252,7 @@ export function ManageSheet({
                   predictions={predictions}
                   prices={prices}
                   meta={meta}
+                  history={history}
                 />
               </CardContent>
             </Card>

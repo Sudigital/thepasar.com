@@ -16,16 +16,18 @@ import {
 import { TokenDisplay } from "@/components/token-display";
 import { formatDate, formatUsd } from "@/lib/format";
 import { horizonLabel, predictionStatus } from "@/lib/trading-view";
-import type { Prediction, TokenMeta } from "@/lib/types";
+import type { HistorySeries, Prediction, TokenMeta } from "@/lib/types";
 
 export function PredictionList({
   predictions,
   prices = {},
   meta = {},
+  history = [],
 }: {
   predictions: Prediction[];
   prices?: Record<string, number | null>;
   meta?: Record<string, TokenMeta>;
+  history?: HistorySeries[];
 }) {
   if (predictions.length === 0) {
     return (
@@ -56,7 +58,10 @@ export function PredictionList({
       <TableBody>
         {predictions.map((prediction) => {
           const price = prices[prediction.address] ?? null;
-          const status = predictionStatus(prediction, price);
+          const points =
+            history.find((item) => item.address === prediction.address)
+              ?.points ?? [];
+          const status = predictionStatus(prediction, price, undefined, points);
           return (
           <TableRow key={prediction.id}>
             <TableCell className="align-top">

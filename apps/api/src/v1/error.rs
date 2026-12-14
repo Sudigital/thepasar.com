@@ -4,13 +4,17 @@ use worker::{Response, Result};
 
 #[derive(Debug)]
 pub struct ApiError {
-    status: u16,
-    message: String,
+    pub(crate) status: u16,
+    pub(crate) message: String,
 }
 
 impl ApiError {
     pub fn bad_request(message: impl Into<String>) -> Self {
         Self::new(400, message)
+    }
+
+    pub fn payload_too_large(message: impl Into<String>) -> Self {
+        Self::new(413, message)
     }
 
     pub fn unauthorized(message: impl Into<String>) -> Self {

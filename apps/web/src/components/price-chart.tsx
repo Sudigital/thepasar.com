@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   Info as InfoIcon,
@@ -87,15 +87,11 @@ import {
   runForecast,
   type ForecastModelId,
 } from "@/lib/prediction";
-import { localChartBrief } from "@/lib/chart-brief";
+import { buildChartBriefToken } from "@/lib/chart-brief";
 import { buildPredictionMarker } from "@/lib/prediction-markers";
-import {
-  SIGNAL_MODE_LABELS,
-  signalFromChartToken,
-  type SignalMode,
-} from "@/lib/token-signal";
-import { predictionStatus } from "@/lib/trading-view";
+import { SIGNAL_MODE_LABELS, type SignalMode } from "@/lib/token-signal";
 import { TIMEFRAMES, TIMEFRAME_CONFIG, type Timeframe } from "@/lib/timeframes";
+import { useChartBrief } from "@/lib/use-chart-brief";
 import type { LivePrice } from "@/lib/use-live-prices";
 import type { SavedJsonStrategy } from "@/lib/saved-strategies";
 import type {
@@ -218,17 +214,6 @@ function PriceChartComponent({
   const [explainerDismissed, setExplainerDismissed] = useState(() =>
     isForecastExplainerDismissed(),
   );
-  const [brief, setBrief] = useState<ChartBrief | null>(null);
-  const [briefLoading, setBriefLoading] = useState(false);
-  const [briefError, setBriefError] = useState<string | null>(null);
-  const [briefRefresh, setBriefRefresh] = useState(0);
-  const [liveMessages, setLiveMessages] = useState<ChartBriefMessage[]>([]);
-  const briefCacheRef = useRef<{
-    key: string;
-    at: number;
-    brief: ChartBrief;
-  } | null>(null);
-  const liveDigestRef = useRef("");
   const chartRef = useRef<HTMLDivElement | null>(null);
   const panRef = useRef<{ x: number; domain: [number, number] } | null>(null);
   const panFrame = useRef<number | null>(null);
@@ -608,9 +593,6 @@ function PriceChartComponent({
           lineOutcomePct = latestPct;
         }
       }
-      if (lineOutcomePct < extent.min || lineOutcomePct > extent.max) {
-        continue;
-      }
       const plotEnd = Math.max(extent.end, liveTime) + forecastSpan;
       const start = Math.max(marker.entryTime, extent.start);
       const end = Math.min(lineOutcomeTime, plotEnd);
@@ -620,12 +602,50 @@ function PriceChartComponent({
       }
       const ratioAt = (time: number) =>
         Math.min(1, Math.max(0, (time - marker.entryTime) / span));
+      const startPct =
+        marker.entryPct +
+        (lineOutcomePct - marker.entryPct) * ratioAt(start);
+      const endPct =
+        marker.entryPct +
+        (lineOutcomePct - marker.entryPct) * ratioAt(end);
+      const diff = endPct - startPct;
+      let clipStart = 0;
+      let clipEnd = 1;
+      if (Math.abs(diff) > 1e-9) {
+        if (diff > 0) {
+          if (startPct < extent.min) {
+            clipStart = Math.max(
+              clipStart,
+              (extent.min - startPct) / diff,
+            );
+          }
+          if (endPct > extent.max) {
+            clipEnd = Math.min(clipEnd, (extent.max - startPct) / diff);
+          }
+        } else {
+          if (startPct > extent.max) {
+            clipStart = Math.max(
+              clipStart,
+              (extent.max - startPct) / diff,
+            );
+          }
+          if (endPct < extent.min) {
+            clipEnd = Math.min(clipEnd, (extent.min - startPct) / diff);
+          }
+        }
+      } else if (startPct < extent.min || startPct > extent.max) {
+        continue;
+      }
+      clipStart = Math.max(0, clipStart);
+      clipEnd = Math.min(1, clipEnd);
+      if (clipEnd <= clipStart) {
+        continue;
+      }
       const steps = 24;
       for (let step = 0; step <= steps; step += 1) {
-        const time = start + ((end - start) * step) / steps;
-        const pct =
-          marker.entryPct +
-          (lineOutcomePct - marker.entryPct) * ratioAt(time);
+        const u = clipStart + ((clipEnd - clipStart) * step) / steps;
+        const time = start + (end - start) * u;
+        const pct = startPct + diff * u;
         const row = rows.get(time) ?? { time };
         row[`prediction${index}`] = pct;
         rows.set(time, row);
@@ -721,181 +741,93 @@ function PriceChartComponent({
     signalMode,
   ].join("|");
 
-  const buildBriefInput = (): ChartBriefInput => ({
-    timeframe,
-    tokens: prepared.map((item) => {
-      const livePrice = livePrices[item.address]?.price;
-      const price =
-        typeof livePrice === "number" && livePrice > 0
-          ? livePrice
-          : item.lastPrice;
-      const rule = latestPerToken.get(item.address);
-      const saved = jsonStrategies.find((candidate) =>
-        candidate.addresses.includes(item.address),
-      );
-      const savedResult = saved?.results.find(
-        (result) => result.address === item.address,
-      );
-      const strategy = saved
-        ? {
-            name: saved.name,
-            signals: saved.config.signals,
-            filters: saved.config.filters,
-            combineMode: saved.config.combineMode,
-            netReturnPct: savedResult?.netReturnPct ?? null,
-            winRatePct: savedResult?.winRatePct ?? null,
-            totalTrades: savedResult?.totalTrades ?? null,
-          }
-        : rule
-          ? {
-              name: "Threshold rule",
-              signals: [],
-              filters: [],
-              combineMode: "AND" as const,
-              netReturnPct: null,
-            }
-          : null;
-      const latestPrediction = predictions
-        .filter((prediction) => prediction.address === item.address)
-        .sort(
-          (left, right) =>
-            Date.parse(right.createdAt) - Date.parse(left.createdAt),
-        )[0];
-      const marker = latestPrediction
-        ? predictionMarkersAll.find(
-            (candidate) => candidate.id === latestPrediction.id,
-          )
-        : null;
-      const jevAnswer = latestPrediction?.jev?.answer;
-      const forecast = forecasts.find(
-        (candidate) => candidate.item.address === item.address,
-      );
-      const token = {
-        address: item.address,
-        symbol: item.symbol?.replace(/^\$/, "") ?? "",
-        name: item.name ?? item.label,
-        priceLabel: formatUsd(price),
-        changePct: item.lastPct,
-        strategy,
-        prediction: latestPrediction
-          ? {
-              direction: latestPrediction.direction,
-              targetPrice: latestPrediction.targetPrice,
-              horizonHours: latestPrediction.horizonHours,
-              status:
-                marker?.status ??
-                predictionStatus(latestPrediction, price),
-              jevNoul:
-                jevAnswer?.type === "noul"
-                  ? jevAnswer.noul
-                  : jevAnswer?.type === "choice"
-                    ? jevAnswer.confidence
-                    : null,
-            }
-          : null,
-        forecast: forecast
-          ? {
-              model: FORECAST_MODEL_LABELS[forecastModel],
-              horizon: forecastHorizon,
-              expectedMovePct: forecast.result.expectedMovePct,
-              regime: forecast.result.regime,
-              upPct: forecast.result.nextCandleProb.upPct,
-              flatPct: forecast.result.nextCandleProb.flatPct,
-              downPct: forecast.result.nextCandleProb.downPct,
-            }
-          : null,
-        signal: null,
-      };
-      return { ...token, signal: signalFromChartToken(token, signalMode) };
+  const buildBriefInput = useCallback(
+    (): ChartBriefInput => ({
+      timeframe,
+      tokens: prepared.map((item) => {
+        const livePrice = livePrices[item.address]?.price;
+        const price =
+          typeof livePrice === "number" && livePrice > 0
+            ? livePrice
+            : item.lastPrice;
+        const forecast = forecasts.find(
+          (candidate) => candidate.item.address === item.address,
+        );
+        const raw = series.find(
+          (candidate) => candidate.address === item.address,
+        );
+        return buildChartBriefToken({
+          address: item.address,
+          symbol: item.symbol,
+          name: item.name,
+          fallbackLabel: item.label,
+          price,
+          changePct: item.lastPct,
+          savedStrategy:
+            jsonStrategies.find((candidate) =>
+              candidate.addresses.includes(item.address),
+            ) ?? null,
+          rule: latestPerToken.get(item.address) ?? null,
+          predictions,
+          points: raw?.points ?? [],
+          forecast: forecast?.result ?? null,
+          forecastModel: forecast ? forecastModel : null,
+          forecastHorizon,
+          signalMode,
+          now: liveTime,
+        });
+      }),
     }),
+    [
+      timeframe,
+      prepared,
+      livePrices,
+      forecasts,
+      series,
+      jsonStrategies,
+      latestPerToken,
+      predictions,
+      forecastModel,
+      forecastHorizon,
+      signalMode,
+      liveTime,
+    ],
+  );
+
+  const liveDigest = useMemo(
+    () =>
+      prepared
+        .map((item) => {
+          const live = livePrices[item.address];
+          const price =
+            typeof live?.price === "number" && live.price > 0
+              ? live.price
+              : item.lastPrice;
+          const change = live?.change24h;
+          return `${item.symbol?.replace(/^\$/, "") ?? item.label} ${formatUsd(price)}${
+            typeof change === "number"
+              ? ` ${change >= 0 ? "+" : ""}${change.toFixed(2)}%`
+              : ""
+          }`;
+        })
+        .join(" · "),
+    [prepared, livePrices],
+  );
+
+  const {
+    brief,
+    loading: briefLoading,
+    error: briefError,
+    liveMessages,
+    refreshBrief,
+  } = useChartBrief({
+    infoOpen,
+    loadBrief,
+    cacheKey: briefKey,
+    timeframe,
+    liveDigest,
+    buildInput: buildBriefInput,
   });
-
-  useEffect(() => {
-    if (!infoOpen || !loadBrief || prepared.length === 0) {
-      return;
-    }
-    const cached = briefCacheRef.current;
-    if (
-      cached &&
-      cached.key === briefKey &&
-      Date.now() - cached.at < 60_000
-    ) {
-      setBrief(cached.brief);
-      setBriefLoading(false);
-      setBriefError(null);
-      return;
-    }
-    let active = true;
-    const input = buildBriefInput();
-    setBriefLoading(true);
-    setBriefError(null);
-    void loadBrief(input)
-      .then((result) => {
-        if (!active) return;
-        briefCacheRef.current = {
-          key: briefKey,
-          at: Date.now(),
-          brief: result,
-        };
-        setBrief(result);
-      })
-      .catch(() => {
-        if (!active) return;
-        setBrief(localChartBrief(input));
-        setBriefError(null);
-      })
-      .finally(() => {
-        if (active) setBriefLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [infoOpen, briefKey, briefRefresh, loadBrief]);
-
-  liveDigestRef.current = prepared
-    .map((item) => {
-      const live = livePrices[item.address];
-      const price =
-        typeof live?.price === "number" && live.price > 0
-          ? live.price
-          : item.lastPrice;
-      const change = live?.change24h;
-      return `${item.symbol?.replace(/^\$/, "") ?? item.label} ${formatUsd(price)}${
-        typeof change === "number"
-          ? ` ${change >= 0 ? "+" : ""}${change.toFixed(2)}%`
-          : ""
-      }`;
-    })
-    .join(" · ");
-
-  useEffect(() => {
-    if (!infoOpen) return;
-    const timer = setInterval(() => {
-      if (!liveDigestRef.current) return;
-      setLiveMessages((previous) => [
-        ...previous.slice(-4),
-        {
-          id: `live-${Date.now()}`,
-          role: "system",
-          stance: "no-action",
-          tokenAddress: null,
-          title: "Live tick",
-          body: liveDigestRef.current,
-          actions: [],
-        },
-      ]);
-    }, 20_000);
-    return () => clearInterval(timer);
-  }, [infoOpen]);
-
-  useEffect(() => {
-    setLiveMessages([]);
-  }, [timeframe]);
-
-  const refreshBrief = () => {
-    briefCacheRef.current = null;
-    setBriefRefresh((value) => value + 1);
-  };
 
   const handleBriefAction = (
     action: ChartBriefAction,
@@ -911,33 +843,41 @@ function PriceChartComponent({
     }
   };
 
-  const signalInput = buildBriefInput();
-  const signalBoard: ChartBriefMessage | null =
-    signalInput.tokens.length > 0
-      ? {
-          id: "signal-board",
-          role: "assistant",
-          stance: signalInput.tokens.some(
-            (token) => token.signal?.action === "Buy",
-          )
-            ? "buy"
-            : "review",
-          tokenAddress: null,
-          title: `Signal board · ${SIGNAL_MODE_LABELS[signalMode]}`,
-          body: signalInput.tokens
-            .map(
-              (token) =>
-                `${token.symbol || "Token"} ${token.signal?.action ?? "Watch"} ${token.signal?.score ?? 50}`,
-            )
-            .join(" · "),
-          actions: [],
-        }
-      : null;
-  const briefMessages = [
-    ...(brief?.messages ?? []),
-    ...(signalBoard ? [signalBoard] : []),
-    ...liveMessages,
-  ];
+  const signalInput = useMemo(
+    () => (infoOpen ? buildBriefInput() : null),
+    [infoOpen, buildBriefInput],
+  );
+  const signalBoard = useMemo<ChartBriefMessage | null>(() => {
+    if (!signalInput || signalInput.tokens.length === 0) {
+      return null;
+    }
+    return {
+      id: "signal-board",
+      role: "assistant",
+      stance: signalInput.tokens.some(
+        (token) => token.signal?.action === "Buy",
+      )
+        ? "buy"
+        : "review",
+      tokenAddress: null,
+      title: `Signal board · ${SIGNAL_MODE_LABELS[signalMode]}`,
+      body: signalInput.tokens
+        .map(
+          (token) =>
+            `${token.symbol || "Token"} ${token.signal?.action ?? "Watch"} ${token.signal?.score ?? 50}`,
+        )
+        .join(" · "),
+      actions: [],
+    };
+  }, [signalInput, signalMode]);
+  const briefMessages = useMemo(
+    () => [
+      ...(brief?.messages ?? []),
+      ...(signalBoard ? [signalBoard] : []),
+      ...liveMessages,
+    ],
+    [brief, signalBoard, liveMessages],
+  );
 
   const formatTime = (time: number) => {
     const date = new Date(time * 1000);
@@ -1144,6 +1084,9 @@ function PriceChartComponent({
               onAction={handleBriefAction}
               mode={signalMode}
               onModeChange={onSignalModeChange}
+              onClose={
+                onInfoOpenChange ? () => onInfoOpenChange(false) : undefined
+              }
             />
           </div>
         </SheetContent>

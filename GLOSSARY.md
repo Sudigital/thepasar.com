@@ -52,6 +52,14 @@ term is resolved, add it here; keep this page vocabulary only.
   webhook when a watch rule matches.
 - **Signal** - a stored match of a watch rule: snapshot, verdict, reasons, and a
   rationale.
+- **Token signal** - the Buy/Watch/Avoid score for one token computed from its
+  strategy, forecast, JEV decision, and momentum.
+- **Signal mode** - the Conservative, Balanced, or Aggressive preset that sets
+  the token signal's buy and watch thresholds.
+- **Signal board** - the deterministic numeric summary of the visible chart
+  tokens in the chart chat.
+- **Chart brief** - the chat-style summary of the visible chart tokens; its
+  numeric facts come from the Signal board.
 - **API** - the Rust Cloudflare Worker at `apps/api`; the only backend.
 
 ## Product invariants

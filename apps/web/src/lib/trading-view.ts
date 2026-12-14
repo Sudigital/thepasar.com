@@ -1,4 +1,10 @@
+import {
+  findPredictionHit,
+  predictionEntryTime,
+  predictionTargetInvalid,
+} from "@/lib/prediction-markers";
 import type {
+  HistoryPoint,
   Prediction,
   RuleMetric,
   RuleOperator,
@@ -66,22 +72,20 @@ export function predictionStatus(
   prediction: Prediction,
   price: number | null,
   now = Date.now() / 1_000,
+  points: HistoryPoint[] = [],
 ): PredictionStatus {
-  const entryPrice = prediction.entryPrice;
-  if (
-    typeof entryPrice === "number" &&
-    Number.isFinite(entryPrice) &&
-    entryPrice > 0
-  ) {
-    const wrongSide =
-      prediction.direction === "up"
-        ? prediction.targetPrice <= entryPrice
-        : prediction.targetPrice >= entryPrice;
-    if (wrongSide) {
-      return "Invalid";
-    }
+  if (predictionTargetInvalid(prediction)) {
+    return "Invalid";
   }
-  if (
+  const entryTime = predictionEntryTime(prediction);
+  const expiresAt =
+    (entryTime ?? Date.parse(prediction.createdAt) / 1_000) +
+    prediction.horizonHours * 3_600;
+  if (points.length > 0 && entryTime !== null) {
+    if (findPredictionHit(prediction, points, entryTime, expiresAt, now)) {
+      return "Hit";
+    }
+  } else if (
     price !== null &&
     (prediction.direction === "up"
       ? price >= prediction.targetPrice
@@ -89,7 +93,5 @@ export function predictionStatus(
   ) {
     return "Hit";
   }
-  const expiresAt =
-    Date.parse(prediction.createdAt) / 1_000 + prediction.horizonHours * 3_600;
   return now >= expiresAt ? "Missed" : "Open";
 }

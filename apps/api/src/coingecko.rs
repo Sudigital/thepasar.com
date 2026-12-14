@@ -376,18 +376,8 @@ impl PriceClient {
     }
 
     /// Build a chat-style AI brief from the visible chart snapshot.
-    /// Falls back to a deterministic local brief when OpenAI is absent or fails.
-    pub async fn fetch_chart_brief(
-        &self,
-        openai_key: Option<&str>,
-        snapshot: Value,
-    ) -> Result<Value> {
-        if let Some(key) = openai_key {
-            if let Ok(brief) = self.brief_with_ai(key, &snapshot).await {
-                return Ok(brief);
-            }
-        }
-        Ok(local_chart_brief(&snapshot, now_unix()))
+    pub async fn fetch_chart_brief(&self, key: &str, snapshot: Value) -> Result<Value> {
+        self.brief_with_ai(key, &snapshot).await
     }
 
     async fn brief_with_ai(&self, key: &str, snapshot: &Value) -> Result<Value> {
@@ -693,7 +683,7 @@ fn brief_messages_have_no_digits(messages: &[Value]) -> bool {
             message
                 .get(*key)
                 .and_then(Value::as_str)
-                .map(|text| !text.chars().any(|character| character.is_ascii_digit()))
+                .map(|text| !text.chars().any(|character| character.is_numeric()))
                 .unwrap_or(true)
         })
     })
@@ -721,14 +711,6 @@ fn brief_text(value: Option<&Value>, max: usize) -> Option<String> {
         .map(|text| text.chars().take(max).collect())
 }
 
-fn brief_number(value: Option<&Value>) -> Option<f64> {
-    match value? {
-        Value::Number(number) => number.as_f64(),
-        Value::String(text) => text.parse().ok(),
-        _ => None,
-    }
-}
-
 fn brief_stance(value: Option<&Value>) -> &'static str {
     match value.and_then(Value::as_str) {
         Some("buy") => "buy",
@@ -741,6 +723,9 @@ fn brief_stance(value: Option<&Value>) -> &'static str {
 
 fn brief_actions(value: Option<&Value>, address: Option<&str>) -> Vec<Value> {
     let mut actions = Vec::new();
+    let Some(address) = address else {
+        return actions;
+    };
     let Some(items) = value.and_then(Value::as_array) else {
         return actions;
     };
@@ -803,133 +788,6 @@ fn normalize_brief_messages(raw: Option<&Value>, snapshot: &Value) -> Vec<Value>
     messages
 }
 
-fn local_chart_brief(snapshot: &Value, now: u64) -> Value {
-    let tokens = snapshot
-        .get("tokens")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let mut messages = Vec::new();
-    let movers: Vec<String> = tokens
-        .iter()
-        .take(6)
-        .filter_map(|token| {
-            let symbol = token
-                .get("symbol")
-                .and_then(Value::as_str)
-                .filter(|value| !value.is_empty())
-                .unwrap_or("Token");
-            let change = brief_number(token.get("changePct"))?;
-            Some(format!("{symbol} {:+.2}%", change))
-        })
-        .collect();
-    messages.push(json!({
-        "id": "local-overall",
-        "role": "assistant",
-        "stance": "review",
-        "tokenAddress": null,
-        "title": "Local chart summary",
-        "body": if movers.is_empty() {
-            "No visible token snapshot yet.".to_owned()
-        } else {
-            format!("Visible movers: {}. This is a local summary because the AI brief is unavailable.", movers.join(" · "))
-        },
-        "actions": [],
-    }));
-    for (index, token) in tokens.iter().take(6).enumerate() {
-        let symbol = token
-            .get("symbol")
-            .and_then(Value::as_str)
-            .filter(|value| !value.is_empty())
-            .unwrap_or("Token");
-        let address = token.get("address").and_then(Value::as_str);
-        let change = brief_number(token.get("changePct"));
-        let forecast = token.get("forecast");
-        let expected = brief_number(forecast.and_then(|value| value.get("expectedMovePct")));
-        let regime = brief_text(forecast.and_then(|value| value.get("regime")), 32)
-            .unwrap_or_else(|| "ranging".to_owned());
-        let strategy = token.get("strategy");
-        let prediction = token.get("prediction");
-        let prediction_status = prediction
-            .and_then(|value| value.get("status"))
-            .and_then(Value::as_str)
-            .unwrap_or("none");
-        let signal = token.get("signal");
-        let signal_action = signal
-            .and_then(|value| value.get("action"))
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let stance = match signal_action {
-            "Buy" => "buy",
-            "Avoid" => "reduce-risk",
-            "Watch" => "review",
-            _ if change.is_some_and(|value| value <= -2.0) || prediction_status == "Missed" => {
-                "reduce-risk"
-            }
-            _ if strategy.is_some() || predicted_move(expected) => "watch",
-            _ => "no-action",
-        };
-        let mut body = format!(
-            "Price {} · chart {:+.2}% · forecast {} ({}).",
-            brief_text(token.get("priceLabel"), 32).unwrap_or_else(|| "n/a".to_owned()),
-            change.unwrap_or(0.0),
-            expected.map_or_else(|| "n/a".to_owned(), |value| format!("{value:+.2}%")),
-            regime,
-        );
-        if let Some(strategy) = strategy {
-            if let Some(name) = brief_text(strategy.get("name"), 48) {
-                body.push_str(&format!(" Strategy: {name}."));
-            }
-        }
-        if prediction.is_some() {
-            body.push_str(&format!(" Prediction: {prediction_status}."));
-        }
-        if let Some(score) = signal
-            .and_then(|value| value.get("score"))
-            .and_then(Value::as_u64)
-        {
-            body.push_str(&format!(" Signal {signal_action} {score}/100."));
-        }
-        let mut actions = vec![json!({
-            "kind": "open_token",
-            "label": "Open token",
-            "address": address,
-        })];
-        if strategy.is_none() {
-            actions.push(json!({
-                "kind": "add_rule",
-                "label": "Add rule",
-                "address": address,
-            }));
-        }
-        if prediction.is_none() {
-            actions.push(json!({
-                "kind": "add_prediction",
-                "label": "Add prediction",
-                "address": address,
-            }));
-        }
-        messages.push(json!({
-            "id": format!("local-{index}"),
-            "role": "assistant",
-            "stance": stance,
-            "tokenAddress": address,
-            "title": format!("{symbol} · {stance}"),
-            "body": body,
-            "actions": actions,
-        }));
-    }
-    json!({
-        "source": "local",
-        "generatedAt": now,
-        "messages": messages,
-    })
-}
-
-fn predicted_move(expected: Option<f64>) -> bool {
-    expected.is_some_and(|value| value.abs() >= 0.5)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -941,6 +799,13 @@ mod tests {
             "body": "Forecast implies a 17.8% increase."
         }]);
         assert!(!brief_messages_have_no_digits(invented.as_array().unwrap()));
+        let unicode_digits = json!([{
+            "title": "WIF buy",
+            "body": "Forecast implies a １７％ increase."
+        }]);
+        assert!(!brief_messages_have_no_digits(
+            unicode_digits.as_array().unwrap()
+        ));
         let supported = json!([{
             "title": "WIF buy",
             "body": "Momentum and forecast agree; the signal board carries the exact numbers."
@@ -949,26 +814,28 @@ mod tests {
     }
 
     #[test]
-    fn local_brief_uses_visible_tokens_and_safe_actions() {
-        let snapshot = json!({
-            "timeframe": "15m",
-            "tokens": [{
-                "address": "mint-a",
-                "symbol": "BONK",
-                "priceLabel": "$0.10",
-                "changePct": -3.2,
-                "strategy": null,
-                "prediction": { "status": "Open" },
-                "forecast": { "expectedMovePct": 0.8, "regime": "trending up" }
-            }]
-        });
-        let brief = local_chart_brief(&snapshot, 0);
-        assert_eq!(brief["source"], "local");
-        let messages = brief["messages"].as_array().expect("messages");
-        assert_eq!(messages.len(), 2);
-        assert_eq!(messages[1]["tokenAddress"], "mint-a");
-        assert_eq!(messages[1]["stance"], "reduce-risk");
-        assert_eq!(messages[1]["actions"][0]["kind"], "open_token");
+    fn ai_brief_drops_actions_when_no_token_address_is_valid() {
+        let snapshot = json!({ "tokens": [{ "address": "mint-a" }] });
+        let overall = json!([{
+            "stance": "review",
+            "tokenAddress": null,
+            "title": "Overall",
+            "body": "Summary",
+            "actions": [{ "kind": "add_rule" }, { "kind": "open_token" }]
+        }]);
+        let messages = normalize_brief_messages(Some(&overall), &snapshot);
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0]["actions"].as_array().expect("actions").len(), 0);
+
+        let token_message = json!([{
+            "stance": "watch",
+            "tokenAddress": "mint-a",
+            "title": "BONK",
+            "body": "Watch closely",
+            "actions": [{ "kind": "open_token" }]
+        }]);
+        let messages = normalize_brief_messages(Some(&token_message), &snapshot);
+        assert_eq!(messages[0]["actions"].as_array().expect("actions").len(), 1);
     }
 
     #[test]

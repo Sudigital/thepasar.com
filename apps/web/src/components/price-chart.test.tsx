@@ -171,6 +171,49 @@ describe("PriceChart", () => {
     expect(container.querySelectorAll(".prediction-call")).toHaveLength(2);
   });
 
+  it("draws an off-range Hit call line clipped to the chart", () => {
+    const now = Math.floor(Date.now() / 1_000);
+    const points = Array.from({ length: 100 }, (_, index) => {
+      const close = 100 + Math.sin(index / 6) * 0.5;
+      return {
+        time: now - (99 - index) * 3_600,
+        close,
+        open: close,
+        high: index === 60 ? 160 : close + 0.5,
+        low: close - 0.5,
+        volume: 1,
+      };
+    });
+    const entry = points[50];
+    const prediction: Prediction = {
+      id: "prediction-hit",
+      address: "a",
+      direction: "up",
+      targetPrice: 150,
+      entryPrice: entry.close,
+      entryAt: new Date(entry.time * 1_000).toISOString(),
+      horizonHours: 24,
+      note: null,
+      createdAt: new Date(entry.time * 1_000).toISOString(),
+    };
+    const { container } = render(
+      <div style={{ height: 500 }}>
+        <TestPriceChart
+          series={[{ address: "a", pool: "pool-a", points }]}
+          labels={{ a: "BONK" }}
+          timeframe="1h"
+          onTimeframeChange={vi.fn()}
+          predictions={[prediction]}
+        />
+      </div>,
+    );
+
+    expect(container.querySelectorAll(".prediction-call")).toHaveLength(1);
+    expect(
+      container.querySelector(".prediction-call path")?.getAttribute("d") ?? "",
+    ).toMatch(/L/);
+  });
+
   it("overlays one line per token with a legend", () => {
     const { container } = render(
       <div style={{ height: 400 }}>
@@ -217,6 +260,28 @@ describe("PriceChart", () => {
     ).toBeNull();
   });
 
+  it("does not load the brief while details are closed", async () => {
+    const loadBrief = vi
+      .fn()
+      .mockResolvedValue({ source: "ai", generatedAt: 1, messages: [] });
+    render(
+      <div style={{ height: 400 }}>
+        <TestPriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          infoOpen={false}
+          onInfoOpenChange={vi.fn()}
+          loadBrief={loadBrief}
+        />
+      </div>,
+    );
+
+    await Promise.resolve();
+    expect(loadBrief).not.toHaveBeenCalled();
+  });
+
   it("loads the AI chat brief when details are open", async () => {
     const loadBrief = vi.fn().mockResolvedValue({
       source: "ai",
@@ -250,6 +315,47 @@ describe("PriceChart", () => {
     expect(await screen.findByText("BONK chart brief")).toBeInTheDocument();
     expect(screen.getByText("AI chart chat")).toBeInTheDocument();
     expect(loadBrief).toHaveBeenCalled();
+  });
+
+  it("falls back to the local brief when the brief request fails", async () => {
+    const loadBrief = vi.fn().mockRejectedValue(new Error("offline"));
+    render(
+      <div style={{ height: 400 }}>
+        <TestPriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          infoOpen
+          onInfoOpenChange={vi.fn()}
+          loadBrief={loadBrief}
+        />
+      </div>,
+    );
+
+    expect(await screen.findByText("Local chart summary")).toBeInTheDocument();
+    expect(screen.getByText("Local")).toBeInTheDocument();
+  });
+
+  it("closes the chart brief from the chat header on narrow screens", async () => {
+    const onInfoOpenChange = vi.fn();
+    render(
+      <div style={{ height: 400 }}>
+        <TestPriceChart
+          series={SERIES}
+          labels={{ a: "BONK", b: "WIF" }}
+          timeframe="5m"
+          onTimeframeChange={vi.fn()}
+          infoOpen
+          onInfoOpenChange={onInfoOpenChange}
+        />
+      </div>,
+    );
+
+    const close = screen.getByRole("button", { name: "Close chart brief" });
+    expect(close.className).toContain("sm:hidden");
+    fireEvent.click(close);
+    expect(onInfoOpenChange).toHaveBeenCalledWith(false);
   });
 
   it("opens chart details from an overlay control", () => {

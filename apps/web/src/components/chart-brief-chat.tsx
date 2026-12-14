@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { RefreshCw, Sparkles } from "lucide-react";
+import { RefreshCw, Sparkles, X } from "lucide-react";
 
 import { SignalModeSelect } from "@/components/signal-mode-select";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +38,7 @@ export function ChartBriefChat({
   onAction,
   mode,
   onModeChange,
+  onClose,
 }: {
   messages: ChartBriefMessage[];
   loading: boolean;
@@ -47,6 +48,7 @@ export function ChartBriefChat({
   onAction: (action: ChartBriefAction, address: string | null) => void;
   mode: SignalMode;
   onModeChange: (mode: SignalMode) => void;
+  onClose?: () => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const lastId = messages.at(-1)?.id ?? "";
@@ -78,13 +80,26 @@ export function ChartBriefChat({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={onRefresh}
             disabled={loading}
+            style={{ height: 22 }}
+            className="rounded-full px-2 py-0 text-[11px] font-medium [&_svg]:size-3"
           >
             <RefreshCw className={loading ? "animate-spin" : undefined} />
             Refresh
           </Button>
+          {onClose ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Close chart brief"
+              className="size-8 shrink-0 rounded-full sm:hidden"
+              onClick={onClose}
+            >
+              <X className="size-4" />
+            </Button>
+          ) : null}
         </div>
       </div>
 

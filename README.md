@@ -80,14 +80,16 @@ The watch chart draws four transparent forecasts for every visible token:
 
 Token tabs and the AI chat share one deterministic signal: 35% strategy
 backtest quality, 30% forecast direction/odds, 20% JEV confidence, and 15%
-price momentum. Buy needs a score of at least 70 with two aligned drivers;
-45-69 is Watch; below 45 or two bearish drivers is Avoid.
+price momentum. Buy needs two aligned drivers (one in Aggressive mode) and a
+score of at least 70 in Conservative, 60 in Balanced, or 50 in Aggressive; any
+bearish driver blocks Buy. Below the mode's watch floor (45, 40, 35) or two
+bearish drivers is Avoid; otherwise Watch.
 The P50 forecast is the dotted line; P10 and P90 are the dashed cone. Manual
 predictions show as a token-colored entry circle, a dashed target segment across
 their horizon, and an outcome circle: filled for Hit, hollow for Missed, ring
 for Open, which marks the live position while the call is still active. Forecasts run client-side from the same closed CoinGecko candles, are
-seeded per token/candle/model, and are never persisted (ADR 0006). See "How
-forecasts work" in the chart details for the in-app explanation.
+seeded per token/candle/model, and are never persisted (ADR 0006). Open "What
+this means" in the Forecast menu for the in-app explanation.
 
 ## How Solana is used
 

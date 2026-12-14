@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { predictionStatus } from "@/lib/trading-view";
-import type { Prediction } from "@/lib/types";
+import type { HistoryPoint, Prediction } from "@/lib/types";
 
 function prediction(overrides: Partial<Prediction>): Prediction {
   return {
@@ -34,6 +34,24 @@ describe("predictionStatus", () => {
         prediction({ direction: "up", entryPrice: 0.1, targetPrice: 0.12 }),
         0.125,
         Date.parse("2026-12-14T16:00:00.000Z") / 1_000,
+      ),
+    ).toBe("Hit");
+  });
+
+  it("marks a wick hit even after the price falls back", () => {
+    const created = Date.parse("2026-12-14T15:00:00.000Z") / 1_000;
+    const points: HistoryPoint[] = [
+      { time: created + 600, close: 100, open: 100, high: 101, low: 99, volume: 1 },
+      { time: created + 3_600, close: 104, open: 103, high: 111, low: 103, volume: 1 },
+      { time: created + 7_200, close: 104, open: 104, high: 105, low: 103, volume: 1 },
+    ];
+
+    expect(
+      predictionStatus(
+        prediction({ direction: "up", entryPrice: 100, targetPrice: 110 }),
+        104,
+        created + 7_200,
+        points,
       ),
     ).toBe("Hit");
   });

@@ -429,7 +429,7 @@ export function TokenPredictionTab({
       ) : (
         <div className="grid gap-2">
           {tokenPredictions.map((prediction) => {
-            const status = predictionStatus(prediction, price);
+            const status = predictionStatus(prediction, price, undefined, points);
             return (
               <div
                 key={prediction.id}

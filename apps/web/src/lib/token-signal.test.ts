@@ -84,6 +84,43 @@ describe("scoreTokenSignal", () => {
     expect(signal.score).toBe(50);
   });
 
+  it("does not buy when a bearish driver conflicts with aligned bullish drivers", () => {
+    const signal = scoreTokenSignal({
+      mode: "balanced",
+      changePct: 1.2,
+      strategy: {
+        name: "Momentum",
+        signals: ["ema_cross"],
+        filters: [],
+        combineMode: "AND",
+        netReturnPct: 12.4,
+        winRatePct: 57,
+        totalTrades: 7,
+      },
+      prediction: {
+        direction: "down",
+        targetPrice: 0.08,
+        horizonHours: 24,
+        status: "Missed",
+        jevNoul: 0.72,
+      },
+      forecast: {
+        model: "Monte Carlo GBM",
+        horizon: 12,
+        expectedMovePct: 1.2,
+        regime: "TRENDING_UP",
+        upPct: 52,
+        flatPct: 22,
+        downPct: 26,
+      },
+    });
+
+    expect(signal.bullishDrivers).toBeGreaterThanOrEqual(2);
+    expect(signal.bearishDrivers).toBeGreaterThanOrEqual(1);
+    expect(signal.score).toBeGreaterThanOrEqual(60);
+    expect(signal.action).toBe("Watch");
+  });
+
   it("lets the user choose conservative, balanced, or aggressive buy gates", () => {
     const input = {
       changePct: 0.2,

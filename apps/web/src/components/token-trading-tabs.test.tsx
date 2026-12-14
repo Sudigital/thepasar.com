@@ -56,13 +56,14 @@ const PREDICTION: Prediction = {
 };
 
 function points(): HistoryPoint[] {
+  const start = Date.parse(PREDICTION.createdAt) / 1_000;
   return Array.from({ length: 100 }, (_, index) => {
     const close = 0.4 + Math.sin(index / 7) * 0.02 + index * 0.0002;
     return {
-      time: 1_760_000_000 + index * 3_600,
+      time: start + index * 3_600,
       close,
       open: close,
-      high: close * 1.01,
+      high: index === 10 ? 0.7 : close * 1.01,
       low: close * 0.99,
       volume: 1_000 + index,
     };
@@ -171,6 +172,45 @@ describe("TokenPredictionTab", () => {
     expect(screen.getByText(/next candle/)).toBeInTheDocument();
     expect(screen.getByText("Hit")).toBeInTheDocument();
     expect(screen.getByText("Breakout")).toBeInTheDocument();
+  });
+
+  it("marks a wick hit in the token prediction list after price falls back", () => {
+    const created = Date.parse(PREDICTION.createdAt) / 1_000;
+    const hitPoints: HistoryPoint[] = [
+      {
+        time: created + 3_600,
+        close: 0.45,
+        open: 0.45,
+        high: 0.65,
+        low: 0.44,
+        volume: 1,
+      },
+      {
+        time: created + 7_200,
+        close: 0.45,
+        open: 0.45,
+        high: 0.46,
+        low: 0.44,
+        volume: 1,
+      },
+    ];
+    render(
+      <TokenPredictionTab
+        address={ADDRESS}
+        predictions={[PREDICTION]}
+        prices={{ [ADDRESS]: 0.45 }}
+        points={hitPoints}
+        intervalSecs={3_600}
+        forecastOn={false}
+        forecastModel="monte_carlo_gbm"
+        forecastHorizon={12}
+        pending={false}
+        onAdd={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Hit")).toBeInTheDocument();
   });
 
   it("wires add and delete", () => {

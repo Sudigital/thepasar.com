@@ -469,6 +469,15 @@ describe("TokenInsightsDialog", () => {
       0,
     );
 
+    const header = screen
+      .getByRole("button", { name: "Next token" })
+      .closest('[data-slot="dialog-header"]');
+    expect(header).not.toBeNull();
+    expect(header).toContainElement(
+      screen.getByRole("button", { name: "Previous token" }),
+    );
+    expect(screen.getByLabelText("Token 1 of 2")).toHaveTextContent("1/2");
+
     fireEvent.click(screen.getByRole("button", { name: "Next token" }));
     expect(onNavigate).toHaveBeenCalledWith("second");
     onNavigate.mockClear();
@@ -567,6 +576,38 @@ describe("TokenInsightsDialog", () => {
     fireEvent.click(predictionTab);
     expect(await screen.findByText(/Monte Carlo GBM/)).toBeInTheDocument();
     expect(screen.getByText("Breakout")).toBeInTheDocument();
+  });
+
+  it("keeps Strategy and Prediction tabs usable while insights load", async () => {
+    renderDialog(vi.fn().mockReturnValue(new Promise(() => {})));
+
+    const strategyTab = screen.getByRole("tab", { name: "Strategy" });
+    fireEvent.mouseDown(strategyTab);
+    fireEvent.click(strategyTab);
+    expect(
+      await screen.findByText(/no threshold rule for this token/i),
+    ).toBeInTheDocument();
+
+    const predictionTab = screen.getByRole("tab", { name: "Prediction" });
+    fireEvent.mouseDown(predictionTab);
+    fireEvent.click(predictionTab);
+    expect(
+      await screen.findByText(/no prediction for this token/i),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps Strategy and Prediction tabs when the insight request fails", async () => {
+    const loadInsights = vi.fn().mockRejectedValue(new Error("insights failed"));
+    renderDialog(loadInsights);
+
+    expect(await screen.findByText("insights failed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    const strategyTab = screen.getByRole("tab", { name: "Strategy" });
+    fireEvent.mouseDown(strategyTab);
+    fireEvent.click(strategyTab);
+    expect(
+      await screen.findByText(/no threshold rule for this token/i),
+    ).toBeInTheDocument();
   });
 
   it("shows a retry state when the request fails", async () => {

@@ -706,6 +706,7 @@ function Dashboard({
         predictions={predictions}
         prices={latestPrices}
         meta={tokenMeta}
+        history={history}
         pending={actionPending}
         scanAddress={scanAddress}
         onScanAddressChange={setScanAddress}

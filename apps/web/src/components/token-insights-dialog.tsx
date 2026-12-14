@@ -31,18 +31,12 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
+import { buildChartBriefToken } from "@/lib/chart-brief";
+import { prepareSeries } from "@/lib/chart";
 import { errorMessage } from "@/lib/errors";
-import { formatUsd, shortAddress } from "@/lib/format";
-import {
-  FORECAST_MODEL_LABELS,
-  runForecast,
-  type ForecastModelId,
-} from "@/lib/prediction";
-import {
-  signalFromChartToken,
-  type SignalMode,
-} from "@/lib/token-signal";
-import { predictionStatus } from "@/lib/trading-view";
+import { shortAddress } from "@/lib/format";
+import { runForecast, type ForecastModelId } from "@/lib/prediction";
+import type { SignalMode } from "@/lib/token-signal";
 import { TIMEFRAME_CONFIG, type Timeframe } from "@/lib/timeframes";
 import type { SavedJsonStrategy } from "@/lib/saved-strategies";
 import type {
@@ -153,54 +147,20 @@ export function TokenInsightsDialog({
     if (!address) return null;
     const series = history.find((item) => item.address === address);
     if (!series || series.points.length === 0) return null;
-    const lastTime = series.points.at(-1)?.time ?? 0;
-    const cutoff =
-      lastTime - TIMEFRAME_CONFIG[timeframe].windowHours * 3_600;
-    const windowPoints = series.points.filter(
-      (point) => point.time >= cutoff,
-    );
-    const first = windowPoints[0]?.close ?? 0;
-    const last = windowPoints.at(-1)?.close ?? 0;
-    const price = prices[address] ?? last;
+    const prepared = prepareSeries(
+      history,
+      {},
+      TIMEFRAME_CONFIG[timeframe].windowHours,
+    ).find((item) => item.address === address);
+    if (!prepared) return null;
+    const price = prices[address] ?? prepared.lastPrice;
     if (!(price > 0)) return null;
-    const changePct = first > 0 ? (last / first - 1) * 100 : 0;
     const saved = strategies.find((candidate) =>
       candidate.addresses.includes(address),
     );
-    const savedResult = saved?.results.find(
-      (result) => result.address === address,
-    );
     const rule = rules.find((candidate) => candidate.address === address);
-    const strategy = saved
-      ? {
-          name: saved.name,
-          signals: saved.config.signals,
-          filters: saved.config.filters,
-          combineMode: saved.config.combineMode,
-          netReturnPct: savedResult?.netReturnPct ?? null,
-          winRatePct: savedResult?.winRatePct ?? null,
-          totalTrades: savedResult?.totalTrades ?? null,
-        }
-      : rule
-        ? {
-            name: "Threshold rule",
-            signals: [],
-            filters: [],
-            combineMode: "AND" as const,
-            netReturnPct: null,
-            winRatePct: null,
-            totalTrades: null,
-          }
-        : null;
-    const latestPrediction = predictions
-      .filter((candidate) => candidate.address === address)
-      .sort(
-        (left, right) =>
-          Date.parse(right.createdAt) - Date.parse(left.createdAt),
-      )[0];
-    const jevAnswer = latestPrediction?.jev?.answer;
     const forecastResult = forecastOn
-        ? runForecast({
+      ? runForecast({
           address,
           points: series.points,
           model: forecastModel,
@@ -211,41 +171,23 @@ export function TokenInsightsDialog({
         })
       : null;
     const forecast =
-      forecastResult && forecastResult.cone.length > 0
-        ? {
-            model: FORECAST_MODEL_LABELS[forecastModel],
-            horizon: forecastHorizon,
-            expectedMovePct: forecastResult.expectedMovePct,
-            regime: forecastResult.regime,
-            upPct: forecastResult.nextCandleProb.upPct,
-            flatPct: forecastResult.nextCandleProb.flatPct,
-            downPct: forecastResult.nextCandleProb.downPct,
-          }
-        : null;
-    return signalFromChartToken({
+      forecastResult && forecastResult.cone.length > 0 ? forecastResult : null;
+    return buildChartBriefToken({
       address,
-      symbol: series.symbol?.replace(/^\$/, "") ?? "",
+      symbol: series.symbol,
       name: series.name ?? address,
-      priceLabel: formatUsd(price),
-      changePct,
-      strategy,
-      prediction: latestPrediction
-        ? {
-            direction: latestPrediction.direction,
-            targetPrice: latestPrediction.targetPrice,
-            horizonHours: latestPrediction.horizonHours,
-            status: predictionStatus(latestPrediction, price),
-            jevNoul:
-              jevAnswer?.type === "noul"
-                ? jevAnswer.noul
-                : jevAnswer?.type === "choice"
-                  ? jevAnswer.confidence
-                  : null,
-          }
-        : null,
+      fallbackLabel: address,
+      price,
+      changePct: prepared.lastPct,
+      savedStrategy: saved ?? null,
+      rule: rule ?? null,
+      predictions,
+      points: series.points,
       forecast,
-      signal: null,
-    }, signalMode);
+      forecastModel: forecast ? forecastModel : null,
+      forecastHorizon,
+      signalMode,
+    }).signal;
   }, [
     address,
     history,
@@ -354,25 +296,29 @@ export function TokenInsightsDialog({
 
   const token = data?.token;
   const title = token?.name ?? token?.symbol ?? "Token insights";
-  const tabs = data
-    ? [
-        { value: "overview", label: "Overview" },
-        { value: "strategy", label: "Strategy" },
-        { value: "prediction", label: "Prediction" },
-        ...(data.safety || data.holders ? [{ value: "safety", label: "Safety" }] : []),
-        ...(data.market_context ? [{ value: "market", label: "Market" }] : []),
-        ...(data.pools.length > 0 || data.errors.pools
-          ? [{ value: "pools", label: "Pools" }]
-          : []),
-        ...(data.traders.length > 0 ||
-        data.trades.length > 0 ||
-        data.errors.traders ||
-        data.errors.trades
-          ? [{ value: "activity", label: "Activity" }]
-          : []),
-        ...(data.rwa ? [{ value: "tokenized", label: "Tokenized stock" }] : []),
-      ]
-    : [];
+  const tabs = [
+    { value: "overview", label: "Overview" },
+    { value: "strategy", label: "Strategy" },
+    { value: "prediction", label: "Prediction" },
+    ...(data
+      ? [
+          ...(data.safety || data.holders
+            ? [{ value: "safety", label: "Safety" }]
+            : []),
+          ...(data.market_context ? [{ value: "market", label: "Market" }] : []),
+          ...(data.pools.length > 0 || data.errors.pools
+            ? [{ value: "pools", label: "Pools" }]
+            : []),
+          ...(data.traders.length > 0 ||
+          data.trades.length > 0 ||
+          data.errors.traders ||
+          data.errors.trades
+            ? [{ value: "activity", label: "Activity" }]
+            : []),
+          ...(data.rwa ? [{ value: "tokenized", label: "Tokenized stock" }] : []),
+        ]
+      : []),
+  ];
 
   return (
     <Dialog
@@ -386,36 +332,47 @@ export function TokenInsightsDialog({
       }}
     >
       <DialogContent className="grid h-[min(90vh,860px)] max-h-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-visible p-0 sm:max-w-4xl">
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          aria-label="Previous token"
-          disabled={!previous}
-          onClick={() => previous && onNavigate?.(previous)}
-          className="absolute top-1/2 left-1 z-30 -translate-y-1/2 rounded-full border-verdict-caution bg-verdict-caution text-background shadow-sm backdrop-blur hover:bg-verdict-caution/90 hover:text-background lg:-left-12"
-        >
-          <ChevronLeft data-icon="inline-start" />
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          aria-label="Next token"
-          disabled={!next}
-          onClick={() => next && onNavigate?.(next)}
-          className="absolute top-1/2 right-1 z-30 -translate-y-1/2 rounded-full border-verdict-caution bg-verdict-caution text-background shadow-sm backdrop-blur hover:bg-verdict-caution/90 hover:text-background lg:-right-12"
-        >
-          <ChevronRight data-icon="inline-start" />
-        </Button>
         <DialogHeader className="shrink-0 px-6 pt-6 pr-12">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-1">
               <DialogTitle className="truncate">{title}</DialogTitle>
-              <DialogDescription className="font-mono text-xs">
-                {address ? shortAddress(address, 6) : ""} · token insight
-                {index >= 0 ? ` · ${index + 1} / ${tokenOrder.length}` : ""}
-              </DialogDescription>
+              <div className="flex flex-wrap items-center gap-4">
+                <DialogDescription className="font-mono text-xs">
+                  {address ? shortAddress(address, 6) : ""} · token insight
+                </DialogDescription>
+                {index >= 0 ? (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label="Previous token"
+                      disabled={!previous}
+                      onClick={() => previous && onNavigate?.(previous)}
+                      className="size-5 rounded-full border-verdict-caution bg-verdict-caution p-0 text-background shadow-sm hover:bg-verdict-caution/90 hover:text-background [&_svg]:size-3"
+                    >
+                      <ChevronLeft data-icon="inline-start" />
+                    </Button>
+                    <span
+                      aria-label={`Token ${index + 1} of ${tokenOrder.length}`}
+                      className="font-mono text-[11px] font-medium text-muted-foreground"
+                    >
+                      {index + 1}/{tokenOrder.length}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label="Next token"
+                      disabled={!next}
+                      onClick={() => next && onNavigate?.(next)}
+                      className="size-5 rounded-full border-verdict-caution bg-verdict-caution p-0 text-background shadow-sm hover:bg-verdict-caution/90 hover:text-background [&_svg]:size-3"
+                    >
+                      <ChevronRight data-icon="inline-start" />
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-1">
               <Button
@@ -435,23 +392,11 @@ export function TokenInsightsDialog({
           </div>
         </DialogHeader>
 
-        <div className="min-h-0 overflow-hidden">
-          {loading && !data ? (
-            <div className="h-full overflow-y-auto px-6 py-4">
-              <LoadingBody />
-            </div>
-          ) : null}
-
-          {error && !data ? (
-            <div className="px-6 py-4">
-              <RetryAlert message={error} onRetry={refresh} />
-            </div>
-          ) : null}
-
+        <div className="flex h-full min-h-0 flex-col overflow-hidden">
           {data ? (
-            <div className="flex h-full min-h-0 flex-col">
+            <div className="shrink-0">
               {error ? (
-                <div className="shrink-0 px-6 pt-3">
+                <div className="px-6 pt-3">
                   <Alert variant="destructive">
                     <AlertDescription>{error}</AlertDescription>
                   </Alert>
@@ -460,7 +405,7 @@ export function TokenInsightsDialog({
 
               <div
                 data-testid="token-insights-swipe"
-                className="shrink-0 px-6 pt-4"
+                className="px-6 pt-4"
                 style={{ touchAction: "pan-y" }}
                 onPointerDown={handlePointerDown}
                 onPointerUp={handlePointerUp}
@@ -470,80 +415,90 @@ export function TokenInsightsDialog({
               >
                 <Summary data={data} />
               </div>
+            </div>
+          ) : null}
 
-              <Tabs
-                defaultValue="overview"
-                className="mt-4 flex min-h-0 flex-1 flex-col"
-              >
-                <TabsList
-                  variant="line"
-                  className="mx-6 shrink-0 justify-start overflow-x-auto"
-                >
-                  {tabs.map((tab) => (
-                    <TabsTrigger key={tab.value} value={tab.value}>
-                      {tab.label}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
+          <Tabs
+            defaultValue="overview"
+            className="mt-4 flex min-h-0 flex-1 flex-col"
+          >
+            <TabsList
+              variant="line"
+              className="mx-6 shrink-0 justify-start overflow-x-auto"
+            >
+              {tabs.map((tab) => (
+                <TabsTrigger key={tab.value} value={tab.value}>
+                  {tab.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
 
-                <TabsContent
-                  value="overview"
-                  className="mt-1 min-h-0 flex-1 overflow-y-auto px-6 pb-3"
-                >
-                  <OverviewTab
-                    data={data}
-                    showLatestNews={showLatestNews}
-                    onShowLatestNews={() => setShowLatestNews(true)}
-                  />
-                </TabsContent>
+            <TabsContent
+              value="overview"
+              className="mt-1 min-h-0 flex-1 overflow-y-auto px-6 pb-3"
+            >
+              {data ? (
+                <OverviewTab
+                  data={data}
+                  showLatestNews={showLatestNews}
+                  onShowLatestNews={() => setShowLatestNews(true)}
+                />
+              ) : loading ? (
+                <LoadingBody />
+              ) : error ? (
+                <RetryAlert message={error} onRetry={refresh} />
+              ) : null}
+            </TabsContent>
 
-                <TabsContent
-                  value="strategy"
-                  className="mt-3 min-h-0 flex-1 overflow-y-auto px-6 pb-3"
-                >
-                  <TokenStrategyTab
-                    address={address ?? ""}
-                    rules={rules}
-                    strategies={strategies}
-                    prices={prices}
-                    pending={pending}
-                    onAdd={() => onAddStrategy?.()}
-                    onEdit={(rule) => onEditRule?.(rule)}
-                    onStop={(id) => onDeleteRule?.(id)}
-                    onDeleteStrategy={(id) => onDeleteStrategy?.(id)}
-                    signal={signal}
-                    onAddPrediction={() => onAddPrediction?.()}
-                    signalMode={signalMode}
-                    onSignalModeChange={onSignalModeChange}
-                  />
-                </TabsContent>
+            <TabsContent
+              value="strategy"
+              className="mt-3 min-h-0 flex-1 overflow-y-auto px-6 pb-3"
+            >
+              <TokenStrategyTab
+                address={address ?? ""}
+                rules={rules}
+                strategies={strategies}
+                prices={prices}
+                pending={pending}
+                onAdd={() => onAddStrategy?.()}
+                onEdit={(rule) => onEditRule?.(rule)}
+                onStop={(id) => onDeleteRule?.(id)}
+                onDeleteStrategy={(id) => onDeleteStrategy?.(id)}
+                signal={signal}
+                onAddPrediction={() => onAddPrediction?.()}
+                signalMode={signalMode}
+                onSignalModeChange={onSignalModeChange}
+              />
+            </TabsContent>
 
-                <TabsContent
-                  value="prediction"
-                  className="mt-3 min-h-0 flex-1 overflow-y-auto px-6 pb-3"
-                >
-                  <TokenPredictionTab
-                    address={address ?? ""}
-                    predictions={predictions}
-                    prices={prices}
-                    points={
-                      history.find((item) => item.address === address)?.points ??
-                      []
-                    }
-                    intervalSecs={TIMEFRAME_CONFIG[timeframe].seconds}
-                    forecastOn={forecastOn}
-                    forecastModel={forecastModel}
-                    forecastHorizon={forecastHorizon}
-                    pending={pending}
-                    onAdd={() => onAddPrediction?.()}
-                    onDelete={(id) => onDeletePrediction?.(id)}
-                    signal={signal}
-                    onAddRule={() => onAddStrategy?.()}
-                    signalMode={signalMode}
-                    onSignalModeChange={onSignalModeChange}
-                  />
-                </TabsContent>
+            <TabsContent
+              value="prediction"
+              className="mt-3 min-h-0 flex-1 overflow-y-auto px-6 pb-3"
+            >
+              <TokenPredictionTab
+                address={address ?? ""}
+                predictions={predictions}
+                prices={prices}
+                points={
+                  history.find((item) => item.address === address)?.points ??
+                  []
+                }
+                intervalSecs={TIMEFRAME_CONFIG[timeframe].seconds}
+                forecastOn={forecastOn}
+                forecastModel={forecastModel}
+                forecastHorizon={forecastHorizon}
+                pending={pending}
+                onAdd={() => onAddPrediction?.()}
+                onDelete={(id) => onDeletePrediction?.(id)}
+                signal={signal}
+                onAddRule={() => onAddStrategy?.()}
+                signalMode={signalMode}
+                onSignalModeChange={onSignalModeChange}
+              />
+            </TabsContent>
 
+            {data ? (
+              <>
                 {data.safety || data.holders ? (
                   <TabsContent
                     value="safety"
@@ -597,9 +552,9 @@ export function TokenInsightsDialog({
                     <Receipt receipt={data.receipts.rwa} className="mt-3" />
                   </TabsContent>
                 ) : null}
-              </Tabs>
-            </div>
-          ) : null}
+              </>
+            ) : null}
+          </Tabs>
         </div>
 
         <p className="shrink-0 border-t border-border/60 px-6 py-3 font-mono text-[10px] text-muted-foreground">
