@@ -1,8 +1,5 @@
 import { type ReactNode, useState } from 'react'
-import { View } from 'react-native'
-import { Button } from 'heroui-native/button'
-import { Card } from 'heroui-native/card'
-import { Input } from 'heroui-native/input'
+import { Button, Card, Input, Text, YStack } from 'tamagui'
 
 import { formatError } from '@/features/wallet/util/format-error'
 import { ToolsUiStatusAlert } from '@/features/tools/ui/tools-ui-status-alert'
@@ -35,39 +32,40 @@ export function ToolsUiActionCard({
   const submitDisabled = !text.trim() || isLoading
 
   return (
-    <Card className="w-full gap-3 p-4">
-      <Card.Body className="gap-4">
-        <View className="gap-1">
-          <Card.Title className="text-xl font-bold">{title}</Card.Title>
-          <Card.Description className="leading-relaxed">{description}</Card.Description>
-        </View>
-        {renderExtra?.(text)}
-        <Input autoCapitalize="none" editable={!isLoading} onChangeText={setText} placeholder="Text" value={text} />
-        {status ? <ToolsUiStatusAlert {...status} /> : null}
-        <Button
-          isDisabled={submitDisabled}
-          variant="outline"
-          onPress={async () => {
-            const value = text.trim()
-            if (!value || isLoading) {
-              return
-            }
+    <Card gap={12} p={16}>
+      <YStack gap={4}>
+        <Text fontSize={16} fontWeight="600">
+          {title}
+        </Text>
+        <Text color="color-10" fontSize={12}>
+          {description}
+        </Text>
+      </YStack>
+      {renderExtra?.(text)}
+      <Input disabled={isLoading} onChangeText={setText} placeholder="Text" value={text} />
+      {status ? <ToolsUiStatusAlert {...status} /> : null}
+      <Button
+        disabled={submitDisabled}
+        onPress={() => {
+          const value = text.trim()
+          if (!value || isLoading) return
 
+          void (async () => {
             try {
               setStatus(null)
               setStatus(await onSubmit(value))
-            } catch (error) {
+            } catch (caught) {
               setStatus({
-                description: formatError(error),
+                description: formatError(caught),
                 status: 'danger',
                 title: `${title} failed`,
               })
             }
-          }}
-        >
-          {isLoading ? 'Working...' : actionLabel}
-        </Button>
-      </Card.Body>
+          })()
+        }}
+      >
+        {isLoading ? 'Working…' : actionLabel}
+      </Button>
     </Card>
   )
 }

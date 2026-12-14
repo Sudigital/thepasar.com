@@ -1,4 +1,16 @@
 export function formatError(error: unknown) {
+  const message = readMessage(error)
+
+  if (
+    /cancellationexception|local association cancelled|session closed|cancelled by user|canceled by user/i.test(message)
+  ) {
+    return 'The wallet canceled the request. Try again.'
+  }
+
+  return message
+}
+
+function readMessage(error: unknown) {
   if (error instanceof Error) {
     return error.message
   }

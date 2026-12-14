@@ -1,11 +1,10 @@
-import { Account, type SignInPayload, type SolanaClusterId } from '@wallet-ui/react-native-kit'
+import type { Account, SignInPayload, SolanaClusterId } from '@wallet-ui/react-native-kit'
 
-import * as Linking from 'expo-linking'
-import { WalletSignInSession } from '@/features/wallet/util/create-sign-in-session'
+import type { WalletSignInSession } from '@/features/wallet/util/create-sign-in-session'
 
-export const APP_DOMAIN = 'thepasar'
-export const APP_URI = Linking.createURL('/')
-export const EXPIRES_AT_SECONDS = 60
+export const APP_DOMAIN = 'thepasar.com'
+export const APP_URI = 'https://thepasar.com'
+export const EXPIRES_AT_SECONDS = 300
 
 export function createSignInPayload({
   account,
@@ -30,7 +29,7 @@ export function createSignInPayload({
     nonce: session.nonce,
     notBefore: issuedAt,
     requestId: session.requestId,
-    resources: [createAppResource('/settings'), createAppResource('/tools'), createAppResource('/wallet')].sort(),
+    resources: [createAppResource('/activity'), createAppResource('/scan'), createAppResource('/settings')].sort(),
     statement,
     uri,
     version: '1',
