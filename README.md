@@ -30,6 +30,7 @@ Long Tail hackathon submission. Two products on one monorepo and one Rust API.
 - `GET /v1/health`
 - `POST /v1/scan` - Solana token facts + ThePasar safety card
 - `POST /v1/history` - OHLCV closes for up to 6 mints (deepest pool per mint, Privy bearer)
+- `GET /v1/tokens/:address/insights` - one token's market, safety, holders, pools, top traders, trades, tokenized-stock identity, and news (Privy bearer; `timeframe` query)
 - `GET|POST /v1/strategy-configs`, `DELETE /v1/strategy-configs/:id`
 - `GET|POST /v1/predictions`, `POST /v1/decisions`
 - `GET|POST /v1/rules`, `PUT|DELETE /v1/rules/:id`
@@ -41,11 +42,17 @@ The Coingecko key and the internal secret stay in the Worker. See
 
 ## How Coingecko API is used
 
-`POST /v1/scan` fetches `/onchain/networks/solana/tokens/{mint}/info`, the token
-pools, and the simple token price with the Pro `x-cg-pro-api-key` header. The
-facts are normalized in `crates/core`, turned into a `looks_ok | caution | avoid
-| unknown` verdict with reasons, and hashed into the evidence blob. Every surface
-shows "Data by Coingecko API"; verdicts and scores are ThePasar's.
+ `POST /v1/scan` fetches `/onchain/networks/solana/tokens/{mint}/info`, the token
+ pools, and the simple token price with the Pro `x-cg-pro-api-key` header. The
+ facts are normalized in `crates/core`, turned into a `looks_ok | caution | avoid
+ | unknown` verdict with reasons, and hashed into the evidence blob.
+
+`GET /v1/tokens/:address/insights` fans out server-side to token info, pools,
+top holders, top traders, trades, coin details, news, and the RWA issuer list.
+The response carries a per-section `errors` map and a `receipts` map naming the
+CoinGecko endpoint and fetch time behind each block; the watch chart's token
+dialog renders it in five tabs. Every surface shows "Data by Coingecko API";
+verdicts and scores are ThePasar's.
 
 ## How Solana is used
 

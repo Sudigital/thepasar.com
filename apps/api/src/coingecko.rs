@@ -204,7 +204,7 @@ impl PriceClient {
         Ok(history)
     }
 
-    async fn fetch_json(&self, path: &str) -> Result<Value> {
+    pub(crate) async fn fetch_json(&self, path: &str) -> Result<Value> {
         let url = format!("{}{path}", self.base_url);
 
         for attempt in 0..MAX_ATTEMPTS {

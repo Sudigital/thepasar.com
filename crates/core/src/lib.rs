@@ -4,6 +4,7 @@
 //! compiled and tested on the host as well as to `wasm32-unknown-unknown`.
 
 pub mod history;
+pub mod insights;
 pub mod market;
 pub mod monitor;
 pub mod rules;
@@ -12,6 +13,15 @@ pub mod strategy;
 
 pub use history::{
     parse_ohlcv, parse_token_meta, HistoryError, HistoryPoint, TokenHistory, TokenMeta,
+};
+pub use insights::{
+    parse_global, parse_holders, parse_market, parse_movers, parse_news, parse_off_hours,
+    parse_pools, parse_rwa_asset, parse_token, parse_traders, parse_trades, parse_trending,
+    rwa_candidate_ids, InsightDistribution, InsightGlobal, InsightHolder, InsightHolders,
+    InsightIssuer, InsightMarket, InsightMarketContext, InsightMover, InsightNews, InsightOffHours,
+    InsightOffHoursMove, InsightPool, InsightPoolWindow, InsightReceipt, InsightRwa,
+    InsightRwaMarket, InsightRwaMarketData, InsightRwaToken, InsightToken, InsightTrade,
+    InsightTrader, InsightTrending, TokenInsight,
 };
 pub use market::{
     normalize_asset, normalize_currency, normalize_subject, normalize_token_address,

@@ -60,7 +60,7 @@ impl MarketSnapshot {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct TokenFacts {
     pub address: String,
     pub name: Option<String>,
@@ -387,7 +387,7 @@ pub fn parse_token_facts(
     })
 }
 
-fn number_from_value(value: &Value) -> Option<f64> {
+pub(crate) fn number_from_value(value: &Value) -> Option<f64> {
     value
         .as_f64()
         .or_else(|| value.as_str().and_then(|text| text.trim().parse().ok()))
@@ -405,7 +405,7 @@ fn authority(value: Option<&Value>) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn parse_iso8601(raw: &str) -> Option<u64> {
+pub(crate) fn parse_iso8601(raw: &str) -> Option<u64> {
     let value = raw.trim();
     let bytes = value.as_bytes();
     if bytes.len() < 19 || bytes[4] != b'-' || bytes[7] != b'-' || bytes[10] != b'T' {
