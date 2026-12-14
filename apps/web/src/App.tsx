@@ -179,6 +179,8 @@ function Dashboard({
       return {
         points: series?.points ?? [],
         reserveUsd: series?.reserve_usd ?? null,
+        poolAgeHours: series?.pool_age_hours ?? null,
+        recentBuyRatio: series?.recent_buy_ratio ?? null,
       };
     },
     [requireToken],
@@ -562,6 +564,7 @@ function Dashboard({
             note={historyError}
             strategies={rules}
             jsonStrategies={jsonStrategies}
+            predictions={predictions}
             livePrices={live.prices}
             liveConnected={live.connected}
             infoOpen={chartInfoOpen}

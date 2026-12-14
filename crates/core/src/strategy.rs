@@ -1,23 +1,42 @@
 //! Deterministic signal/filter engine shared by the live monitor and tests.
 //!
-//! Mirrors the browser backtest (`apps/web/src/lib/backtest.ts`): EMA 9/21,
-//! MACD histogram, RSI 14, Bollinger lower band, cumulative VWAP, volume-spike,
-//! buy-pressure, min-liquidity, and ATR stop.
+//! Mirrors the browser backtest (`apps/web/src/lib/backtest.ts`): EMA 12/26,
+//! triple EMA 8/21/55, MACD histogram, RSI 14, Stochastic RSI, Bollinger
+//! breakout/bounce, cumulative VWAP, MFI 14, Parabolic SAR, ADX, volume-spike,
+//! buy-pressure, min-liquidity, pool-age, and ATR trailing-stop guardrails.
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::history::HistoryPoint;
 
-pub const SIGNAL_IDS: [&str; 5] = [
+pub const SIGNAL_IDS: [&str; 10] = [
     "ema_cross",
+    "triple_ema",
     "macd_hist",
     "rsi_reversion",
+    "stoch_rsi",
     "bb_breakout",
+    "bb_bounce",
     "vwap_reclaim",
+    "mfi_flow",
+    "psar_flip",
 ];
-pub const FILTER_IDS: [&str; 4] = ["min_liquidity", "volume_spike", "buy_pressure", "atr_stop"];
-pub const WARMUP: usize = 35;
+pub const FILTER_IDS: [&str; 6] = [
+    "min_liquidity",
+    "pool_age",
+    "adx_trend",
+    "volume_spike",
+    "buy_pressure",
+    "atr_stop",
+];
+pub const WARMUP: usize = 60;
+
+pub const MIN_RESERVE_USD: f64 = 50_000.0;
+pub const MIN_POOL_AGE_HOURS: f64 = 24.0;
+pub const MIN_ADX: f64 = 25.0;
+pub const MIN_BUY_RATIO: f64 = 0.55;
+pub const VOLUME_SPIKE_MULTIPLE: f64 = 1.5;
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -29,6 +48,13 @@ pub struct StrategyConfig {
     pub filters: Vec<String>,
     #[serde(default)]
     pub min_reserve_usd: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct StrategyContext {
+    pub reserve_usd: Option<f64>,
+    pub pool_age_hours: Option<f64>,
+    pub recent_buy_ratio: Option<f64>,
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -82,8 +108,10 @@ impl StrategyConfig {
 pub struct StrategyEvaluation {
     /// Signal and filters are true: an entry is allowed.
     pub entry: bool,
-    /// Raw signal at the latest candle.
+    /// Any selected signal wants a long position.
     pub signal: bool,
+    /// Any selected signal wants to exit.
+    pub exit_signal: bool,
     /// Filters pass at the latest candle.
     pub filters_pass: bool,
     pub close: f64,
@@ -93,7 +121,10 @@ pub struct StrategyEvaluation {
     pub rsi: Option<f64>,
     pub macd_hist: Option<f64>,
     pub bb_lower: Option<f64>,
+    pub bb_middle: Option<f64>,
+    pub bb_upper: Option<f64>,
     pub vwap: Option<f64>,
+    pub adx: Option<f64>,
 }
 
 /// Round-trip fee used by both the browser backtest and the live alert text.
@@ -142,8 +173,8 @@ pub fn next_action(
     uses_atr: bool,
 ) -> StrategyAction {
     if in_position {
-        let stop_hit = stop_price.is_some_and(|stop| evaluation.low <= stop);
-        if stop_hit || !evaluation.signal {
+        let stop_hit = stop_price.is_some_and(|stop| evaluation.close < stop);
+        if stop_hit || evaluation.exit_signal {
             let price = if stop_hit {
                 stop_price.unwrap_or(evaluation.close)
             } else {
@@ -185,12 +216,12 @@ pub fn next_action(
     }
 }
 
-/// Evaluate the latest candle. `reserve_usd = None` skips the min-liquidity
-/// filter (same behavior as the browser backtest when pool reserve is absent).
+/// Evaluate the latest candle. Missing pool metadata skips that filter, matching
+/// the browser backtest note.
 pub fn evaluate_latest(
     config: &StrategyConfig,
     points: &[HistoryPoint],
-    reserve_usd: Option<f64>,
+    context: StrategyContext,
 ) -> Option<StrategyEvaluation> {
     if points.len() <= WARMUP {
         return None;
@@ -213,75 +244,147 @@ pub fn evaluate_latest(
         .map(|point| point.volume.unwrap_or(0.0))
         .collect();
 
-    let ema_fast = ema(&closes, 9);
-    let ema_slow = ema(&closes, 21);
+    let ema8 = ema(&closes, 8);
+    let ema12 = ema(&closes, 12);
+    let ema21 = ema(&closes, 21);
+    let ema26 = ema(&closes, 26);
+    let ema55 = ema(&closes, 55);
     let macd_hist = macd_histogram(&closes);
     let rsi = rsi(&closes, 14);
+    let (stoch_k, stoch_d) = stochastic_rsi(&closes, 14, 14, 3, 3);
     let bands = bollinger(&closes, 20, 2.0);
     let atr = atr(&highs, &lows, &closes, 14);
     let vwap = vwap(&highs, &lows, &closes, &volumes);
+    let mfi = mfi(&highs, &lows, &closes, &volumes, 14);
+    let psar = psar(&highs, &lows, 0.02, 0.2);
+    let adx = adx(&highs, &lows, &closes, 14);
     let avg_volume = rolling_average(&volumes, 20);
 
     let index = points.len() - 1;
+    let previous = index - 1;
     let close = closes[index];
     let has = |id: &str| config.signals.iter().any(|signal| signal == id);
     let filter_has = |id: &str| config.filters.iter().any(|filter| filter == id);
 
-    let mut checks = Vec::new();
+    let mut buys = Vec::new();
+    let mut sells = Vec::new();
     if has("ema_cross") {
-        checks.push(match (ema_fast[index], ema_slow[index]) {
-            (Some(fast), Some(slow)) => fast > slow,
-            _ => false,
-        });
+        buys.push(matches!((ema12[index], ema26[index]), (Some(fast), Some(slow)) if fast > slow));
+        sells.push(matches!((ema12[index], ema26[index]), (Some(fast), Some(slow)) if fast < slow));
+    }
+    if has("triple_ema") {
+        buys.push(matches!(
+            (ema8[index], ema21[index], ema55[index]),
+            (Some(fast), Some(mid), Some(slow)) if fast > mid && mid > slow
+        ));
+        sells.push(matches!(
+            (ema8[index], ema21[index]),
+            (Some(fast), Some(mid)) if fast < mid
+        ));
     }
     if has("macd_hist") {
-        checks.push(macd_hist[index].is_some_and(|value| value > 0.0));
+        buys.push(macd_hist[index].is_some_and(|value| value > 0.0));
+        sells.push(macd_hist[index].is_some_and(|value| value < 0.0));
     }
     if has("rsi_reversion") {
-        checks.push(rsi[index].is_some_and(|value| value < 30.0));
+        buys.push(rsi[index].is_some_and(|value| value < 30.0));
+        sells.push(rsi[index].is_some_and(|value| value > 70.0));
+    }
+    if has("stoch_rsi") {
+        buys.push(matches!(
+            (stoch_k[previous], stoch_d[previous], stoch_k[index], stoch_d[index]),
+            (Some(prev_k), _, Some(now_k), Some(now_d)) if prev_k < 20.0 && now_k > now_d
+        ));
+        sells.push(matches!(
+            (stoch_k[index], stoch_d[index]),
+            (Some(now_k), Some(now_d)) if now_k > 80.0 && now_k < now_d
+        ));
     }
     if has("bb_breakout") {
-        checks.push(match bands[index] {
-            Some((_middle, lower)) => close < lower,
-            None => false,
-        });
+        buys.push(matches!(
+            bands[index],
+            Some(band) if close > band.upper
+        ));
+        sells.push(matches!(
+            bands[index],
+            Some(band) if close < band.middle
+        ));
+    }
+    if has("bb_bounce") {
+        buys.push(matches!(
+            (bands[previous], bands[index]),
+            (Some(prev), Some(now)) if closes[previous] < prev.lower && close >= now.lower
+        ));
+        sells.push(matches!(
+            bands[index],
+            Some(band) if close >= band.upper
+        ));
     }
     if has("vwap_reclaim") {
-        checks.push(vwap[index].is_some_and(|value| close > value));
+        buys.push(vwap[index].is_some_and(|value| close > value));
+        sells.push(vwap[index].is_some_and(|value| close < value));
     }
-    if checks.is_empty() {
+    if has("mfi_flow") {
+        buys.push(mfi[index].is_some_and(|value| value < 25.0));
+        sells.push(mfi[index].is_some_and(|value| value > 80.0));
+    }
+    if has("psar_flip") {
+        buys.push(psar[index].is_some_and(|value| value < lows[index]));
+        sells.push(psar[index].is_some_and(|value| value > highs[index]));
+    }
+    if buys.is_empty() {
         return None;
     }
     let signal = if config.combine_mode == "AND" {
-        checks.iter().all(|value| *value)
+        buys.iter().all(|value| *value)
     } else {
-        checks.iter().any(|value| *value)
+        buys.iter().any(|value| *value)
     };
+    let exit_signal = sells.iter().any(|value| *value);
 
     let mut filters_pass = true;
     if filter_has("min_liquidity") {
-        if let (Some(reserve), Some(minimum)) = (reserve_usd, config.min_reserve_usd) {
+        if let (Some(reserve), Some(minimum)) = (context.reserve_usd, config.min_reserve_usd) {
             if reserve < minimum {
                 filters_pass = false;
             }
         }
     }
+    if filters_pass
+        && filter_has("pool_age")
+        && context
+            .pool_age_hours
+            .is_some_and(|hours| hours < MIN_POOL_AGE_HOURS)
+    {
+        filters_pass = false;
+    }
+    if filters_pass && filter_has("adx_trend") && !adx[index].is_some_and(|value| value > MIN_ADX) {
+        filters_pass = false;
+    }
     if filters_pass && filter_has("volume_spike") {
         let average = avg_volume[index].unwrap_or(0.0);
-        if !(average > 0.0 && volumes[index] > average * 1.5) {
+        if !(average > 0.0 && volumes[index] > average * VOLUME_SPIKE_MULTIPLE) {
             filters_pass = false;
         }
     }
     if filters_pass && filter_has("buy_pressure") {
-        let average = avg_volume[index].unwrap_or(0.0);
-        if !(close > opens[index] && volumes[index] >= average) {
-            filters_pass = false;
+        match context.recent_buy_ratio {
+            Some(ratio) if ratio < MIN_BUY_RATIO => filters_pass = false,
+            Some(_) => {}
+            None => {
+                let average = avg_volume[index].unwrap_or(0.0);
+                if !(close > opens[index] && volumes[index] >= average) {
+                    filters_pass = false;
+                }
+            }
         }
     }
 
+    let band = bands[index];
     Some(StrategyEvaluation {
         entry: signal && filters_pass,
         signal,
+        exit_signal,
         filters_pass,
         close,
         open: opens[index],
@@ -289,8 +392,11 @@ pub fn evaluate_latest(
         atr: atr[index],
         rsi: rsi[index],
         macd_hist: macd_hist[index],
-        bb_lower: bands[index].map(|(_middle, lower)| lower),
+        bb_lower: band.map(|value| value.lower),
+        bb_middle: band.map(|value| value.middle),
+        bb_upper: band.map(|value| value.upper),
         vwap: vwap[index],
+        adx: adx[index],
     })
 }
 
@@ -372,7 +478,73 @@ fn rsi_value(avg_gain: f64, avg_loss: f64) -> f64 {
     (value * 100.0).round() / 100.0
 }
 
-fn bollinger(values: &[f64], period: usize, deviation: f64) -> Vec<Option<(f64, f64)>> {
+fn sma_option(values: &[Option<f64>], period: usize) -> Vec<Option<f64>> {
+    let mut out = vec![None; values.len()];
+    if period == 0 || values.len() < period {
+        return out;
+    }
+    for index in (period - 1)..values.len() {
+        let window = &values[index + 1 - period..=index];
+        if window.iter().all(Option::is_some) {
+            out[index] =
+                Some(window.iter().filter_map(|value| *value).sum::<f64>() / period as f64);
+        }
+    }
+    out
+}
+
+/// Returns `(k, d)` aligned to the close series, matching technicalindicators:
+/// `k` is the Stochastic signal line of RSI and `d` is its SMA.
+fn stochastic_rsi(
+    closes: &[f64],
+    rsi_period: usize,
+    stochastic_period: usize,
+    k_period: usize,
+    d_period: usize,
+) -> (Vec<Option<f64>>, Vec<Option<f64>>) {
+    let rsi_full = rsi(closes, rsi_period);
+    let compact: Vec<(usize, f64)> = rsi_full
+        .iter()
+        .enumerate()
+        .filter_map(|(index, value)| value.map(|value| (index, value)))
+        .collect();
+    let mut raw_k = vec![None; compact.len()];
+    if compact.len() >= stochastic_period {
+        for index in (stochastic_period - 1)..compact.len() {
+            let window = &compact[index + 1 - stochastic_period..=index];
+            let min = window
+                .iter()
+                .map(|(_, value)| *value)
+                .fold(f64::INFINITY, f64::min);
+            let max = window
+                .iter()
+                .map(|(_, value)| *value)
+                .fold(f64::NEG_INFINITY, f64::max);
+            if max > min {
+                raw_k[index] = Some((compact[index].1 - min) / (max - min) * 100.0);
+            }
+        }
+    }
+    let k_line = sma_option(&raw_k, k_period);
+    let d_line = sma_option(&k_line, d_period);
+
+    let mut k = vec![None; closes.len()];
+    let mut d = vec![None; closes.len()];
+    for (offset, (index, _)) in compact.iter().enumerate() {
+        k[*index] = k_line[offset];
+        d[*index] = d_line[offset];
+    }
+    (k, d)
+}
+
+#[derive(Clone, Copy)]
+struct Bollinger {
+    middle: f64,
+    upper: f64,
+    lower: f64,
+}
+
+fn bollinger(values: &[f64], period: usize, deviation: f64) -> Vec<Option<Bollinger>> {
     let mut out = vec![None; values.len()];
     if values.len() < period {
         return out;
@@ -385,8 +557,12 @@ fn bollinger(values: &[f64], period: usize, deviation: f64) -> Vec<Option<(f64, 
             .map(|value| (value - mean).powi(2))
             .sum::<f64>()
             / period as f64;
-        let lower = mean - deviation * variance.sqrt();
-        out[index] = Some((mean, lower));
+        let width = deviation * variance.sqrt();
+        out[index] = Some(Bollinger {
+            middle: mean,
+            upper: mean + width,
+            lower: mean - width,
+        });
     }
     out
 }
@@ -426,6 +602,162 @@ fn vwap(highs: &[f64], lows: &[f64], closes: &[f64], volumes: &[f64]) -> Vec<Opt
         } else {
             closes[index]
         });
+    }
+    out
+}
+
+fn mfi(
+    highs: &[f64],
+    lows: &[f64],
+    closes: &[f64],
+    volumes: &[f64],
+    period: usize,
+) -> Vec<Option<f64>> {
+    let mut out = vec![None; closes.len()];
+    if closes.len() <= period {
+        return out;
+    }
+    let typical: Vec<f64> = (0..closes.len())
+        .map(|index| (highs[index] + lows[index] + closes[index]) / 3.0)
+        .collect();
+    let mut positive = 0.0;
+    let mut negative = 0.0;
+    for index in 1..=period {
+        let flow = typical[index] * volumes[index];
+        if typical[index] > typical[index - 1] {
+            positive += flow;
+        } else if typical[index] < typical[index - 1] {
+            negative += flow;
+        }
+    }
+    out[period] = Some(mfi_value(positive, negative));
+    for index in (period + 1)..closes.len() {
+        let incoming = typical[index] * volumes[index];
+        let outgoing = typical[index - period] * volumes[index - period];
+        if typical[index - period] > typical[index - period - 1] {
+            positive -= outgoing;
+        } else if typical[index - period] < typical[index - period - 1] {
+            negative -= outgoing;
+        }
+        if typical[index] > typical[index - 1] {
+            positive += incoming;
+        } else if typical[index] < typical[index - 1] {
+            negative += incoming;
+        }
+        out[index] = Some(mfi_value(positive, negative));
+    }
+    out
+}
+
+fn mfi_value(positive: f64, negative: f64) -> f64 {
+    if negative == 0.0 {
+        100.0
+    } else {
+        100.0 - 100.0 / (1.0 + positive / negative)
+    }
+}
+
+fn psar(highs: &[f64], lows: &[f64], step: f64, max: f64) -> Vec<Option<f64>> {
+    let mut out = vec![None; highs.len()];
+    if highs.len() < 2 {
+        return out;
+    }
+    let mut up = true;
+    let mut acceleration = step;
+    let mut extreme = highs[0];
+    let mut sar = lows[0];
+    out[0] = Some(sar);
+    for index in 1..highs.len() {
+        let previous = index - 1;
+        sar += acceleration * (extreme - sar);
+        if up {
+            sar = sar.min(lows[previous]);
+            if index >= 2 {
+                sar = sar.min(lows[index - 2]);
+            }
+        } else {
+            sar = sar.max(highs[previous]);
+            if index >= 2 {
+                sar = sar.max(highs[index - 2]);
+            }
+        }
+        if up && lows[index] < sar {
+            up = false;
+            sar = extreme;
+            extreme = lows[index];
+            acceleration = step;
+        } else if !up && highs[index] > sar {
+            up = true;
+            sar = extreme;
+            extreme = highs[index];
+            acceleration = step;
+        } else if up && highs[index] > extreme {
+            extreme = highs[index];
+            acceleration = (acceleration + step).min(max);
+        } else if !up && lows[index] < extreme {
+            extreme = lows[index];
+            acceleration = (acceleration + step).min(max);
+        }
+        out[index] = Some(sar);
+    }
+    out
+}
+
+fn wilder(values: &[f64], period: usize) -> Vec<Option<f64>> {
+    let mut out = vec![None; values.len()];
+    if values.len() <= period {
+        return out;
+    }
+    let mut previous = values[1..=period].iter().sum::<f64>() / period as f64;
+    out[period] = Some(previous);
+    for index in (period + 1)..values.len() {
+        previous = (previous * (period as f64 - 1.0) + values[index]) / period as f64;
+        out[index] = Some(previous);
+    }
+    out
+}
+
+fn adx(highs: &[f64], lows: &[f64], closes: &[f64], period: usize) -> Vec<Option<f64>> {
+    let mut out = vec![None; closes.len()];
+    if closes.len() <= period * 2 {
+        return out;
+    }
+    let mut true_range = vec![0.0; closes.len()];
+    let mut plus_dm = vec![0.0; closes.len()];
+    let mut minus_dm = vec![0.0; closes.len()];
+    for index in 1..closes.len() {
+        let up = highs[index] - highs[index - 1];
+        let down = lows[index - 1] - lows[index];
+        true_range[index] = (highs[index] - lows[index])
+            .max((highs[index] - closes[index - 1]).abs())
+            .max((lows[index] - closes[index - 1]).abs());
+        plus_dm[index] = if up > down && up > 0.0 { up } else { 0.0 };
+        minus_dm[index] = if down > up && down > 0.0 { down } else { 0.0 };
+    }
+    let smooth_tr = wilder(&true_range, period);
+    let smooth_plus = wilder(&plus_dm, period);
+    let smooth_minus = wilder(&minus_dm, period);
+    let mut dx = vec![None; closes.len()];
+    for index in period..closes.len() {
+        if let (Some(tr), Some(plus), Some(minus)) =
+            (smooth_tr[index], smooth_plus[index], smooth_minus[index])
+        {
+            if tr > 0.0 {
+                let plus_di = plus * 100.0 / tr;
+                let minus_di = minus * 100.0 / tr;
+                let sum = plus_di + minus_di;
+                if sum > 0.0 {
+                    dx[index] = Some((plus_di - minus_di).abs() / sum * 100.0);
+                }
+            }
+        }
+    }
+    let compact: Vec<f64> = dx[period..].iter().filter_map(|value| *value).collect();
+    let smoothed = wilder(&compact, period);
+    for (offset, value) in smoothed.iter().enumerate() {
+        if let Some(value) = value {
+            out[period + offset] = Some(*value);
+        }
     }
     out
 }
@@ -476,45 +808,49 @@ mod tests {
         }
     }
 
+    fn evaluate(config: &StrategyConfig, points: &[HistoryPoint]) -> StrategyEvaluation {
+        evaluate_latest(config, points, StrategyContext::default()).unwrap()
+    }
+
     #[test]
     fn rejects_short_series() {
         let points = points(vec![1.0; 20], vec![10.0; 20]);
-        assert!(evaluate_latest(&config(&["ema_cross"], &[], "AND"), &points, None).is_none());
+        assert!(evaluate_latest(
+            &config(&["ema_cross"], &[], "AND"),
+            &points,
+            StrategyContext::default()
+        )
+        .is_none());
     }
 
     #[test]
     fn detects_uptrend_ema_cross() {
         let closes = (0..80).map(|index| 1.0 + index as f64 * 0.05).collect();
-        let points = points(closes, vec![100.0; 80]);
-        let evaluation =
-            evaluate_latest(&config(&["ema_cross"], &[], "AND"), &points, None).unwrap();
+        let evaluation = evaluate(
+            &config(&["ema_cross"], &[], "AND"),
+            &points(closes, vec![100.0; 80]),
+        );
         assert!(evaluation.signal);
         assert!(evaluation.entry);
     }
 
     #[test]
     fn or_combine_allows_oversold() {
-        let closes: Vec<f64> = (0..60).map(|index| 2.0 - index as f64 * 0.02).collect();
-        let points = points(closes, vec![100.0; 60]);
-        let evaluation = evaluate_latest(
+        let closes: Vec<f64> = (0..80).map(|index| 2.0 - index as f64 * 0.02).collect();
+        let evaluation = evaluate(
             &config(&["ema_cross", "rsi_reversion"], &[], "OR"),
-            &points,
-            None,
-        )
-        .unwrap();
+            &points(closes, vec![100.0; 80]),
+        );
         assert!(evaluation.signal, "oversold RSI should satisfy OR");
     }
 
     #[test]
     fn volume_spike_filter_blocks_quiet_volume() {
         let closes = (0..80).map(|index| 1.0 + index as f64 * 0.05).collect();
-        let points = points(closes, vec![100.0; 80]);
-        let evaluation = evaluate_latest(
+        let evaluation = evaluate(
             &config(&["ema_cross"], &["volume_spike"], "AND"),
-            &points,
-            None,
-        )
-        .unwrap();
+            &points(closes, vec![100.0; 80]),
+        );
         assert!(evaluation.signal);
         assert!(!evaluation.filters_pass);
         assert!(!evaluation.entry);
@@ -526,15 +862,85 @@ mod tests {
         let points = points(closes, vec![100.0; 80]);
         let mut config = config(&["ema_cross"], &["min_liquidity"], "AND");
         config.min_reserve_usd = Some(50_000.0);
-        let evaluation = evaluate_latest(&config, &points, None).unwrap();
-        assert!(evaluation.filters_pass);
-        let evaluation = evaluate_latest(&config, &points, Some(10_000.0)).unwrap();
-        assert!(!evaluation.filters_pass);
+        assert!(
+            evaluate_latest(&config, &points, StrategyContext::default())
+                .unwrap()
+                .filters_pass
+        );
+        assert!(
+            !evaluate_latest(
+                &config,
+                &points,
+                StrategyContext {
+                    reserve_usd: Some(10_000.0),
+                    ..StrategyContext::default()
+                }
+            )
+            .unwrap()
+            .filters_pass
+        );
     }
 
     #[test]
-    fn validates_configs() {
-        let mut valid = config(&["ema_cross"], &["atr_stop"], "AND");
+    fn pool_age_and_buy_pressure_filters_gate_entries() {
+        let closes = (0..80).map(|index| 1.0 + index as f64 * 0.05).collect();
+        let points = points(closes, vec![5_000.0; 80]);
+        let age_config = config(&["ema_cross"], &["pool_age"], "AND");
+        assert!(
+            !evaluate_latest(
+                &age_config,
+                &points,
+                StrategyContext {
+                    pool_age_hours: Some(12.0),
+                    ..StrategyContext::default()
+                }
+            )
+            .unwrap()
+            .filters_pass
+        );
+        assert!(
+            evaluate_latest(
+                &age_config,
+                &points,
+                StrategyContext {
+                    pool_age_hours: Some(48.0),
+                    ..StrategyContext::default()
+                }
+            )
+            .unwrap()
+            .filters_pass
+        );
+
+        let pressure_config = config(&["ema_cross"], &["buy_pressure"], "AND");
+        assert!(
+            !evaluate_latest(
+                &pressure_config,
+                &points,
+                StrategyContext {
+                    recent_buy_ratio: Some(0.4),
+                    ..StrategyContext::default()
+                }
+            )
+            .unwrap()
+            .filters_pass
+        );
+        assert!(
+            evaluate_latest(
+                &pressure_config,
+                &points,
+                StrategyContext {
+                    recent_buy_ratio: Some(0.6),
+                    ..StrategyContext::default()
+                }
+            )
+            .unwrap()
+            .filters_pass
+        );
+    }
+
+    #[test]
+    fn validates_expanded_catalog() {
+        let mut valid = config(&["triple_ema"], &["pool_age"], "AND");
         assert!(valid.validate().is_ok());
         valid.signals = vec!["nope".to_owned()];
         assert_eq!(valid.validate(), Err(StrategyError::InvalidSignals));
@@ -572,8 +978,7 @@ mod tests {
     fn matches_technicalindicators_on_the_last_candle() {
         // Expected values computed with technicalindicators 3.1.0 on this fixture.
         let points = parity_points();
-        let evaluation =
-            evaluate_latest(&config(&["vwap_reclaim"], &[], "AND"), &points, None).unwrap();
+        let evaluation = evaluate(&config(&["vwap_reclaim"], &[], "AND"), &points);
         assert!((evaluation.close - 1.1408201554256137).abs() < 1e-9);
         assert_close(evaluation.atr, 0.026044117643380615);
         assert_close(evaluation.rsi, 32.65);
@@ -581,16 +986,22 @@ mod tests {
         assert_close(evaluation.bb_lower, 1.0917200240997864);
         assert_close(evaluation.vwap, 1.1227041319688513);
 
-        let signal = |id: &str| {
-            evaluate_latest(&config(&[id], &[], "AND"), &points, None)
-                .unwrap()
-                .signal
-        };
+        let signal = |id: &str| evaluate(&config(&[id], &[], "AND"), &points).signal;
         assert!(!signal("ema_cross"));
         assert!(!signal("macd_hist"));
         assert!(!signal("rsi_reversion"));
         assert!(!signal("bb_breakout"));
         assert!(signal("vwap_reclaim"));
+    }
+
+    #[test]
+    fn detects_trend_signals_on_a_steady_uptrend() {
+        let closes = (0..120).map(|index| 1.0 + index as f64 * 0.01).collect();
+        let points = points(closes, vec![5_000.0; 120]);
+        assert!(evaluate(&config(&["triple_ema"], &[], "AND"), &points).signal);
+        assert!(evaluate(&config(&["psar_flip"], &[], "AND"), &points).signal);
+        let trend = evaluate(&config(&["ema_cross"], &["adx_trend"], "AND"), &points);
+        assert!(trend.filters_pass);
     }
 
     #[test]
@@ -610,11 +1021,13 @@ mod tests {
         low: f64,
         signal: bool,
         entry: bool,
+        exit_signal: bool,
         atr: Option<f64>,
     ) -> StrategyEvaluation {
         StrategyEvaluation {
             entry,
             signal,
+            exit_signal,
             filters_pass: true,
             close,
             open: close,
@@ -623,7 +1036,10 @@ mod tests {
             rsi: None,
             macd_hist: None,
             bb_lower: None,
+            bb_middle: None,
+            bb_upper: None,
             vwap: None,
+            adx: None,
         }
     }
 
@@ -633,7 +1049,7 @@ mod tests {
             false,
             None,
             None,
-            &evaluation(1.0, 0.99, true, true, Some(0.1)),
+            &evaluation(1.0, 0.99, true, true, false, Some(0.1)),
             true,
         ) {
             StrategyAction::Enter { price, stop } => {
@@ -648,7 +1064,7 @@ mod tests {
                 false,
                 None,
                 None,
-                &evaluation(1.0, 0.99, false, false, None),
+                &evaluation(1.0, 0.99, false, false, false, None),
                 true
             ),
             StrategyAction::Wait { signal: false }
@@ -658,7 +1074,7 @@ mod tests {
                 true,
                 Some(1.0),
                 Some(0.8),
-                &evaluation(0.95, 0.9, true, true, None),
+                &evaluation(0.95, 0.9, true, true, false, None),
                 false
             ),
             StrategyAction::Hold { signal: true }
@@ -668,7 +1084,7 @@ mod tests {
             true,
             Some(1.0),
             Some(0.8),
-            &evaluation(0.9, 0.79, true, false, None),
+            &evaluation(0.79, 0.79, true, false, false, None),
             false,
         ) {
             StrategyAction::Exit {
@@ -689,7 +1105,7 @@ mod tests {
             true,
             Some(1.0),
             Some(0.8),
-            &evaluation(0.95, 0.9, false, false, None),
+            &evaluation(0.95, 0.9, false, false, true, None),
             false,
         ) {
             StrategyAction::Exit {

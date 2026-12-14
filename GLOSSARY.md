@@ -30,6 +30,24 @@ term is resolved, add it here; keep this page vocabulary only.
   CoinGecko groups every issuer's token for one underlying as one RWA asset.
 - **Watchlist** - the user's saved Solana mints.
 - **Watch rule** - one metric/operator/threshold the API checks on an interval.
+- **Strategy** - a saved combination of signal modules and guardrail filters,
+  backtested in the browser and evaluated by the live monitor.
+- **Signal module** - one selectable entry/exit rule computed from OHLCV, such
+  as an EMA cross, RSI reversion, or Markov-style momentum shift.
+- **Guardrail filter** - a condition that must pass before entry: minimum
+  liquidity, pool age, ADX trend strength, volume spike, buy pressure, or an ATR
+  trailing stop.
+- **Backtest** - the long-only simulated run of a strategy over closed candles,
+  reporting raw and liquidity-adjusted return.
+- **Prediction** - a user-authored directional price call with a target and
+  horizon, reviewed by JEV.
+- **Forecast** - a model-computed forward view over the next N candles; a
+  range, never a verdict.
+- **Forecast cone** - the P10/P50/P90 percentiles of a forecast.
+- **Forecast model** - Monte Carlo GBM, ATR cone, Markov regime, or
+  Ornstein-Uhlenbeck reversion.
+- **Regime** - the trending-up, trending-down, or ranging label derived from the
+  recent close history.
 - **Monitor** - the Durable Object that wakes, fetches a snapshot, and fires a
   webhook when a watch rule matches.
 - **Signal** - a stored match of a watch rule: snapshot, verdict, reasons, and a

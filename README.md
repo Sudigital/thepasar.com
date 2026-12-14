@@ -54,6 +54,33 @@ CoinGecko endpoint and fetch time behind each block; the watch chart's token
 dialog renders it in five tabs. Every surface shows "Data by Coingecko API";
 verdicts and scores are ThePasar's.
 
+## Strategy and forecast
+
+Pasar Watch ships a composable strategy catalog: ten signal modules
+(`ema_cross`, `triple_ema`, `macd_hist`, `rsi_reversion`, `stoch_rsi`,
+`bb_breakout`, `bb_bounce`, `vwap_reclaim`, `mfi_flow`, `psar_flip`) and six
+guardrail filters (`min_liquidity`, `pool_age`, `adx_trend`, `volume_spike`,
+`buy_pressure`, `atr_stop`). The browser backtest and the Rust live monitor use
+the same source semantics. The backtest reports raw return and a
+liquidity-adjusted return after reserve-based slippage and 0.2% fees.
+
+The watch chart draws four transparent forecasts for every visible token:
+
+- **Monte Carlo GBM** - 500 seeded paths from the last 100 log returns; P10,
+  P50, and P90.
+- **ATR volatility cone** - the EMA(12) slope projected forward and widened by
+  1.5 ATR(14) per square-root step.
+- **Markov regime** - up, flat, and down states from half-standard-deviation
+  moves, with a smoothed transition matrix for next-candle odds.
+- **OU mean reversion** - an AR(1) pull back to the 20-candle mean with an
+  Ornstein-Uhlenbeck variance band.
+
+The P50 forecast is the dotted line; P10 and P90 are the dashed cone. Active
+manual predictions add a dotted target level. Forecasts run client-side from the
+same closed CoinGecko candles, are seeded per token/candle/model, and are never
+persisted (ADR 0006). See "How forecasts work" in the chart details for the
+in-app explanation.
+
 ## How Solana is used
 
 Pasar Scan connects a Seeker wallet over MWA, scans a mint, then signs and sends

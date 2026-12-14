@@ -24,7 +24,7 @@ pub use insights::{
     InsightTrader, InsightTrending, TokenInsight,
 };
 pub use market::{
-    normalize_asset, normalize_currency, normalize_subject, normalize_token_address,
+    normalize_asset, normalize_currency, normalize_subject, normalize_token_address, parse_iso8601,
     parse_simple_price, parse_token_facts, IdentifierError, MarketSnapshot, SnapshotError, Subject,
     TokenFacts,
 };
@@ -34,4 +34,6 @@ pub use monitor::{
 };
 pub use rules::{evaluate, validate, RuleError};
 pub use safety::{check, SafetyCheck, SafetyVerdict};
-pub use strategy::{evaluate_latest, StrategyConfig, StrategyError, StrategyEvaluation};
+pub use strategy::{
+    evaluate_latest, StrategyConfig, StrategyContext, StrategyError, StrategyEvaluation,
+};

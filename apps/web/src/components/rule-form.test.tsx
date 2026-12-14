@@ -90,6 +90,26 @@ describe("RuleForm", () => {
     expect(screen.getByText(/6 selected/)).toBeInTheDocument();
   });
 
+  it("toggles source modules into the strategy JSON", async () => {
+    render(<RuleForm addresses={[ADDRESS]} onCreate={vi.fn()} pending={false} />);
+
+    const jsonTab = screen.getByRole("tab", { name: /json/i });
+    fireEvent.mouseDown(jsonTab);
+    fireEvent.click(jsonTab);
+
+    const mfi = screen.getByRole("button", { name: "MFI flow" });
+    fireEvent.click(mfi);
+    expect(
+      (screen.getByLabelText("Strategy JSON") as HTMLTextAreaElement).value,
+    ).toContain('"mfi_flow"');
+
+    const adx = screen.getByRole("button", { name: "ADX trend" });
+    fireEvent.click(adx);
+    expect(
+      (screen.getByLabelText("Strategy JSON") as HTMLTextAreaElement).value,
+    ).toContain('"adx_trend"');
+  });
+
   it("creates a price-below rule with the selected interval", async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined);
     render(<RuleForm addresses={[ADDRESS]} onCreate={onCreate} pending={false} />);

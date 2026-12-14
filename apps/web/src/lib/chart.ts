@@ -12,6 +12,7 @@ export interface PreparedSeries {
   addressShort: string;
   label: string;
   points: PreparedPoint[];
+  basePrice: number;
   lastPct: number;
   lastPrice: number;
   symbol: string | null;
@@ -97,6 +98,7 @@ export function prepareSeries(
             token ||
             shortAddress(item.address, 5),
           points: movement,
+          basePrice: base,
           lastPct: movement[movement.length - 1].pct,
           lastPrice: lastPoint.close,
           symbol: item.symbol?.trim() || null,

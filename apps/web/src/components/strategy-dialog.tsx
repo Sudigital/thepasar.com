@@ -42,9 +42,12 @@ export function StrategyDialog({
   onDelete?: (id: string) => void | Promise<void>;
   onPreview?: (input: CreateRuleInput) => Promise<JevDecision>;
   loadHistory?: (address: string) => Promise<HistoryPoint[]>;
-  loadBacktestHistory?: (
-    address: string,
-  ) => Promise<{ points: HistoryPoint[]; reserveUsd: number | null }>;
+  loadBacktestHistory?: (address: string) => Promise<{
+    points: HistoryPoint[];
+    reserveUsd: number | null;
+    poolAgeHours: number | null;
+    recentBuyRatio: number | null;
+  }>;
   savedJsonStrategies?: SavedJsonStrategy[];
   onSaveJsonStrategy?: (input: SaveJsonStrategyInput) => Promise<void>;
   onDeleteJsonStrategy?: (id: string) => void;

@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { PriceChart } from "@/components/price-chart";
 import type { SavedJsonStrategy } from "@/lib/saved-strategies";
-import type { HistorySeries, WatchRule } from "@/lib/types";
+import type {
+  HistorySeries,
+  Prediction,
+  WatchRule,
+} from "@/lib/types";
 
 const SERIES: HistorySeries[] = [
   {
@@ -25,6 +29,44 @@ const SERIES: HistorySeries[] = [
 ];
 
 describe("PriceChart", () => {
+  it("draws dotted forecast lines and active manual prediction targets", () => {
+    const points = Array.from({ length: 100 }, (_, index) => ({
+      time: 1_760_000_000 + index * 3_600,
+      close: 100 + Math.sin(index / 6) * 2 + index * 0.1,
+      open: 100 + Math.sin(index / 6) * 2 + index * 0.1,
+      high: 101 + Math.sin(index / 6) * 2 + index * 0.1,
+      low: 99 + Math.sin(index / 6) * 2 + index * 0.1,
+      volume: 1_000 + index,
+    }));
+    const longSeries: HistorySeries[] = [
+      { address: "a", pool: "pool-a", points },
+    ];
+    const prediction: Prediction = {
+      id: "prediction-1",
+      address: "a",
+      direction: "up",
+      targetPrice: 105,
+      horizonHours: 168,
+      note: null,
+      createdAt: new Date().toISOString(),
+    };
+    const { container } = render(
+      <div style={{ height: 500 }}>
+        <PriceChart
+          series={longSeries}
+          labels={{ a: "BONK" }}
+          timeframe="1h"
+          onTimeframeChange={vi.fn()}
+          predictions={[prediction]}
+        />
+      </div>,
+    );
+
+    expect(screen.getByRole("button", { name: /forecast settings/i })).toBeInTheDocument();
+    expect(container.querySelectorAll(".forecast-median")).toHaveLength(1);
+    expect(container.querySelectorAll(".manual-target")).toHaveLength(1);
+  });
+
   it("overlays one line per token with a legend", () => {
     const { container } = render(
       <div style={{ height: 400 }}>

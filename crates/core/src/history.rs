@@ -23,6 +23,10 @@ pub struct TokenHistory {
     pub points: Vec<HistoryPoint>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reserve_usd: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pool_age_hours: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recent_buy_ratio: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -92,6 +96,8 @@ pub fn parse_ohlcv(address: &str, pool: &str, body: &Value) -> Result<TokenHisto
         pool: pool.to_owned(),
         points,
         reserve_usd: None,
+        pool_age_hours: None,
+        recent_buy_ratio: None,
         name: None,
         symbol: None,
         image: None,

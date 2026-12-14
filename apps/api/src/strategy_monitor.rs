@@ -7,6 +7,7 @@
 use serde_json::{json, Value};
 use thepasar_core::strategy::{
     closed_candles, evaluate_latest, next_action, ExitReason, StrategyAction, StrategyConfig,
+    StrategyContext,
 };
 use worker::*;
 
@@ -123,7 +124,12 @@ async fn check_one(env: &Env, db: &Db, row: &Value) -> Result<()> {
         if liquidity_skipped {
             console_warn!("strategy {id} {address}: liquidity filter skipped (no pool reserve)");
         }
-        let Some(evaluation) = evaluate_latest(&config, points, history.reserve_usd) else {
+        let context = StrategyContext {
+            reserve_usd: history.reserve_usd,
+            pool_age_hours: history.pool_age_hours,
+            recent_buy_ratio: history.recent_buy_ratio,
+        };
+        let Some(evaluation) = evaluate_latest(&config, points, context) else {
             continue;
         };
 
@@ -230,11 +236,22 @@ async fn check_one(env: &Env, db: &Db, row: &Value) -> Result<()> {
                 }
             }
             StrategyAction::Hold { signal } => {
+                let trailing_stop = if uses_atr {
+                    evaluation.atr.map(|atr| evaluation.close - atr * 2.0)
+                } else {
+                    None
+                };
                 db.query(
-                    "UPDATE strategy_states SET last_signal = $3, last_checked_at = now(), \
+                    "UPDATE strategy_states SET last_signal = $3, \
+                     stop_price = GREATEST(stop_price, $4), last_checked_at = now(), \
                      updated_at = now() \
                      WHERE strategy_id = $1 AND address = $2 AND in_position = true",
-                    vec![json!(id), json!(address), json!(signal)],
+                    vec![
+                        json!(id),
+                        json!(address),
+                        json!(signal),
+                        json!(trailing_stop),
+                    ],
                 )
                 .await?;
             }

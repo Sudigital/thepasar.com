@@ -176,6 +176,8 @@ export interface HistorySeries {
   pool: string;
   points: HistoryPoint[];
   reserve_usd?: number | null;
+  pool_age_hours?: number | null;
+  recent_buy_ratio?: number | null;
   name?: string | null;
   symbol?: string | null;
   image?: string | null;
