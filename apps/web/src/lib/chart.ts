@@ -32,6 +32,66 @@ export interface ChartDatum {
   [key: string]: number | null;
 }
 
+export interface PredictionLineSample {
+  time: number;
+  pct: number;
+}
+
+export function clipPredictionLine({
+  startTime,
+  endTime,
+  startPct,
+  endPct,
+  min,
+  max,
+  steps = 24,
+}: {
+  startTime: number;
+  endTime: number;
+  startPct: number;
+  endPct: number;
+  min: number;
+  max: number;
+  steps?: number;
+}): PredictionLineSample[] {
+  const diff = endPct - startPct;
+  let clipStart = 0;
+  let clipEnd = 1;
+  if (Math.abs(diff) > 1e-9) {
+    if (diff > 0) {
+      if (startPct < min) {
+        clipStart = Math.max(clipStart, (min - startPct) / diff);
+      }
+      if (endPct > max) {
+        clipEnd = Math.min(clipEnd, (max - startPct) / diff);
+      }
+    } else {
+      if (startPct > max) {
+        clipStart = Math.max(clipStart, (max - startPct) / diff);
+      }
+      if (endPct < min) {
+        clipEnd = Math.min(clipEnd, (min - startPct) / diff);
+      }
+    }
+  } else if (startPct < min || startPct > max) {
+    return [];
+  }
+  clipStart = Math.max(0, clipStart);
+  clipEnd = Math.min(1, clipEnd);
+  if (clipEnd <= clipStart) {
+    return [];
+  }
+  const samples: PredictionLineSample[] = [];
+  for (let step = 0; step <= steps; step += 1) {
+    const u = clipStart + ((clipEnd - clipStart) * step) / steps;
+    samples.push({
+      time: startTime + (endTime - startTime) * u,
+      pct: startPct + diff * u,
+    });
+  }
+  return samples;
+}
+
 export const MAX_CHART_TOKENS = 6;
 
 export function chartWindow(

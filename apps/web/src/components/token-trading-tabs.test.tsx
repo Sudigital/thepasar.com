@@ -213,6 +213,64 @@ describe("TokenPredictionTab", () => {
     expect(screen.getByText("Hit")).toBeInTheDocument();
   });
 
+  it("keeps a prediction Hit when the chart timeframe window changes", () => {
+    const created = Math.floor(Date.now() / 1_000) - 2 * 3_600;
+    const prediction: Prediction = {
+      ...PREDICTION,
+      createdAt: new Date(created * 1_000).toISOString(),
+    };
+    const hitPoints: HistoryPoint[] = [
+      {
+        time: created + 1_800,
+        close: 0.45,
+        open: 0.45,
+        high: 0.65,
+        low: 0.44,
+        volume: 1,
+      },
+    ];
+    const chartWindow = (offset: number): HistoryPoint[] => [
+      {
+        time: created + offset,
+        close: 0.45,
+        open: 0.45,
+        high: 0.46,
+        low: 0.44,
+        volume: 1,
+      },
+      {
+        time: Math.floor(Date.now() / 1_000),
+        close: 0.45,
+        open: 0.45,
+        high: 0.46,
+        low: 0.44,
+        volume: 1,
+      },
+    ];
+    const props = {
+      address: ADDRESS,
+      predictions: [prediction],
+      prices: { [ADDRESS]: 0.45 },
+      predictionPoints: hitPoints,
+      intervalSecs: 3_600,
+      forecastOn: false,
+      forecastModel: "monte_carlo_gbm" as const,
+      forecastHorizon: 12,
+      pending: false,
+      onAdd: vi.fn(),
+      onDelete: vi.fn(),
+    };
+    const { rerender } = render(
+      <TokenPredictionTab {...props} points={chartWindow(3_600)} />,
+    );
+
+    expect(screen.getByText("Hit")).toBeInTheDocument();
+
+    rerender(<TokenPredictionTab {...props} points={chartWindow(7_200)} />);
+
+    expect(screen.getByText("Hit")).toBeInTheDocument();
+  });
+
   it("wires add and delete", () => {
     const onAdd = vi.fn();
     const onDelete = vi.fn();

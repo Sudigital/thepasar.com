@@ -51,6 +51,19 @@ describe("buildPredictionMarker", () => {
     expect(marker?.status).toBe("Hit");
   });
 
+  it("marks a live price crossing as a hit when history has no crossing", () => {
+    const marker = buildPredictionMarker(
+      prediction(),
+      [point(NOW - 12 * 3_600, 100), point(NOW - 3_600, 104)],
+      BASE,
+      NOW,
+      111,
+    );
+    expect(marker?.status).toBe("Hit");
+    expect(marker?.outcomeTime).toBe(NOW);
+    expect(marker?.outcomePct).toBeCloseTo(10);
+  });
+
   it("marks a miss at expiry close", () => {
     const marker = buildPredictionMarker(
       prediction({ horizonHours: 1 }),

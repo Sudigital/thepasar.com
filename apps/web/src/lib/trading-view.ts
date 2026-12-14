@@ -1,8 +1,7 @@
 import {
-  findPredictionHit,
-  predictionEntryTime,
-  predictionTargetInvalid,
-} from "@/lib/prediction-markers";
+  resolvePredictionOutcome,
+  type PredictionStatus,
+} from "@/lib/prediction-outcome";
 import type {
   HistoryPoint,
   Prediction,
@@ -10,6 +9,8 @@ import type {
   RuleOperator,
   WatchRule,
 } from "@/lib/types";
+
+export type { PredictionStatus } from "@/lib/prediction-outcome";
 
 export const RULE_METRIC_LABELS: Record<RuleMetric, string> = {
   price: "price",
@@ -66,32 +67,11 @@ export function ruleTriggered(
   }
 }
 
-export type PredictionStatus = "Hit" | "Missed" | "Open" | "Invalid";
-
 export function predictionStatus(
   prediction: Prediction,
   price: number | null,
   now = Date.now() / 1_000,
   points: HistoryPoint[] = [],
 ): PredictionStatus {
-  if (predictionTargetInvalid(prediction)) {
-    return "Invalid";
-  }
-  const entryTime = predictionEntryTime(prediction);
-  const expiresAt =
-    (entryTime ?? Date.parse(prediction.createdAt) / 1_000) +
-    prediction.horizonHours * 3_600;
-  if (points.length > 0 && entryTime !== null) {
-    if (findPredictionHit(prediction, points, entryTime, expiresAt, now)) {
-      return "Hit";
-    }
-  } else if (
-    price !== null &&
-    (prediction.direction === "up"
-      ? price >= prediction.targetPrice
-      : price <= prediction.targetPrice)
-  ) {
-    return "Hit";
-  }
-  return now >= expiresAt ? "Missed" : "Open";
+  return resolvePredictionOutcome(prediction, { price, now, points }).status;
 }

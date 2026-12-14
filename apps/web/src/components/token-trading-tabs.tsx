@@ -297,6 +297,7 @@ export function TokenPredictionTab({
   predictions,
   prices,
   points,
+  predictionPoints,
   intervalSecs,
   forecastOn,
   forecastModel,
@@ -313,6 +314,7 @@ export function TokenPredictionTab({
   predictions: Prediction[];
   prices: Record<string, number | null>;
   points: HistoryPoint[];
+  predictionPoints?: HistoryPoint[];
   intervalSecs: number;
   forecastOn: boolean;
   forecastModel: ForecastModelId;
@@ -352,6 +354,7 @@ export function TokenPredictionTab({
   const tokenPredictions = predictions.filter(
     (prediction) => prediction.address === address,
   );
+  const outcomePoints = predictionPoints ?? points;
 
   return (
     <div className="grid gap-4">
@@ -429,7 +432,12 @@ export function TokenPredictionTab({
       ) : (
         <div className="grid gap-2">
           {tokenPredictions.map((prediction) => {
-            const status = predictionStatus(prediction, price, undefined, points);
+            const status = predictionStatus(
+              prediction,
+              price,
+              undefined,
+              outcomePoints,
+            );
             return (
               <div
                 key={prediction.id}

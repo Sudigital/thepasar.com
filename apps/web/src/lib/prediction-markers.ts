@@ -1,5 +1,8 @@
+import {
+  resolvePredictionOutcome,
+  type PredictionStatus,
+} from "@/lib/prediction-outcome";
 import type { HistoryPoint, Prediction } from "@/lib/types";
-import type { PredictionStatus } from "@/lib/trading-view";
 
 export interface PredictionMarker {
   id: string;
@@ -18,54 +21,6 @@ export interface PredictionMarker {
   entryApproximate: boolean;
 }
 
-function flowPrice(point: HistoryPoint, direction: Prediction["direction"]) {
-  return direction === "up"
-    ? (point.high ?? point.close)
-    : (point.low ?? point.close);
-}
-
-export function predictionTargetInvalid(prediction: Prediction): boolean {
-  const entryPrice = prediction.entryPrice;
-  if (
-    typeof entryPrice !== "number" ||
-    !Number.isFinite(entryPrice) ||
-    entryPrice <= 0
-  ) {
-    return false;
-  }
-  return prediction.direction === "up"
-    ? prediction.targetPrice <= entryPrice
-    : prediction.targetPrice >= entryPrice;
-}
-
-export function predictionEntryTime(prediction: Prediction): number | null {
-  const created = Date.parse(prediction.createdAt) / 1_000;
-  const entryAt = prediction.entryAt
-    ? Date.parse(prediction.entryAt) / 1_000
-    : created;
-  const entryTime = Number.isFinite(entryAt) ? entryAt : created;
-  return Number.isFinite(entryTime) ? entryTime : null;
-}
-
-export function findPredictionHit(
-  prediction: Prediction,
-  points: HistoryPoint[],
-  entryTime: number,
-  expiresAt: number,
-  now: number,
-): HistoryPoint | null {
-  const ordered = [...points].sort((left, right) => left.time - right.time);
-  return (
-    ordered.find(
-      (point) =>
-        point.time >= entryTime &&
-        point.time <= Math.min(expiresAt, now) &&
-        (prediction.direction === "up"
-          ? flowPrice(point, prediction.direction) >= prediction.targetPrice
-          : flowPrice(point, prediction.direction) <= prediction.targetPrice),
-    ) ?? null
-  );
-}
 
 export function buildPredictionMarker(
   prediction: Prediction,
@@ -77,13 +32,15 @@ export function buildPredictionMarker(
   if (!(basePrice > 0) || points.length === 0) {
     return null;
   }
-  if (predictionTargetInvalid(prediction)) {
+  const outcome = resolvePredictionOutcome(prediction, {
+    price: currentPrice ?? null,
+    now,
+    points,
+  });
+  if (outcome.status === "Invalid" || outcome.entryTime === null) {
     return null;
   }
-  const entryTime = predictionEntryTime(prediction);
-  if (entryTime === null) {
-    return null;
-  }
+  const entryTime = outcome.entryTime;
   const ordered = [...points].sort((left, right) => left.time - right.time);
 
   let entryPrice =
@@ -104,11 +61,11 @@ export function buildPredictionMarker(
     entryPrice = point.close;
   }
 
-  const expiresAt = entryTime + prediction.horizonHours * 3_600;
+  const expiresAt = outcome.expiresAt;
   const targetPrice = prediction.targetPrice;
   const targetPct = (targetPrice / basePrice - 1) * 100;
   const entryPct = (entryPrice / basePrice - 1) * 100;
-  const hit = findPredictionHit(prediction, points, entryTime, expiresAt, now);
+  const hit = outcome.hit;
 
   if (hit) {
     return {

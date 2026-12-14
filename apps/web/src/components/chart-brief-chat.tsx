@@ -62,8 +62,8 @@ export function ChartBriefChat({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 px-4 py-2">
-        <div className="flex items-center gap-1.5 text-xs font-medium">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-2">
+        <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium">
           <Sparkles className="size-3.5 text-muted-foreground" />
           AI chart chat
           {source ? (
@@ -72,8 +72,8 @@ export function ChartBriefChat({
             </Badge>
           ) : null}
         </div>
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="hidden text-[10px] uppercase tracking-wide text-muted-foreground sm:inline">
             Mode
           </span>
           <SignalModeSelect mode={mode} onChange={onModeChange} />

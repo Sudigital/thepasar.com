@@ -88,6 +88,7 @@ export function TokenInsightsDialog({
   predictions = [],
   prices = {},
   history = [],
+  predictionHistory = [],
   forecastOn = true,
   forecastModel = "monte_carlo_gbm",
   forecastHorizon = 12,
@@ -117,6 +118,7 @@ export function TokenInsightsDialog({
   predictions?: Prediction[];
   prices?: Record<string, number | null>;
   history?: HistorySeries[];
+  predictionHistory?: HistorySeries[];
   forecastOn?: boolean;
   forecastModel?: ForecastModelId;
   forecastHorizon?: number;
@@ -147,6 +149,8 @@ export function TokenInsightsDialog({
     if (!address) return null;
     const series = history.find((item) => item.address === address);
     if (!series || series.points.length === 0) return null;
+    const predictionSeries =
+      predictionHistory.find((item) => item.address === address) ?? series;
     const prepared = prepareSeries(
       history,
       {},
@@ -182,7 +186,7 @@ export function TokenInsightsDialog({
       savedStrategy: saved ?? null,
       rule: rule ?? null,
       predictions,
-      points: series.points,
+      points: predictionSeries.points,
       forecast,
       forecastModel: forecast ? forecastModel : null,
       forecastHorizon,
@@ -191,6 +195,7 @@ export function TokenInsightsDialog({
   }, [
     address,
     history,
+    predictionHistory,
     prices,
     strategies,
     rules,
@@ -480,6 +485,12 @@ export function TokenInsightsDialog({
                 predictions={predictions}
                 prices={prices}
                 points={
+                  history.find((item) => item.address === address)?.points ??
+                  []
+                }
+                predictionPoints={
+                  predictionHistory.find((item) => item.address === address)
+                    ?.points ??
                   history.find((item) => item.address === address)?.points ??
                   []
                 }

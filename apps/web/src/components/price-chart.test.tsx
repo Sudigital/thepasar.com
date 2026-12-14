@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState, type ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PriceChart } from "@/components/price-chart";
 import type { ForecastModelId } from "@/lib/prediction";
 import type {
+  ChartBriefInput,
   HistorySeries,
   Prediction,
   WatchRule,
@@ -260,6 +261,108 @@ describe("PriceChart", () => {
     ).toBeNull();
   });
 
+  it("keeps prediction status Hit when the chart timeframe window changes", async () => {
+    const now = Math.floor(Date.now() / 1_000);
+    const created = now - 3 * 86_400;
+    const prediction: Prediction = {
+      id: "prediction-old-hit",
+      address: "a",
+      direction: "up",
+      targetPrice: 110,
+      entryPrice: 100,
+      entryAt: new Date(created * 1_000).toISOString(),
+      horizonHours: 168,
+      note: null,
+      createdAt: new Date(created * 1_000).toISOString(),
+    };
+    const predictionHistory: HistorySeries[] = [
+      {
+        address: "a",
+        pool: "pool-a",
+        points: [
+          {
+            time: created + 3_600,
+            close: 103,
+            open: 102,
+            high: 112,
+            low: 101,
+            volume: 1,
+          },
+          {
+            time: now - 3_600,
+            close: 105,
+            open: 105,
+            high: 106,
+            low: 104,
+            volume: 1,
+          },
+        ],
+      },
+    ];
+    const chartWindow = (start: number): HistorySeries[] => [
+      {
+        address: "a",
+        pool: "pool-a",
+        points: [
+          {
+            time: start,
+            close: 105,
+            open: 105,
+            high: 106,
+            low: 104,
+            volume: 1,
+          },
+          {
+            time: now,
+            close: 105,
+            open: 105,
+            high: 106,
+            low: 104,
+            volume: 1,
+          },
+        ],
+      },
+    ];
+    const inputs: ChartBriefInput[] = [];
+    const loadBrief = vi.fn(async (input: ChartBriefInput) => {
+      inputs.push(input);
+      return { source: "local" as const, generatedAt: 1, messages: [] };
+    });
+    const props = {
+      labels: { a: "BONK" },
+      onTimeframeChange: vi.fn(),
+      predictions: [prediction],
+      predictionHistory,
+      infoOpen: true,
+      loadBrief,
+    };
+    const { rerender } = render(
+      <div style={{ height: 400 }}>
+        <TestPriceChart
+          {...props}
+          series={chartWindow(now - 5 * 3_600)}
+          timeframe="5m"
+        />
+      </div>,
+    );
+
+    await waitFor(() => expect(inputs.length).toBeGreaterThan(0));
+    expect(inputs.at(-1)?.tokens[0].prediction?.status).toBe("Hit");
+
+    rerender(
+      <div style={{ height: 400 }}>
+        <TestPriceChart
+          {...props}
+          series={chartWindow(now - 48 * 3_600)}
+          timeframe="1d"
+        />
+      </div>,
+    );
+
+    await waitFor(() => expect(inputs.length).toBeGreaterThan(1));
+    expect(inputs.at(-1)?.tokens[0].prediction?.status).toBe("Hit");
+  });
+
   it("does not load the brief while details are closed", async () => {
     const loadBrief = vi
       .fn()
@@ -354,6 +457,11 @@ describe("PriceChart", () => {
 
     const close = screen.getByRole("button", { name: "Close chart brief" });
     expect(close.className).toContain("sm:hidden");
+    expect(close.parentElement?.className).toContain("flex-wrap");
+    expect(close.parentElement?.parentElement?.className).toContain(
+      "flex-wrap",
+    );
+    expect(screen.getByText("Mode").className).toContain("hidden");
     fireEvent.click(close);
     expect(onInfoOpenChange).toHaveBeenCalledWith(false);
   });

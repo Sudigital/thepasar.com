@@ -71,6 +71,7 @@ import {
   buildChartData,
   chartExtent,
   chartWindow,
+  clipPredictionLine,
   prepareSeries,
   type PreparedSeries,
 } from "@/lib/chart";
@@ -160,6 +161,7 @@ function PriceChartComponent({
   strategies = [],
   jsonStrategies = [],
   predictions = [],
+  predictionHistory = [],
   colors = {},
   forecastOn,
   forecastModel,
@@ -189,6 +191,7 @@ function PriceChartComponent({
   strategies?: WatchRule[];
   jsonStrategies?: SavedJsonStrategy[];
   predictions?: Prediction[];
+  predictionHistory?: HistorySeries[];
   colors?: Record<string, number>;
   forecastOn: boolean;
   forecastModel: ForecastModelId;
@@ -335,15 +338,19 @@ function PriceChartComponent({
         const raw = series.find(
           (candidate) => candidate.address === prediction.address,
         );
-        if (!item || !raw) {
+        const predictionRaw =
+          predictionHistory.find(
+            (candidate) => candidate.address === prediction.address,
+          ) ?? raw;
+        if (!item || !raw || !predictionRaw) {
           return [];
         }
         const marker = buildPredictionMarker(
           prediction,
-          raw.points,
+          predictionRaw.points,
           item.basePrice,
           liveTime,
-          livePrices[prediction.address]?.price ?? null,
+          livePrices[prediction.address]?.price ?? item.lastPrice,
         );
         return marker
           ? [
@@ -355,7 +362,16 @@ function PriceChartComponent({
             ]
           : [];
       }),
-    [predictions, prepared, series, liveTime, preparedAll, livePrices, colors],
+    [
+      predictions,
+      prepared,
+      series,
+      predictionHistory,
+      liveTime,
+      preparedAll,
+      livePrices,
+      colors,
+    ],
   );
   const extent = useMemo(() => {
     const computed = chartExtent(prepared);
@@ -608,47 +624,18 @@ function PriceChartComponent({
       const endPct =
         marker.entryPct +
         (lineOutcomePct - marker.entryPct) * ratioAt(end);
-      const diff = endPct - startPct;
-      let clipStart = 0;
-      let clipEnd = 1;
-      if (Math.abs(diff) > 1e-9) {
-        if (diff > 0) {
-          if (startPct < extent.min) {
-            clipStart = Math.max(
-              clipStart,
-              (extent.min - startPct) / diff,
-            );
-          }
-          if (endPct > extent.max) {
-            clipEnd = Math.min(clipEnd, (extent.max - startPct) / diff);
-          }
-        } else {
-          if (startPct > extent.max) {
-            clipStart = Math.max(
-              clipStart,
-              (extent.max - startPct) / diff,
-            );
-          }
-          if (endPct < extent.min) {
-            clipEnd = Math.min(clipEnd, (extent.min - startPct) / diff);
-          }
-        }
-      } else if (startPct < extent.min || startPct > extent.max) {
-        continue;
-      }
-      clipStart = Math.max(0, clipStart);
-      clipEnd = Math.min(1, clipEnd);
-      if (clipEnd <= clipStart) {
-        continue;
-      }
-      const steps = 24;
-      for (let step = 0; step <= steps; step += 1) {
-        const u = clipStart + ((clipEnd - clipStart) * step) / steps;
-        const time = start + (end - start) * u;
-        const pct = startPct + diff * u;
-        const row = rows.get(time) ?? { time };
-        row[`prediction${index}`] = pct;
-        rows.set(time, row);
+      const samples = clipPredictionLine({
+        startTime: start,
+        endTime: end,
+        startPct,
+        endPct,
+        min: extent.min,
+        max: extent.max,
+      });
+      for (const sample of samples) {
+        const row = rows.get(sample.time) ?? { time: sample.time };
+        row[`prediction${index}`] = sample.pct;
+        rows.set(sample.time, row);
       }
     }
     const nextChartData = [...rows.values()]
@@ -756,6 +743,10 @@ function PriceChartComponent({
         const raw = series.find(
           (candidate) => candidate.address === item.address,
         );
+        const predictionRaw =
+          predictionHistory.find(
+            (candidate) => candidate.address === item.address,
+          ) ?? raw;
         return buildChartBriefToken({
           address: item.address,
           symbol: item.symbol,
@@ -769,7 +760,7 @@ function PriceChartComponent({
             ) ?? null,
           rule: latestPerToken.get(item.address) ?? null,
           predictions,
-          points: raw?.points ?? [],
+          points: predictionRaw?.points ?? [],
           forecast: forecast?.result ?? null,
           forecastModel: forecast ? forecastModel : null,
           forecastHorizon,
@@ -784,6 +775,7 @@ function PriceChartComponent({
       livePrices,
       forecasts,
       series,
+      predictionHistory,
       jsonStrategies,
       latestPerToken,
       predictions,

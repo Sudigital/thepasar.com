@@ -28,6 +28,10 @@ import { api } from "@/lib/api";
 import { MAX_CHART_TOKENS, watchlistLabels } from "@/lib/chart";
 import { errorMessage } from "@/lib/errors";
 import type { ForecastModelId } from "@/lib/prediction";
+import {
+  mergePredictionHistory,
+  predictionHistoryPlan,
+} from "@/lib/prediction-history";
 import { readSignalMode, saveSignalMode } from "@/lib/signal-mode";
 import type { SignalMode } from "@/lib/token-signal";
 import {
@@ -129,6 +133,7 @@ function Dashboard({
   const [manageOpen, setManageOpen] = useState(false);
   const [manageTab, setManageTab] = useState<ManageTab>("watchlist");
   const [history, setHistory] = useState<HistorySeries[]>([]);
+  const [predictionHistory, setPredictionHistory] = useState<HistorySeries[]>([]);
   const [historyPending, setHistoryPending] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
 
@@ -369,6 +374,67 @@ function Dashboard({
     };
   }, [addresses, timeframe, requireToken]);
 
+  useEffect(() => {
+    if (predictions.length === 0) {
+      setPredictionHistory([]);
+      return;
+    }
+    let active = true;
+    void (async () => {
+      try {
+        const token = await requireToken();
+        const plan = predictionHistoryPlan(predictions, Date.now() / 1_000);
+        const tasks: Array<
+          Promise<{ kind: "hour" | "day"; series: HistorySeries[] }>
+        > = [];
+        for (const chunk of plan.chunks) {
+          if (plan.hourlyLimit !== null) {
+            tasks.push(
+              api
+                .history(token, chunk, "hour", plan.hourlyLimit)
+                .then((result) => ({
+                  kind: "hour" as const,
+                  series: result.series,
+                })),
+            );
+          }
+          if (plan.dailyLimit !== null) {
+            tasks.push(
+              api
+                .history(token, chunk, "day", plan.dailyLimit)
+                .then((result) => ({
+                  kind: "day" as const,
+                  series: result.series,
+                })),
+            );
+          }
+        }
+        const results = await Promise.all(tasks);
+        if (!active) {
+          return;
+        }
+        setPredictionHistory(
+          mergePredictionHistory(
+            results
+              .filter((item) => item.kind === "hour")
+              .flatMap((item) => item.series),
+            results
+              .filter((item) => item.kind === "day")
+              .flatMap((item) => item.series),
+            plan.chunks.flat(),
+          ),
+        );
+      } catch {
+        if (active) {
+          setPredictionHistory([]);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [predictions, requireToken]);
+
   const chartLabels = useMemo(() => watchlistLabels(addresses), [addresses]);
   const tokenOrder = useMemo(
     () => addresses.map((item) => item.address),
@@ -376,6 +442,9 @@ function Dashboard({
   );
   const latestPrices = useMemo(() => {
     const prices: Record<string, number | null> = {};
+    for (const item of predictionHistory) {
+      prices[item.address] = item.points.at(-1)?.close ?? null;
+    }
     for (const item of history) {
       prices[item.address] = item.points.at(-1)?.close ?? null;
     }
@@ -383,7 +452,18 @@ function Dashboard({
       prices[address] = livePrice.price;
     }
     return prices;
-  }, [history, live.prices]);
+  }, [history, predictionHistory, live.prices]);
+
+  const predictionStatusHistory = useMemo(() => {
+    if (predictionHistory.length === 0) {
+      return history;
+    }
+    const covered = new Set(predictionHistory.map((item) => item.address));
+    return [
+      ...predictionHistory,
+      ...history.filter((item) => !covered.has(item.address)),
+    ];
+  }, [history, predictionHistory]);
 
   const tokenMeta = useMemo(() => {
     const map: Record<string, TokenMeta> = {};
@@ -655,6 +735,7 @@ function Dashboard({
             strategies={rules}
             jsonStrategies={jsonStrategies}
             predictions={predictions}
+            predictionHistory={predictionHistory}
             colors={tokenColors}
             forecastOn={forecastOn}
             forecastModel={forecastModel}
@@ -706,7 +787,7 @@ function Dashboard({
         predictions={predictions}
         prices={latestPrices}
         meta={tokenMeta}
-        history={history}
+        history={predictionStatusHistory}
         pending={actionPending}
         scanAddress={scanAddress}
         onScanAddressChange={setScanAddress}
@@ -754,6 +835,7 @@ function Dashboard({
         predictions={predictions}
         prices={latestPrices}
         history={history}
+        predictionHistory={predictionStatusHistory}
         forecastOn={forecastOn}
         forecastModel={forecastModel}
         forecastHorizon={forecastHorizon}
