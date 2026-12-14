@@ -1,46 +1,25 @@
 import { Stack } from 'expo-router/stack'
-
-import { useTheme } from '@/features/shell/data-access/use-theme'
-import { ShellUiHeaderTitle } from '@/features/shell/ui/shell-ui-page-header'
+import { useTheme } from 'tamagui'
 
 export default function SettingsLayout() {
-  const { foregroundColor, navigationHeaderOptions, tintColor } = useTheme()
+  const theme = useTheme()
+  const background = theme.background.val
+  const color = theme.color.val
 
   return (
     <Stack
       screenOptions={{
-        gestureEnabled: true,
-        ...navigationHeaderOptions,
+        contentStyle: { backgroundColor: background },
+        headerStyle: { backgroundColor: background },
+        headerTintColor: color,
+        headerTitleStyle: { color },
       }}
     >
-      <Stack.Screen
-        name="index"
-        options={{
-          headerTitle: () => (
-            <ShellUiHeaderTitle
-              foregroundColor={foregroundColor}
-              icon="settings-outline"
-              tintColor={tintColor}
-              title="Settings"
-            />
-          ),
-          title: 'Settings',
-        }}
-      />
-      <Stack.Screen
-        name="cluster"
-        options={{
-          headerTitle: () => (
-            <ShellUiHeaderTitle
-              foregroundColor={foregroundColor}
-              icon="server-outline"
-              tintColor={tintColor}
-              title="Cluster"
-            />
-          ),
-          title: 'Cluster',
-        }}
-      />
+      <Stack.Screen name="index" options={{ title: 'Settings' }} />
+      <Stack.Screen name="cluster" options={{ title: 'Cluster' }} />
+      <Stack.Screen name="wallet" options={{ title: 'Wallet' }} />
+      <Stack.Screen name="wallet-lab/index" options={{ title: 'Wallet lab' }} />
+      <Stack.Screen name="wallet-lab/wallet-actions" options={{ title: 'Wallet actions' }} />
     </Stack>
   )
 }

@@ -1,71 +1,66 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Account } from '@wallet-ui/react-native-kit'
-import { Card } from 'heroui-native/card'
-import { Chip } from 'heroui-native/chip'
-import { useToast } from 'heroui-native/toast'
 import { useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { Button, Card, Text, XStack, YStack, useTheme } from 'tamagui'
 
-import { useTheme } from '@/features/shell/data-access/use-theme'
 import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-primary-skr-domain'
 import { useHasSeekerGenesisToken } from '@/features/wallet/data-access/use-has-seeker-genesis-token'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { formatError } from '@/features/wallet/util/format-error'
 
-const WALLET_DISCONNECT_TOAST_ID = 'wallet-disconnect-error'
-
 export function WalletFeatureAccount({ account, disconnect }: { account: Account; disconnect: () => Promise<void> }) {
+  const theme = useTheme()
+  const tint = theme['accent-background']?.val ?? theme.color.val
   const label = account.label ?? 'Mobile wallet'
-  const { tintColor } = useTheme()
-  const { toast } = useToast()
+  const [error, setError] = useState<string | null>(null)
   const [isDisconnecting, setIsDisconnecting] = useState(false)
   const { data: skrDomain } = useGetPrimarySkrDomain(account.address)
   const { data: isSeekerVerified } = useHasSeekerGenesisToken(account.address)
 
   async function handleDisconnect() {
-    if (isDisconnecting) {
-      return
-    }
+    if (isDisconnecting) return
 
     setIsDisconnecting(true)
+    setError(null)
     try {
-      toast.hide(WALLET_DISCONNECT_TOAST_ID)
       await disconnect()
-    } catch (error) {
-      toast.show({
-        description: formatError(error),
-        id: WALLET_DISCONNECT_TOAST_ID,
-        label: 'Could not disconnect wallet',
-        placement: 'bottom',
-        variant: 'danger',
-      })
+    } catch (caught) {
+      setError(formatError(caught))
     } finally {
       setIsDisconnecting(false)
     }
   }
 
   return (
-    <Card className="gap-2 p-5">
-      <View className="flex-row items-center gap-2">
-        <Ionicons color={tintColor} name="wallet-outline" size={22} />
-        <Card.Title className="flex-1 text-xl font-bold">{label}</Card.Title>
-        <Pressable
+    <Card gap={12} p={16}>
+      <XStack items="center" gap={12}>
+        <YStack items="center" backgroundColor="blue-400" rounded={8} h={40} justify="center" w={40}>
+          <Ionicons color={tint} name="wallet" size={20} />
+        </YStack>
+        <YStack flex={1} gap={4}>
+          <Text fontWeight="600">{label}</Text>
+          <Text color="color-10" style={{ fontFamily: 'monospace' }} fontSize={11} numberOfLines={1}>
+            {skrDomain ? `${skrDomain} · ${ellipsify(account.address)}` : ellipsify(account.address)}
+          </Text>
+        </YStack>
+        <Button
           accessibilityLabel="Disconnect wallet"
-          accessibilityRole="button"
-          className="items-center justify-center rounded-full"
+          backgroundColor="transparent"
           disabled={isDisconnecting}
           onPress={() => void handleDisconnect()}
         >
-          <Ionicons color={tintColor} name="power" size={18} />
-        </Pressable>
-      </View>
-      <Card.Description className="leading-relaxed">
-        {skrDomain ? `${skrDomain} · ${ellipsify(account.address)}` : ellipsify(account.address)}
-      </Card.Description>
+          <Ionicons color={tint} name="power" size={18} />
+        </Button>
+      </XStack>
       {isSeekerVerified ? (
-        <Chip className="self-start" color="success" size="sm" variant="soft">
+        <Text color="green-100" fontSize={12}>
           Seeker verified
-        </Chip>
+        </Text>
+      ) : null}
+      {error ? (
+        <Text color="red-100" fontSize={12}>
+          {error}
+        </Text>
       ) : null}
     </Card>
   )

@@ -1,37 +1,80 @@
-import Constants from 'expo-constants'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { Link } from 'expo-router'
-import { Card } from 'heroui-native/card'
-import { Pressable, Text, View } from 'react-native'
+import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import Constants from 'expo-constants'
+import { useRouter } from 'expo-router'
+import type { ComponentProps } from 'react'
+import { ScrollView } from 'react-native'
+import { Card, Separator, Text, XStack, YStack, useTheme } from 'tamagui'
 
-import { useTheme } from '@/features/shell/data-access/use-theme'
-import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
-import { ShellUiThemeSwitcher } from '@/features/shell/ui/shell-ui-theme-switcher'
 import packageJson from '../../../package.json'
 
+type IconName = ComponentProps<typeof Ionicons>['name']
+
+function SettingsRow({
+  description,
+  icon,
+  onPress,
+  title,
+}: {
+  description: string
+  icon: IconName
+  onPress(): void
+  title: string
+}) {
+  const theme = useTheme()
+  const tint = theme['accent-background']?.val ?? theme.color.val
+
+  return (
+    <XStack accessibilityRole="button" items="center" gap={12} onPress={onPress} p={16}>
+      <Ionicons color={tint} name={icon} size={20} />
+      <YStack flex={1} gap={4}>
+        <Text fontWeight="600">{title}</Text>
+        <Text color="color-10" fontSize={12}>
+          {description}
+        </Text>
+      </YStack>
+      <Text color="color-10">›</Text>
+    </XStack>
+  )
+}
+
 export function SettingsFeatureEntry() {
-  const { tintColor } = useTheme()
-  const appName = Constants.expoConfig?.name ?? 'Expo Kit Wallet'
+  const router = useRouter()
+  const { account } = useMobileWallet()
+  const appName = Constants.expoConfig?.name ?? 'Pasar Scan'
   const appVersion = packageJson.version
 
   return (
-    <ShellUiPage contentClassName="flex-1 justify-between gap-0">
-      <View className="gap-6">
-        <Link asChild href="/settings/cluster">
-          <Pressable accessibilityRole="button">
-            <Card className="gap-2 p-5">
-              <View className="flex-row items-center gap-2">
-                <Ionicons color={tintColor} name="server-outline" size={22} />
-                <Card.Title className="flex-1 text-xl font-bold">Cluster</Card.Title>
-                <Ionicons color={tintColor} name="chevron-forward" size={18} />
-              </View>
-              <Card.Description className="leading-relaxed">RPC and wallet authorization target.</Card.Description>
-            </Card>
-          </Pressable>
-        </Link>
-        <ShellUiThemeSwitcher />
-      </View>
-      <Text className="w-full py-3 text-center text-muted">{`${appName} v${appVersion}`}</Text>
-    </ShellUiPage>
+    <ScrollView contentContainerStyle={{ gap: 16, padding: 16, paddingBottom: 32 }} style={{ flex: 1 }}>
+      <YStack gap={16}>
+        <Card overflow="hidden" p={0}>
+          <SettingsRow
+            description={
+              account ? `Connected as ${account.label ?? 'Mobile wallet'}` : 'Connect, balance, and disconnect'
+            }
+            icon="wallet-outline"
+            onPress={() => router.push('/settings/wallet')}
+            title="Wallet"
+          />
+          <Separator />
+          <SettingsRow
+            description="RPC and wallet authorization target"
+            icon="server-outline"
+            onPress={() => router.push('/settings/cluster')}
+            title="Cluster"
+          />
+          <Separator />
+          <SettingsRow
+            description="Sign in, sign messages, and send transactions"
+            icon="flask-outline"
+            onPress={() => router.push('/settings/wallet-lab')}
+            title="Wallet lab"
+          />
+        </Card>
+        <Text color="color-10" fontSize={11} style={{ textAlign: 'center' }}>
+          {`${appName} v${appVersion}`}
+        </Text>
+      </YStack>
+    </ScrollView>
   )
 }

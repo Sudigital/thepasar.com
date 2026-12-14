@@ -38,3 +38,5 @@ jobs:
       - run: cd apps/mobile && bun install --frozen-lockfile
       - run: cd apps/mobile && bun run test
       - run: cd apps/mobile && bunx tsc --noEmit
+      - run: cd apps/mobile && bun run lint:check
+      - run: cd apps/mobile && bun run format:check

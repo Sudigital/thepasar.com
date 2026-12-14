@@ -1,52 +1,33 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { Link } from 'expo-router'
-import { Card } from 'heroui-native/card'
-import type { ComponentProps } from 'react'
-import { Pressable, View } from 'react-native'
-
-import { useTheme } from '@/features/shell/data-access/use-theme'
-import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
-
-type ToolIcon = ComponentProps<typeof Ionicons>['name']
-type ToolItem = {
-  description: string
-  href: `/tools/${string}`
-  icon: ToolIcon
-  id: string
-  summary: string
-  title: string
-}
-
-const toolItems = [
-  {
-    description: 'Run the example wallet requests for signing in, signing messages, and sending transactions.',
-    href: '/tools/wallet-actions',
-    icon: 'wallet-outline',
-    id: 'wallet-actions',
-    summary: 'Wallet examples for signing in, signing messages, and sending transactions.',
-    title: 'Wallet actions',
-  },
-] as const satisfies readonly ToolItem[]
+import { useRouter } from 'expo-router'
+import { ScrollView } from 'react-native'
+import { Card, Text, XStack, YStack, useTheme } from 'tamagui'
 
 export function ToolsFeatureEntry() {
-  const { tintColor } = useTheme()
+  const router = useRouter()
+  const theme = useTheme()
+  const tint = theme['accent-background']?.val ?? theme.color.val
 
   return (
-    <ShellUiPage>
-      {toolItems.map((item) => (
-        <Link asChild href={item.href} key={item.id}>
-          <Pressable accessibilityRole="button">
-            <Card className="gap-2 p-5">
-              <View className="flex-row items-center gap-2">
-                <Ionicons color={tintColor} name={item.icon} size={22} />
-                <Card.Title className="flex-1 text-xl font-bold">{item.title}</Card.Title>
-                <Ionicons color={tintColor} name="chevron-forward" size={18} />
-              </View>
-              <Card.Description className="leading-relaxed">{item.description}</Card.Description>
-            </Card>
-          </Pressable>
-        </Link>
-      ))}
-    </ShellUiPage>
+    <ScrollView contentContainerStyle={{ gap: 16, padding: 16, paddingBottom: 32 }} style={{ flex: 1 }}>
+      <YStack gap={16}>
+        <Text color="color-10">
+          Run Mobile Wallet Adapter requests against the active cluster. These are the raw wallet actions behind the
+          scan seal.
+        </Text>
+        <Card onPress={() => router.push('/settings/wallet-lab/wallet-actions')} p={16}>
+          <XStack items="center" gap={12}>
+            <Ionicons color={tint} name="wallet-outline" size={20} />
+            <YStack flex={1} gap={4}>
+              <Text fontWeight="600">Wallet actions</Text>
+              <Text color="color-10" fontSize={12}>
+                Sign in, sign a message, and send a transaction.
+              </Text>
+            </YStack>
+            <Text color="color-10">›</Text>
+          </XStack>
+        </Card>
+      </YStack>
+    </ScrollView>
   )
 }
