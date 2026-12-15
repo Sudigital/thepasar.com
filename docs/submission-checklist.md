@@ -13,13 +13,13 @@ Deadline: **15 Dec 2026, 23:59 UTC** — submit on [Superteam Earn](https://supe
 Do not spread one entry across two tracks. Do not put Pasar Scan, a phone, or an
 on-chain seal in the Pasar Watch video.
 
-## Submission blockers (before Submit Now)
+## Submission blockers — Pasar Watch
 
 - [ ] Merge `docs/PASAR-35` → `dev` so the public repo's default branch carries the 2:36 cut. The branch is pushed; no PR yet.
-- [ ] Upload the web cut to YouTube/Loom/X. The listing requires a public video link, not a repo file.
-- [ ] Post the web X draft and paste the URL into the README/Earn copy.
+- [ ] Upload the cut to YouTube (unlisted), Loom, or X and set that URL as the Earn **Demo video**. The Pages mp4 plays and stays the README fallback, but the listing names those three hosts.
+- [ ] Post the web X draft; paste the tweet URL into the README Live section and the Earn copy.
 
-## Pasar Watch (web) — ready
+## Pasar Watch (web) — build complete
 
 - [x] Works end to end locally; README setup is complete.
 - [x] Coingecko API data is core to the product.
@@ -45,12 +45,14 @@ on-chain seal in the Pasar Watch video.
 
 ## Earn submission copy — Pasar Watch
 
-Paste-ready values; fill the two `<…>` placeholders once the video is public and
-the X post is live.
+Paste-ready values; fill the two `<…>` placeholders once the video is on one of
+the listing's hosts and the X post is live.
 
 - **Repository:** https://github.com/Sudigital/thepasar.com
 - **Live app:** https://watch.thepasar.com
-- **Demo video:** https://dev.thepasar-web.pages.dev/pasar-watch-demo.mp4
+- **Demo video:** `<YouTube/Loom/X URL>` — fallback that plays:
+  https://dev.thepasar-web.pages.dev/pasar-watch-demo.mp4 (the listing names
+  YouTube, Loom, or X)
 - **X post:** `<posted web tweet URL>`
 - **Track:** **Trading & Financial Markets**.
 - **Description:** ThePasar turns any Solana long-tail token into an evidence file you can read before you buy. Every Radar section carries the exact CoinGecko endpoint and fetch time behind it; ThePasar's safety core derives a verdict, the distance to the next verdict band, and one evidence hash, all exportable as proof JSON. Threshold rules run on the edge and fire in Telegram with a deep link back to the pinned evidence hash. Data by CoinGecko API; verdicts and scores are ThePasar's.

@@ -3,7 +3,7 @@
 Two Long Tail submissions: **Pasar Watch** (web + Rust API, `apps/web` +
 `apps/api`) and **Pasar Scan** (Seeker, `apps/mobile`).
 
-- **Pasar Watch** (Analytics / Trading) - `apps/web`: Privy sign-in, a **Radar** for
+- **Pasar Watch** (Trading & Financial Markets) - `apps/web`: Privy sign-in, a **Radar** for
   trending and searched Solana tokens, an **Add token** dialog
   (AI-ranked + CoinGecko top **Recommended** list and **Custom mint** paste for
   any Solana mint), Solana token scan, a multi-address watchlist, watch rules,

@@ -29,8 +29,8 @@ the distance to the next band, and a single evidence hash over the inputs. Expor
 the proof JSON. No number on the card is sourceless.
 
 3/ **Alerts pin the evidence.** A rule fires in Telegram with a deep link
-carrying the hash; the dossier opens pinned to the hash that fired. Refresh and
-the live scan may differ — both are shown, labeled.
+carrying the hash; the dossier opens pinned to the hash that fired. Refresh
+and the live scan may differ — both are shown, labeled.
 
 4/ **Try it without an account.** Read-only demo for Fartcoin, Bonk and
 dogwifhat. Sign in with Privy for Radar, Add token (AI-ranked list or Custom
@@ -66,7 +66,7 @@ post leads with the receipt — the one thing a price screen cannot fake.
 
 - [x] The video is under 3 minutes and shows the `Linked alert evidence` banner
       on the deep-link beat.
-- [ ] The video link is public (YouTube unlisted or public; X caps at 2:20). If
+- [ ] The video link is public (YouTube unlisted, Loom, or X; X caps at 2:20). If
       X refuses the 2:36 attachment, post the YouTube link at the top of reply 1
       and pin the thread.
 - [x] The web post names no Pasar Scan, phone, MWA, or seal.
