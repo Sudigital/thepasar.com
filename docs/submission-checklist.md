@@ -15,7 +15,7 @@ on-chain seal in the Pasar Watch video.
 
 ## Submission blockers — Pasar Watch
 
-- [ ] Merge `docs/PASAR-35` → `dev` so the public repo's default branch carries the 2:36 cut. The branch is pushed; no PR yet.
+- [x] Merged `docs/PASAR-35` as #8 (squash `4a02faf`); `dev`, the default branch, carries the 2:36 cut.
 - [ ] Upload the cut to YouTube (unlisted), Loom, or X and set that URL as the Earn **Demo video**. The Pages mp4 plays and stays the README fallback, but the listing names those three hosts.
 - [ ] Post the web X draft; paste the tweet URL into the README Live section and the Earn copy.
 
