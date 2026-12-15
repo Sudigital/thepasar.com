@@ -82,7 +82,7 @@ describe("ExplorerView", () => {
     );
 
     expect(
-      await screen.findByRole("heading", { name: "Deep Dive Explorer" }),
+      await screen.findByRole("heading", { name: "Radar" }),
     ).toBeInTheDocument();
     expect(await screen.findByText("TwoStrangers")).toBeInTheDocument();
     expect(screen.getByText("TWO / SOL")).toBeInTheDocument();
@@ -101,7 +101,7 @@ describe("ExplorerView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Watch WIF" }));
     expect(onWatch).toHaveBeenCalledWith(WIF);
 
-    fireEvent.click(screen.getByRole("button", { name: "View TWO on chart" }));
+    fireEvent.click(screen.getByRole("button", { name: "View TWO" }));
     expect(onOpenChart).toHaveBeenCalledTimes(1);
   });
 

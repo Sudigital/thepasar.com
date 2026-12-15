@@ -406,7 +406,7 @@ describe("App", () => {
     expect(onAddToken).not.toHaveBeenCalled();
   });
 
-  it("opens the Explorer from the sidebar and marks it active", () => {
+  it("opens Radar from the sidebar and marks it active", () => {
     const onExplorer = vi.fn();
     const { unmount } = render(
       <SidebarProvider>
@@ -427,7 +427,7 @@ describe("App", () => {
       </SidebarProvider>,
     );
 
-    expect(screen.getByRole("button", { name: "Explorer" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Radar" })).toHaveAttribute(
       "data-active",
       "true",
     );
@@ -435,7 +435,7 @@ describe("App", () => {
       "data-active",
       "false",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Explorer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Radar" }));
     expect(onExplorer).toHaveBeenCalledTimes(1);
     unmount();
 
@@ -458,7 +458,7 @@ describe("App", () => {
       </SidebarProvider>,
     );
     expect(
-      screen.queryByRole("button", { name: "Explorer" }),
+      screen.queryByRole("button", { name: "Radar" }),
     ).not.toBeInTheDocument();
   });
 });

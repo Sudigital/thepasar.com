@@ -137,23 +137,16 @@ function TokenCard({
           <ArrowUpRight data-icon="inline-end" />
         </Button>
         {watched ? (
-          onOpenChart ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              aria-label={`View ${label} on chart`}
-              onClick={onOpenChart}
-            >
-              <Check data-icon="inline-start" />
-              Watching
-            </Button>
-          ) : (
-            <Badge variant="secondary">
-              <Check />
-              Watching
-            </Badge>
-          )
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={`View ${label}`}
+            onClick={() => (onOpenChart ? onOpenChart() : onDeepDive(token.address))}
+          >
+            <Check data-icon="inline-start" />
+            View token
+          </Button>
         ) : (
           <Button
             type="button"
@@ -381,7 +374,7 @@ export function ExplorerView({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex max-w-2xl flex-col gap-2">
               <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                Deep Dive Explorer
+                Radar
               </h1>
               <p className="text-sm text-pretty text-muted-foreground">
                 Search any Solana token by name, symbol, or mint. Open its full

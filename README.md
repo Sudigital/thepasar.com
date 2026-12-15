@@ -2,8 +2,8 @@
 
 Long Tail hackathon submission. Two products on one monorepo and one Rust API.
 
-- **Pasar Watch** (Consumer) - `apps/web`: Privy sign-in, a **Deep Dive
-  Explorer** for trending and searched Solana tokens, an **Add token** dialog
+- **Pasar Watch** (Consumer) - `apps/web`: Privy sign-in, a **Radar** for
+  trending and searched Solana tokens, an **Add token** dialog
   (AI-ranked + CoinGecko top **Recommended** list and **Custom mint** paste for
   any Solana mint), Solana token scan, a multi-address watchlist, watch rules,
   saved JSON strategies with backtests, token-scoped Strategy/Prediction tabs
@@ -18,7 +18,7 @@ Long Tail hackathon submission. Two products on one monorepo and one Rust API.
 - Demo: open https://watch.thepasar.com and click **View demo (read-only)**
   - no Privy login, preloaded watchlist, live CoinGecko chart and insights for
   Fartcoin, Bonk, and dogwifhat.
-- Explorer: sign in at https://watch.thepasar.com, open **Explorer** in the
+- Radar: sign in at https://watch.thepasar.com, open **Radar** in the
   sidebar, search any Solana token or mint, and open its deep dive.
 - Telegram webhook: `/v1/hooks/telegram` (secret set)
 - APK: EAS project `@sudigital/thepasar`, package `com.thepasar.scanner`
@@ -35,7 +35,7 @@ Built 1-15 Dec 2026 for the Long Tail hackathon.
 
 ![Pasar Watch token insights](docs/screenshots/04-demo-insights.png)
 
-![Pasar Watch Deep Dive Explorer](docs/screenshots/05-explorer.png)
+![Pasar Watch Radar](docs/screenshots/05-explorer.png)
 
 ![Pasar Watch deep dive safety verdict and passed checks](docs/screenshots/06-deep-dive-safety.png)
 
@@ -45,7 +45,7 @@ Built 1-15 Dec 2026 for the Long Tail hackathon.
 
 ## Demo video
 
-[Watch the current Pasar Watch demo](docs/pasar-watch-demo.mp4) · [demo script](docs/demo-script.md) · [Deep Dive Explorer deep dive](docs/explorer-deep-dive.md)
+[Watch the current Pasar Watch demo](docs/pasar-watch-demo.mp4) · [demo script](docs/demo-script.md) · [Radar deep dive](docs/explorer-deep-dive.md)
 
 ## Layout
 
@@ -97,7 +97,7 @@ Safety, Market, Pools, Activity, and (when identified) Tokenized stock tabs.
 Every surface shows "Data by Coingecko API"; verdicts and scores are
 ThePasar's.
 
-The Explorer uses two more Pro endpoints. `GET /v1/explorer/trending` reads
+Radar uses two more Pro endpoints. `GET /v1/explorer/trending` reads
 `/onchain/networks/solana/trending_pools?include=base_token,quote_token,dex`
 and `GET /v1/explorer/search?q=` reads
 `/onchain/search/pools?query={q}&network=solana&include=base_token,quote_token,dex`.
