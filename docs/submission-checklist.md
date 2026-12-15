@@ -16,7 +16,7 @@ Deadline: **15 Dec 2026, 23:59 UTC** — submit on [Superteam Earn](https://supe
 
 ## Remaining
 
-- [x] Deployed the API worker and web app, then re-tested live: `watch.thepasar.com` serves `assets/index-CHXSl2rR.js` and carries the `Linked alert evidence` banner (Pages deployment `8195c579.thepasar-web.pages.dev`; API worker version `00382972-e1f9-4ef1-bf8a-e1ca7d8d6ba0`). `/v1/health`, `/v1/demo/insights/<mint>?timeframe=1m` (10 thresholds, 8 margins) and `POST /v1/demo/history` return 200.
+- [x] Deployed the API worker and web app (`v0.1.0`), then re-tested live: `watch.thepasar.com` serves `assets/index-BGxVAI7G.js` with the Radar / More info / View token labels and the `Linked alert evidence` banner (Pages production deployment `62bb13f4.thepasar-web.pages.dev`; API worker version `3e67aec8-ca3a-461c-baf4-33b89e2a0cc3`). `/v1/health`, `/v1/demo/insights/<mint>?timeframe=1m` (10 thresholds, 8 margins) and `POST /v1/demo/history` return 200.
 - [ ] Re-record the 2:37 demo video with the agent pipeline in `docs/demo-script.md` (edge-tts female VO, browser recorder, no phone): the checked-in 2:55 cut predates the `Linked alert evidence` banner (its alert link carries no `&evidence=`, frame at 2:22), stages the seal with no signature, leaves the 2:18–2:33 Telegram handoff on a desktop **Open Link** dialog, and spends 41 s in near-silence. The retake must show the pinned 64-hex hash from the downloaded proof JSON plus `Live scan evidence:`, must not claim the seal on camera, and must keep VO gaps ≤0.5 s.
 - [ ] Upload the re-recorded `docs/pasar-watch-demo.mp4` to a public host and replace the README video link if needed.
 - [ ] Post `docs/x-post.md` on X, tagging `@coingecko_api` and `@superteam`; add the post URL to README.
