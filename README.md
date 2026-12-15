@@ -31,6 +31,10 @@ Built 1-15 Dec 2026 for the Long Tail hackathon.
 
 ![Pasar Watch token insights](docs/screenshots/04-demo-insights.png)
 
+## Demo video
+
+[Watch the 47-second Pasar Watch demo](docs/pasar-watch-demo.mp4) · [demo script](docs/demo-script.md)
+
 ## Layout
 
 | Path | Role |
