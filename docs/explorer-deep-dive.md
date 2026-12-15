@@ -134,9 +134,9 @@ apps/web (React 19 + Vite)                 apps/api (Rust Worker)
 `crates/core/src/safety.rs` turns normalized CoinGecko token facts into a
 verdict:
 
-- **Avoid** for live mint or freeze authority, liquidity below $50k, top-10
-  concentration above 60% (excluding LP), GT score below 30, developer holding
-  above 10%.
+- **Avoid** for live mint or freeze authority, an explicit honeypot `yes`,
+  liquidity below $50k, top-10 concentration above 60% (excluding LP), GT
+  score below 30, developer holding above 10%.
 - **Caution** for top-10 above 40%, GT score below 50, developer holding above
   5%, a pool less than a day old or with no age, sell pressure above 60% of
   24h trades, liquidity below $250k, or any other required fact missing

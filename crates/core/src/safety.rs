@@ -230,7 +230,7 @@ pub fn check(facts: TokenFacts) -> SafetyCheck {
             }
             _ => {
                 verdict = escalate(verdict, SafetyVerdict::Caution);
-                reasons.push("24h buy and sell counts are unavailable.".to_owned());
+                reasons.push("24h buy and sell counts are unavailable or zero.".to_owned());
             }
         }
     }
@@ -709,7 +709,7 @@ fn sell_pressure_margin(
             "sell_pressure",
             "Sell pressure",
             "pct",
-            "24h buy and sell counts are unavailable.",
+            "24h buy and sell counts are unavailable or zero.",
         );
     };
     let total = buys.saturating_add(sells);
@@ -718,7 +718,7 @@ fn sell_pressure_margin(
             "sell_pressure",
             "Sell pressure",
             "pct",
-            "24h buy and sell counts are unavailable.",
+            "24h buy and sell counts are unavailable or zero.",
         );
     }
     let ratio = sells as f64 / total as f64;

@@ -423,7 +423,7 @@ export function OverviewTab({ data }: { data: TokenInsight }) {
             <p className="font-medium">Linked alert evidence</p>
             <p className="font-mono text-xs break-all">{alertEvidenceHash}</p>
             <p className="text-xs text-muted-foreground">
-              This hash came from the Telegram alert. The live scan below may
+              This hash came with the alert link. The live scan below may
               refresh its evidence.
             </p>
             {data.safety &&

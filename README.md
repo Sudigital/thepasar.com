@@ -84,8 +84,9 @@ pools, top holders, and the simple token price with the Pro `x-cg-pro-api-key`
 header. The facts are normalized in `crates/core`, turned into a `looks_ok |
 caution | avoid | unknown` verdict with reasons and passed checks (mint/freeze
 authority, GT score, top-10 excluding LP, developer holding, liquidity, pool
-age), and hashed into the evidence blob. Honeypot flags are ignored on Solana
-because CoinGecko does not support them there.
+age), and hashed into the evidence blob. An explicit honeypot `yes` is still
+Avoid; `unknown` or missing honeypot flags are ignored on Solana because
+CoinGecko does not support them there.
 
 `GET /v1/tokens/:address/insights` fans out server-side to token info, pools,
 top holders, top traders, trades, coin details, news, and the RWA issuer list.

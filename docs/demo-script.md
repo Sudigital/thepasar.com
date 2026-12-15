@@ -146,17 +146,18 @@ file you can read before you buy, then watches it for you.
 - End on attribution: "Data by CoinGecko API. Verdicts and scores are
   ThePasar's, not CoinGecko's."
 - The Telegram beat must show the real DM from **AIxTHEPASAR** with rendered
-  HTML (no raw `&lt;`/tags), the evidence hash matching the app, and the
-  tappable **Open in Pasar Watch →** link. Tapping it must land on
-  `watch.thepasar.com/?token=<mint>&view=safety` with the **Safety** tab active
-  and the same verdict + evidence hash visible.
+  HTML (no raw `&lt;`/tags), the alert's evidence hash pinned in the app, and
+  the tappable **Open in Pasar Watch →** link. Tapping it must land on
+  `watch.thepasar.com/?token=<mint>&view=safety&evidence=<hash>` with the
+  **Safety** tab active; the **Linked alert evidence** banner shows the alert's
+  hash, and the live scan hash is labelled separately when it differs.
 - The sign-in beat starts signed out on the landing page; keep the Privy test
   account ready and never show `.env` or API keys.
 - `evidence_hash` is recomputed from the live token facts (including
-  `observed_at`) on every fetch. The Telegram alert and the deep-link Safety
-  tab therefore can show different hash prefixes even seconds apart; the
-  verdict, reasons, rule, price, liquidity, and top-10 facts still match. Do
-  not claim the two hashes are byte-identical unless the reads share a snapshot.
+  `observed_at`) on every fetch. The alert's hash is carried in the link and
+  pinned in the **Linked alert evidence** banner; the live scan hash is shown
+  separately when it differs. Do not claim the live scan hash is byte-identical
+  unless the reads share a snapshot.
 
 ## Upload steps
 
