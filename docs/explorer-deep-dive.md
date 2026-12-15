@@ -1,4 +1,4 @@
-# Deep Dive Explorer: judge deep dive
+# Radar: judge the insight
 
 ThePasar's answer to the long tail of Solana: find a token, open one evidence
 dossier, and read the facts in plain language before you buy. Verdicts and
@@ -16,16 +16,16 @@ in a row:
 3. Is momentum improving or fading?
 4. Can I be told when something changes without staring at a chart?
 
-The Deep Dive Explorer puts all four in one place, and the Watch layer turns
+Radar puts all four in one place, and the Watch layer turns
 the answers into rules and signals.
 
 ## The 45-second demo path
 
-1. Open **Explorer** in Pasar Watch. Trending Solana pools and their base
+1. Open **Radar** in Pasar Watch. Trending Solana pools and their base
    tokens load from CoinGecko.
 2. Search `BONK` (or paste any Solana mint). Results show matching tokens,
    their pool metrics, and the pools behind them.
-3. Click **Deep dive** on a token. The dossier opens with eight possible tabs:
+3. Click **More info** on a token. The dossier opens with eight possible tabs:
    **Overview, Strategy, Prediction, Safety, Market, Pools, Activity**, plus
    **Tokenized stock** when CoinGecko identifies an RWA issuer for the mint.
 4. Click **Watch** to put the token on the watchlist, or **Watching** to jump to
@@ -39,7 +39,7 @@ Everything in that path is live: no fixture data, no mock responses.
 
 The **Add token** dialog (top-left **Pasar Watch / Solana long-tail** →
 **Add → Token**) proves the watchlist is not limited to the demo set or the
-Explorer suggestions:
+Radar suggestions:
 
 - **Recommended** — a scrollable, AI-ranked list drawn from CoinGecko's Solana
   top (tokens such as TRUMP, PENGU, BONK, WIF, USELESS, FARTCOIN, BAN, DOG),
@@ -52,7 +52,7 @@ Explorer suggestions:
   “Paste any Solana mint — one or several, separated by new lines or commas.”
 - The chart supports up to 6 tokens; the dialog shows the current limit and
   disables **Add** once the chart is full. Every token added from either tab
-  opens the same Deep Dive dossier and receipts.
+  opens the same insight dossier and receipts.
 
 ## What each tab proves
 
@@ -75,8 +75,8 @@ Privy access token.
 
 | UI section | ThePasar route | CoinGecko Pro endpoint(s) |
 | --- | --- | --- |
-| Explorer trending | `GET /v1/explorer/trending` | `/onchain/networks/solana/trending_pools?page=1&include=base_token,quote_token,dex` |
-| Explorer search | `GET /v1/explorer/search?q=…` | `/onchain/search/pools?query={q}&network=solana&include=base_token,quote_token,dex` |
+| Radar trending | `GET /v1/explorer/trending` | `/onchain/networks/solana/trending_pools?page=1&include=base_token,quote_token,dex` |
+| Radar search | `GET /v1/explorer/search?q=…` | `/onchain/search/pools?query={q}&network=solana&include=base_token,quote_token,dex` |
 | Summary + safety facts | `GET /v1/tokens/{address}/insights` | `/onchain/networks/solana/tokens/{address}/info`, `/pools?page=1&include=dex`, `/onchain/simple/networks/solana/token_price/{address}?include_24hr_price_change=true`, `/top_holders?holders=20` |
 | Overview context + market detail | same | `/coins/{coin_id}?localization=false&tickers=false&market_data=true&…` |
 | Safety + holders | same | `/info`, `/top_holders?holders=20` |
@@ -122,7 +122,7 @@ apps/web (React 19 + Vite)                 apps/api (Rust Worker)
   against Privy JWKS with the app audience. Every user-scoped row (watchlist,
   rules, strategies, predictions, signals) is filtered by the authenticated
   subject.
-- **Caches are bounded.** Explorer feeds and insights use 60-second,
+- **Caches are bounded.** Radar feeds and insights use 60-second,
   capacity-bounded in-memory caches; the RWA list is cached for 24 hours.
   `refresh=1` bypasses the cache.
 - **Attribution and provenance are data, not paint.** The receipts come from
@@ -169,7 +169,7 @@ paths over the last 100 log returns), ATR volatility cone, Markov regime, and
 Ornstein-Uhlenbeck mean reversion run client-side on the same closed candles
 the chart already holds.
 
-## Explorer implementation notes (for reviewers)
+## Radar implementation notes (for reviewers)
 
 - **Normalization lives in `crates/core/src/explorer.rs`.** CoinGecko's
   `included` sidecar array carries token and DEX objects; the parser joins
@@ -180,16 +180,16 @@ the chart already holds.
   `GET /v1/explorer/search?q=`. Both require a Privy bearer token; queries are
   trimmed, capped at 64 characters, and URL-encoded before reaching CoinGecko.
 - **UI lives in `apps/web/src/components/explorer-view.tsx`.** It reuses the
-  existing `TokenInsightsDialog` so the Explorer does not fork the dossier UI.
+  existing `TokenInsightsDialog` so Radar does not fork the dossier UI.
   Search, empty, loading, error + retry, Watch, and view-on-chart states are
   covered by `explorer-view.test.tsx`.
 - **Demo mode stays read-only.** The judge demo still opens without login for
-  the three demo mints; Explorer appears once signed in so arbitrary token
+  the three demo mints; Radar appears once signed in so arbitrary token
   dossiers never bypass the read-only demo's three-mint guard.
 
 ## Limitations and honest claims
 
-- Explorer endpoints require sign-in; the read-only judge demo is scoped to
+- Radar endpoints require sign-in; the read-only judge demo is scoped to
   Fartcoin, Bonk, and dogwifhat.
 - CoinGecko caps top traders/pools/held data by plan and token; sections render
   a clear empty state or a readable error when upstream has no rows.
@@ -199,8 +199,8 @@ the chart already holds.
 ## Try it
 
 1. Sign in at <https://watch.thepasar.com>.
-2. Open **Explorer** in the sidebar.
-3. Search `BONK`, open **Deep dive**, and walk **Overview → Safety → Pools →
+2. Open **Radar** in the sidebar.
+3. Search `BONK`, open **More info**, and walk **Overview → Safety → Pools →
    Activity → Strategy → Prediction**.
 4. Check the receipt under each section, then click **Watch** to add the token
    to the chart and set a rule.

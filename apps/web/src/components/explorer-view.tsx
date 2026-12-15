@@ -150,7 +150,9 @@ function TokenCard({
             size="sm"
             variant="outline"
             aria-label={`View ${label}`}
-            onClick={() => (onOpenChart ? onOpenChart() : onDeepDive(token.address))}
+            onClick={() =>
+              onOpenChart ? onOpenChart() : onDeepDive(token.address)
+            }
           >
             <Check data-icon="inline-start" />
             View token
