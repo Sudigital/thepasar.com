@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, RefreshCw, Trash2 } from "lucide-react";
 
 import { MarketTab } from "@/components/token-insights-market";
 import { ActivityTab, MarketsTab } from "@/components/token-insights-tables";
@@ -108,6 +108,7 @@ export function TokenInsightsDialog({
   signalMode = "conservative",
   onSignalModeChange = () => {},
   tokenColors = {},
+  onRemove,
   resolveSignal,
 }: {
   open: boolean;
@@ -142,6 +143,7 @@ export function TokenInsightsDialog({
   signalMode?: SignalMode;
   onSignalModeChange?: (mode: SignalMode) => void;
   tokenColors?: Record<string, number>;
+  onRemove?: (address: string) => void;
   resolveSignal?: SignalResolver;
 }) {
   const [data, setData] = useState<TokenInsight | null>(null);
@@ -149,6 +151,7 @@ export function TokenInsightsDialog({
   const [error, setError] = useState<string | null>(null);
   const [requestId, setRequestId] = useState(0);
   const [tab, setTab] = useState(initialTab);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const forceRefresh = useRef(false);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
@@ -419,6 +422,17 @@ export function TokenInsightsDialog({
                 />
                 Refresh
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="text-destructive hover:text-destructive"
+                onClick={() => setConfirmOpen(true)}
+                disabled={!onRemove || !address}
+              >
+                <Trash2 data-icon="inline-start" />
+                Remove
+              </Button>
             </div>
           </div>
         </DialogHeader>
@@ -612,6 +626,41 @@ export function TokenInsightsDialog({
           CoinGecko&apos;s.
         </p>
       </DialogContent>
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Remove token?</DialogTitle>
+            <DialogDescription>
+              {address
+                ? `${shortAddress(address, 6)} leaves the watchlist and its chart.`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setConfirmOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                if (address) onRemove?.(address);
+                setConfirmOpen(false);
+                onOpenChange(false);
+              }}
+            >
+              Remove token
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }

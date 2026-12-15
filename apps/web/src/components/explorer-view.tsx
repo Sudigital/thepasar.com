@@ -27,6 +27,13 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -61,14 +68,14 @@ function changeTone(value: number | null | undefined): string | undefined {
 function TokenCard({
   token,
   watched,
-  watchDisabled = false,
+  watchPending,
   onDeepDive,
   onWatch,
   onOpenChart,
 }: {
   token: ExplorerToken;
   watched: boolean;
-  watchDisabled?: boolean;
+  watchPending: boolean;
   onDeepDive: (address: string) => void;
   onWatch: (address: string) => void;
   onOpenChart?: () => void;
@@ -131,10 +138,10 @@ function TokenCard({
         <Button
           type="button"
           size="sm"
-          aria-label={`Insight ${label}`}
+          aria-label={`More info for ${label}`}
           onClick={() => onDeepDive(token.address)}
         >
-          Insight
+          More info
           <ArrowUpRight data-icon="inline-end" />
         </Button>
         {watched ? (
@@ -154,7 +161,7 @@ function TokenCard({
             size="sm"
             variant="outline"
             aria-label={`Watch ${label}`}
-            disabled={watchDisabled}
+            disabled={watchPending}
             onClick={() => onWatch(token.address)}
           >
             <Plus data-icon="inline-start" />
@@ -183,7 +190,7 @@ function PoolsTable({
       <div className="px-4">
         <h3 className="text-sm font-medium">{title}</h3>
         <p className="text-xs text-muted-foreground">
-          Pull a pool apart in the insight: safety card, holders, momentum by
+          Pull a pool apart in More info: safety card, holders, momentum by
           window, and recent trades.
         </p>
       </div>
@@ -197,7 +204,7 @@ function PoolsTable({
               <TableHead className="text-right">24h volume</TableHead>
               <TableHead className="text-right">24h change</TableHead>
               <TableHead className="text-right">Buys / sells</TableHead>
-              <TableHead className="text-right">Insight</TableHead>
+              <TableHead className="text-right">More info</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -237,10 +244,10 @@ function PoolsTable({
                       type="button"
                       size="sm"
                       variant="outline"
-                      aria-label={`Insight pool ${pool.name ?? pool.address}`}
+                      aria-label={`More info for pool ${pool.name ?? pool.address}`}
                       onClick={() => onDeepDive(pool.base_address ?? "")}
                     >
-                      Insight
+                      More info
                       <ArrowUpRight data-icon="inline-end" />
                     </Button>
                   ) : (
@@ -295,6 +302,7 @@ export function ExplorerView({
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [limitOpen, setLimitOpen] = useState(false);
 
   const refreshTrending = useCallback(
     async (refresh = false) => {
@@ -365,6 +373,14 @@ export function ExplorerView({
     activeFeed.pools.length === 0;
   const atLimit = watched.size >= MAX_CHART_TOKENS;
 
+  function handleWatch(address: string) {
+    if (atLimit) {
+      setLimitOpen(true);
+      return;
+    }
+    onWatch(address);
+  }
+
   return (
     <div className="h-svh w-full overflow-y-auto">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 pt-16 pb-12 sm:px-8">
@@ -434,12 +450,6 @@ export function ExplorerView({
               )}
             </Button>
           </form>
-          {atLimit ? (
-            <p className="text-xs text-muted-foreground">
-              Watchlist full ({MAX_CHART_TOKENS} tokens). Remove a token to add
-              another.
-            </p>
-          ) : null}
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span>Quick search</span>
             {QUICK_SEARCHES.map((symbol) => (
@@ -519,9 +529,9 @@ export function ExplorerView({
                       key={token.address}
                       token={token}
                       watched={watched.has(token.address)}
-                      watchDisabled={watchPending || atLimit}
+                      watchPending={watchPending}
                       onDeepDive={onDeepDive}
-                      onWatch={onWatch}
+                      onWatch={handleWatch}
                       onOpenChart={onOpenChart}
                     />
                   ))}
@@ -578,9 +588,9 @@ export function ExplorerView({
                       key={token.address}
                       token={token}
                       watched={watched.has(token.address)}
-                      watchDisabled={watchPending || atLimit}
+                      watchPending={watchPending}
                       onDeepDive={onDeepDive}
-                      onWatch={onWatch}
+                      onWatch={handleWatch}
                       onOpenChart={onOpenChart}
                     />
                   ))}
@@ -607,6 +617,17 @@ export function ExplorerView({
           </p>
         </footer>
       </div>
+      <Dialog open={limitOpen} onOpenChange={setLimitOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Watchlist full</DialogTitle>
+            <DialogDescription>
+              The chart supports {MAX_CHART_TOKENS} tokens. Remove a token from
+              the watchlist to add another.
+            </DialogDescription>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

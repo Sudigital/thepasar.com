@@ -144,13 +144,7 @@ export function Stat({
   );
 }
 
-export function Summary({
-  data,
-  accent,
-}: {
-  data: TokenInsight;
-  accent?: string;
-}) {
+export function Summary({ data, accent }: { data: TokenInsight; accent?: string }) {
   const token = data.token;
   const market = data.market;
   const verdict = data.safety?.verdict;

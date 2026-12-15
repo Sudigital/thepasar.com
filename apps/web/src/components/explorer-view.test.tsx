@@ -90,11 +90,11 @@ describe("ExplorerView", () => {
       screen.getByText(/Data by CoinGecko API/i),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Insight TWO" }));
+    fireEvent.click(screen.getByRole("button", { name: "More info for TWO" }));
     expect(onDeepDive).toHaveBeenCalledWith(TWO);
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Insight pool TWO / SOL" }),
+      screen.getByRole("button", { name: "More info for pool TWO / SOL" }),
     );
     expect(onDeepDive).toHaveBeenCalledWith(TWO);
 
@@ -105,21 +105,23 @@ describe("ExplorerView", () => {
     expect(onOpenChart).toHaveBeenCalledTimes(1);
   });
 
-  it("disables Watch and explains when the watchlist is full", async () => {
+  it("shows a dialog instead of watching when the watchlist is full", async () => {
+    const onWatch = vi.fn();
     render(
       <ExplorerView
         loadTrending={vi.fn(async () => feed())}
         loadSearch={vi.fn(async () => feed())}
         onDeepDive={vi.fn()}
-        onWatch={vi.fn()}
+        onWatch={onWatch}
         watched={new Set(["a", "b", "c", "d", "e", "f"])}
       />,
     );
 
-    expect(
-      await screen.findByText(/Watchlist full \(6 tokens\)/i),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Watch WIF" })).toBeDisabled();
+    const watch = await screen.findByRole("button", { name: "Watch WIF" });
+    expect(watch).not.toBeDisabled();
+    fireEvent.click(watch);
+    expect(screen.getByText("Watchlist full")).toBeInTheDocument();
+    expect(onWatch).not.toHaveBeenCalled();
   });
 
   it("searches by query and clears back to trending", async () => {
