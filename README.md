@@ -33,7 +33,7 @@ Built 1-15 Dec 2026 for the Long Tail hackathon.
 
 ## Demo video
 
-[Watch the 47-second Pasar Watch demo](docs/pasar-watch-demo.mp4) · [demo script](docs/demo-script.md)
+[Watch the 91-second Pasar Watch demo](docs/pasar-watch-demo.mp4) · [demo script](docs/demo-script.md)
 
 ## Layout
 

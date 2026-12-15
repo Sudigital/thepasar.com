@@ -350,7 +350,7 @@ export function SignIn({
 
             <div
               ref={graphRef}
-              className="relative flex min-w-0 flex-1 flex-col gap-2 xl:block"
+              className="relative flex min-w-0 flex-1 flex-col gap-2 xl:grid xl:grid-cols-[24%_24%_10%_24%_18%] xl:grid-rows-[auto_auto_auto_auto] xl:content-between xl:items-center xl:gap-x-0 xl:gap-y-4 xl:pt-1 xl:pb-12"
             >
               <svg
                 aria-hidden="true"
@@ -451,13 +451,13 @@ export function SignIn({
               </div>
               <div
                 ref={externalRef}
-                className="relative z-10 w-full xl:absolute xl:top-[1%] xl:left-[24%] xl:w-[24%]"
+                className="relative z-10 w-full min-w-0 xl:col-start-2 xl:row-start-1"
               >
                 <ExternalNode />
               </div>
               <div
                 ref={scanRef}
-                className="relative z-10 w-full xl:absolute xl:top-[17%] xl:left-[24%] xl:w-[24%]"
+                className="relative z-10 w-full min-w-0 xl:col-start-2 xl:row-start-2"
               >
                 <DiagramNode
                   label="Scan"
@@ -469,7 +469,7 @@ export function SignIn({
               </div>
               <div
                 ref={verdictRef}
-                className="relative z-10 w-full xl:absolute xl:top-[17%] xl:left-[58%] xl:w-[24%]"
+                className="relative z-10 w-full min-w-0 xl:col-start-4 xl:row-start-2"
               >
                 <DiagramNode
                   label="Verdict"
@@ -481,7 +481,7 @@ export function SignIn({
               </div>
               <div
                 ref={ruleRef}
-                className="relative z-10 w-full xl:absolute xl:top-[45%] xl:left-[58%] xl:w-[24%]"
+                className="relative z-10 w-full min-w-0 xl:col-start-4 xl:row-start-3"
               >
                 <DiagramNode
                   label="Watch rule"
@@ -493,7 +493,7 @@ export function SignIn({
               </div>
               <div
                 ref={monitorRef}
-                className="relative z-10 w-full xl:absolute xl:top-[45%] xl:left-[24%] xl:w-[24%]"
+                className="relative z-10 w-full min-w-0 xl:col-start-2 xl:row-start-3"
               >
                 <DiagramNode
                   label="Monitor"
@@ -505,7 +505,7 @@ export function SignIn({
               </div>
               <div
                 ref={signalRef}
-                className="relative z-10 w-full xl:absolute xl:top-[75%] xl:left-[24%] xl:w-[24%]"
+                className="relative z-10 w-full min-w-0 xl:col-start-2 xl:row-start-4"
               >
                 <DiagramNode
                   label="Signal"

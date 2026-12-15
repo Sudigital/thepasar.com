@@ -11,7 +11,7 @@ Deadline: **15 Dec 2026, 23:59 UTC** — submit on [Superteam Earn](https://supe
 - [x] README has setup, `How Coingecko API is used`, `How Solana is used`, and env examples (`.dev.vars.example`, `.env.example`).
 - [x] Data attributed wherever data is shown (`Data by Coingecko API`).
 - [x] Four screenshots linked from README (`docs/screenshots/`).
-- [x] 47-second demo video recorded (`docs/pasar-watch-demo.mp4`), script in `docs/demo-script.md`.
+- [x] 91-second demo video recorded (`docs/pasar-watch-demo.mp4`), script in `docs/demo-script.md`.
 - [x] X post draft with both tags in `docs/x-post.md`.
 
 ## Remaining
