@@ -4,8 +4,8 @@ Two separate entries, two separate cuts. One product per video.
 
 | Cut | Product | Entry | Target | Where |
 | --- | --- | --- | --- | --- |
-| **Part 1** | Pasar Watch | Long Tail — Analytics (recommended) or Trading | 2:30–2:37 | `https://watch.thepasar.com` |
-| **Part 2** | Pasar Scan | Long Tail — Consumer | 1:30–2:00 | Seeker / Android emulator |
+| **Part 1** | Pasar Watch | Long Tail — Trading & Financial Markets | 2:30–2:37 | `https://watch.thepasar.com` |
+| **Part 2** | Pasar Scan | Long Tail — Seeker Mobile Apps | 1:30–2:00 | Seeker / Android emulator |
 
 **Hard rule:** the web cut never shows Pasar Scan, a phone, MWA, or an on-chain
 seal. The mobile cut owns those claims. The checked-in
@@ -240,7 +240,7 @@ No Pasar Scan, no phone, no seal in the web post.
 # Part 2 — Pasar Scan (mobile)
 
 **Target:** 1:30–2:00, 1080×2400 (or 1440×3120), 30 fps, device frame or clean
-screen capture. Separate repo/entry; track **Consumer**.
+screen capture. Separate repo/entry; track **Seeker Mobile Apps**.
 
 **One-line pitch:** Pasar Scan runs the same safety core on Seeker, then seals
 the verdict and evidence hash on Solana.
@@ -275,7 +275,7 @@ the verdict and evidence hash on Solana.
 3. Voice: same male Guy; burn captions; master −14 LUFS, CRF 18.
 4. Verify: real signature, real Explorer URL, evidence hash matches the card; no
    fake card.
-5. Upload public; separate README + X post; track **Consumer**.
+5. Upload public; separate README + X post; track **Seeker Mobile Apps**.
 
 ## Mobile X post
 
@@ -317,4 +317,4 @@ the verdict and evidence hash on Solana.
    (recommended) or Trading.
 2. **Mobile:** split `apps/mobile` to its own repo; build/record; upload
    publicly; write the mobile README; post the mobile X draft; paste the URL
-   into the mobile Earn copy; track Consumer.
+   into the mobile Earn copy; track Seeker Mobile Apps.

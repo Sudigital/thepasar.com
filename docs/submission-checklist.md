@@ -7,11 +7,17 @@ Deadline: **15 Dec 2026, 23:59 UTC** — submit on [Superteam Earn](https://supe
 
 | Entry | Product | Code | Track |
 | --- | --- | --- | --- |
-| Pasar Watch | Web + Rust API | `apps/web` + `apps/api` + `crates/core` | **Analytics** (recommended) or **Trading** |
-| Pasar Scan | Seeker | `apps/mobile` | **Consumer** |
+| Pasar Watch | Web + Rust API | `apps/web` + `apps/api` + `crates/core` | **Trading & Financial Markets** |
+| Pasar Scan | Seeker | `apps/mobile` | **Seeker Mobile Apps** |
 
 Do not spread one entry across two tracks. Do not put Pasar Scan, a phone, or an
 on-chain seal in the Pasar Watch video.
+
+## Submission blockers (before Submit Now)
+
+- [ ] Merge `docs/PASAR-35` → `dev` so the public repo's default branch carries the 2:36 cut. The branch is pushed; no PR yet.
+- [ ] Upload the web cut to YouTube/Loom/X. The listing requires a public video link, not a repo file.
+- [ ] Post the web X draft and paste the URL into the README/Earn copy.
 
 ## Pasar Watch (web) — ready
 
@@ -27,7 +33,7 @@ on-chain seal in the Pasar Watch video.
 - [x] Re-recorded the web cut per `docs/demo-script.md` Part 1: `docs/pasar-watch-demo.mp4` is now 2:36.2, 1440×900, 30 fps, 13.51 MB, −14.0 LUFS, male VO with small bottom captions, a logo closing card, the 64-hex `evidence=` deep link and **Linked alert evidence** banner, no Pasar Scan.
 - [ ] Upload the web cut publicly; replace the README video link.
 - [ ] Post the web X draft; add the URL to README.
-- [ ] Submit the web entry on Superteam Earn before the deadline; track Analytics (recommended) or Trading.
+- [ ] Submit the web entry on Superteam Earn before the deadline; track **Trading & Financial Markets**.
 
 ## Pasar Scan (mobile) — blocked
 
@@ -35,7 +41,7 @@ on-chain seal in the Pasar Watch video.
 - [ ] Build the APK (`bunx expo run:android`) and connect a Seeker/emulator with a wallet app. No APK is checked in; `adb devices` is empty; the EAS token was rejected.
 - [ ] Record per `docs/demo-script.md` Part 2: MWA connect → paste mint → safety card → seal memo → signature → Explorer tx. Do not stage a seal.
 - [ ] Upload the mobile cut publicly; write the mobile README; post the mobile X draft.
-- [ ] Submit the mobile entry on Superteam Earn; track **Consumer**.
+- [ ] Submit the mobile entry on Superteam Earn; track **Seeker Mobile Apps**.
 
 ## Earn submission copy — Pasar Watch
 
@@ -46,7 +52,7 @@ the X post is live.
 - **Live app:** https://watch.thepasar.com
 - **Demo video:** `<public web video URL>`
 - **X post:** `<posted web tweet URL>`
-- **Track:** **Analytics** (recommended) or **Trading**; pick one.
+- **Track:** **Trading & Financial Markets**.
 - **Description:** ThePasar turns any Solana long-tail token into an evidence file you can read before you buy. Every Radar section carries the exact CoinGecko endpoint and fetch time behind it; ThePasar's safety core derives a verdict, the distance to the next verdict band, and one evidence hash, all exportable as proof JSON. Threshold rules run on the edge and fire in Telegram with a deep link back to the pinned evidence hash. Data by CoinGecko API; verdicts and scores are ThePasar's.
 
 ## Earn submission copy — Pasar Scan
@@ -55,7 +61,7 @@ the X post is live.
 - **APK / build:** `<EAS build or APK URL>`
 - **Demo video:** `<public mobile video URL>`
 - **X post:** `<posted mobile tweet URL>`
-- **Track:** **Consumer**
+- **Track:** **Seeker Mobile Apps**
 - **Description:** Pasar Scan runs the same Rust safety core on Seeker: paste any Solana mint, read the verdict, passed checks, facts, and evidence hash, then seal the check on Solana through Mobile Wallet Adapter. The memo carries the mint, verdict, and evidence hash; the transaction opens in Solana Explorer. Data by CoinGecko API; verdicts and scores are ThePasar's.
 
 ## Deploy commands
