@@ -34,7 +34,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { Spinner } from "@/components/ui/spinner";
 import { api as liveApi } from "@/lib/api";
 import { MAX_CHART_TOKENS, watchlistLabels } from "@/lib/chart";
-import { parseDeepLink } from "@/lib/deep-link";
+import { buildDeepLink, parseDeepLink, type ShareView } from "@/lib/deep-link";
 import { DEMO_MINTS, demoApi } from "@/lib/demo";
 import { errorMessage } from "@/lib/errors";
 import type { ForecastModelId } from "@/lib/prediction";
@@ -176,6 +176,51 @@ function Dashboard({
   const [historyPending, setHistoryPending] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
 
+  function applySurface(view: ShareView) {
+    if (view === "radar") {
+      if (!demo) setExplorerOpen(true);
+      return;
+    }
+    if (view === "chart") {
+      setManageOpen(false);
+      setExplorerOpen(false);
+      return;
+    }
+    setExplorerOpen(false);
+    setManageTab(view);
+    setManageOpen(true);
+  }
+
+  useEffect(() => {
+    if (!deepLinkApplied.current) {
+      return;
+    }
+    const search = insightAddress
+      ? buildDeepLink({
+          address: insightAddress,
+          tab: insightInitialTab === "safety" ? "safety" : "overview",
+          evidenceHash:
+            linkedEvidence?.address === insightAddress
+              ? linkedEvidence.hash
+              : null,
+        })
+      : buildDeepLink({
+          view: explorerOpen ? "radar" : manageOpen ? manageTab : "chart",
+        });
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${search}`,
+    );
+  }, [
+    insightAddress,
+    insightInitialTab,
+    linkedEvidence,
+    explorerOpen,
+    manageOpen,
+    manageTab,
+  ]);
+
   useEffect(() => {
     if (deepLinkApplied.current) {
       return;
@@ -183,6 +228,10 @@ function Dashboard({
     deepLinkApplied.current = true;
     const result = parseDeepLink(window.location.search);
     if (result.kind === "none") {
+      return;
+    }
+    if (result.kind === "surface") {
+      applySurface(result.view);
       return;
     }
     if (result.kind === "invalid") {
