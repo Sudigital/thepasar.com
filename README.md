@@ -1,8 +1,9 @@
 # ThePasar - Pasar Watch + Pasar Scan
 
-Long Tail hackathon submission. Two products on one monorepo and one Rust API.
+Two Long Tail submissions: **Pasar Watch** (web + Rust API, `apps/web` +
+`apps/api`) and **Pasar Scan** (Seeker, `apps/mobile`).
 
-- **Pasar Watch** (Consumer) - `apps/web`: Privy sign-in, a **Radar** for
+- **Pasar Watch** (Analytics / Trading) - `apps/web`: Privy sign-in, a **Radar** for
   trending and searched Solana tokens, an **Add token** dialog
   (AI-ranked + CoinGecko top **Recommended** list and **Custom mint** paste for
   any Solana mint), Solana token scan, a multi-address watchlist, watch rules,
@@ -45,7 +46,10 @@ Built 1-15 Dec 2026 for the Long Tail hackathon.
 
 ## Demo video
 
-[Watch the current Pasar Watch demo](docs/pasar-watch-demo.mp4) · [demo script](docs/demo-script.md) · [Radar insight](docs/explorer-deep-dive.md)
+[Watch the current Pasar Watch demo](docs/pasar-watch-demo.mp4) · [demo scripts (web + mobile)](docs/demo-script.md) · [Radar insight](docs/explorer-deep-dive.md)
+
+The checked-in video is the 2:36 web cut recorded 2026-12-15 against
+`watch.thepasar.com`; the mobile cut is a separate entry with its own video.
 
 ## Layout
 
@@ -147,9 +151,14 @@ this means" in the Forecast menu for the in-app explanation.
 
 ## How Solana is used
 
-Pasar Scan connects a Seeker wallet over MWA, scans a mint, then signs and sends
-a memo carrying the mint, verdict, and evidence hash. The wallet is the only
-place a key exists.
+**Pasar Watch (web):** every dossier reads Solana on-chain data through
+CoinGecko — mints, pools, holders, top traders, and recent trades — and pins the
+result to one evidence hash. The evidence proof JSON exports the same hash and
+the receipts behind each block.
+
+**Pasar Scan (Seeker):** connects a Seeker wallet over MWA, scans a mint, then
+signs and sends a memo carrying the mint, verdict, and evidence hash. The wallet
+is the only place a key exists.
 
 ## Setup
 

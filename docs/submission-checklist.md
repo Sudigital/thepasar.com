@@ -3,39 +3,65 @@
 Source checklist: https://faint-thicket-5vqq.here.now/start/index.html#submit
 Deadline: **15 Dec 2026, 23:59 UTC** — submit on [Superteam Earn](https://superteam.fun/earn/hackathon/long-tail#tracks-section).
 
-## Ready
+## Two entries, two products
+
+| Entry | Product | Code | Track |
+| --- | --- | --- | --- |
+| Pasar Watch | Web + Rust API | `apps/web` + `apps/api` + `crates/core` | **Analytics** (recommended) or **Trading** |
+| Pasar Scan | Seeker | `apps/mobile` | **Consumer** |
+
+Do not spread one entry across two tracks. Do not put Pasar Scan, a phone, or an
+on-chain seal in the Pasar Watch video.
+
+## Pasar Watch (web) — ready
 
 - [x] Works end to end locally; README setup is complete.
-- [x] Coingecko API data is core to both products.
-- [x] Uses Solana: onchain data, Seeker MWA wallet, on-chain memo seal.
+- [x] Coingecko API data is core to the product.
+- [x] Uses Solana: on-chain mints, pools, holders, trades, and the evidence hash.
 - [x] README has setup, `How Coingecko API is used`, `How Solana is used`, and env examples (`.dev.vars.example`, `.env.example`).
 - [x] Data attributed wherever data is shown (`Data by Coingecko API`).
 - [x] Four screenshots linked from README (`docs/screenshots/`).
-- [x] X post draft with both tags in `docs/x-post.md`.
-- [x] Radar + dossier feature, judge-facing write-up (`docs/explorer-deep-dive.md`), and 2:37 agent-produced demo script including the workspace Add token (Recommended + Custom mint) beat (`docs/demo-script.md`).
-
-## Remaining
-
+- [x] X post draft with both tags in `docs/x-post.md` (web version).
+- [x] Radar + dossier feature, judge-facing write-up (`docs/explorer-deep-dive.md`), and the web demo script (`docs/demo-script.md` Part 1).
 - [x] Deployed the API worker and web app (`v0.1.0`), then re-tested live: `watch.thepasar.com` serves `assets/index-BGxVAI7G.js` with the Radar / More info / View token labels and the `Linked alert evidence` banner (Pages production deployment `62bb13f4.thepasar-web.pages.dev`; API worker version `3e67aec8-ca3a-461c-baf4-33b89e2a0cc3`). `/v1/health`, `/v1/demo/insights/<mint>?timeframe=1m` (10 thresholds, 8 margins) and `POST /v1/demo/history` return 200.
-- [ ] Re-record the 2:37 demo video with the agent pipeline in `docs/demo-script.md` (edge-tts female VO, browser recorder, no phone): the checked-in 2:55 cut predates the `Linked alert evidence` banner (its alert link carries no `&evidence=`, frame at 2:22), stages the seal with no signature, leaves the 2:18–2:33 Telegram handoff on a desktop **Open Link** dialog, and spends 41 s in near-silence. The retake must show the pinned 64-hex hash from the downloaded proof JSON plus `Live scan evidence:`, must not claim the seal on camera, and must keep VO gaps ≤0.5 s.
-- [ ] Upload the re-recorded `docs/pasar-watch-demo.mp4` to a public host and replace the README video link if needed.
-- [ ] Post `docs/x-post.md` on X, tagging `@coingecko_api` and `@superteam`; add the post URL to README.
-- [ ] Submit on Superteam Earn before the deadline.
+- [x] Re-recorded the web cut per `docs/demo-script.md` Part 1: `docs/pasar-watch-demo.mp4` is now 2:36.2, 1440×900, 30 fps, 13.51 MB, −14.0 LUFS, male VO with small bottom captions, a logo closing card, the 64-hex `evidence=` deep link and **Linked alert evidence** banner, no Pasar Scan.
+- [ ] Upload the web cut publicly; replace the README video link.
+- [ ] Post the web X draft; add the URL to README.
+- [ ] Submit the web entry on Superteam Earn before the deadline; track Analytics (recommended) or Trading.
 
-## Earn submission copy
+## Pasar Scan (mobile) — blocked
 
-Paste-ready values; fill the two `<…>` placeholders once the video is public and the X post is live.
+- [ ] Split `apps/mobile` to its own repo (or a standalone subtree) with its own README, `.env.example`, screenshots, and X post.
+- [ ] Build the APK (`bunx expo run:android`) and connect a Seeker/emulator with a wallet app. No APK is checked in; `adb devices` is empty; the EAS token was rejected.
+- [ ] Record per `docs/demo-script.md` Part 2: MWA connect → paste mint → safety card → seal memo → signature → Explorer tx. Do not stage a seal.
+- [ ] Upload the mobile cut publicly; write the mobile README; post the mobile X draft.
+- [ ] Submit the mobile entry on Superteam Earn; track **Consumer**.
+
+## Earn submission copy — Pasar Watch
+
+Paste-ready values; fill the two `<…>` placeholders once the video is public and
+the X post is live.
 
 - **Repository:** https://github.com/Sudigital/thepasar.com
 - **Live app:** https://watch.thepasar.com
-- **Demo video:** `<public video URL>`
-- **X post:** `<posted tweet URL>`
-- **Track:** pick one — **Analytics** if the entry leans on the Radar dossier, verdict margin and receipt trail; **Trading** if it leans on threshold rules, Telegram alerts and the chart. Do not spread the entry across both.
-- **Description:** ThePasar turns any Solana long-tail token into an evidence file you can read before you buy. Every Radar section carries the exact CoinGecko endpoint and fetch time behind it; ThePasar's safety core derives a verdict, the distance to the next verdict band, and one evidence hash, all exportable as proof JSON. Threshold rules run on the edge and fire in Telegram with a deep link back to the pinned evidence hash, and Pasar Scan on Seeker seals the verdict onchain through Mobile Wallet Adapter. Data by CoinGecko API; verdicts and scores are ThePasar's.
+- **Demo video:** `<public web video URL>`
+- **X post:** `<posted web tweet URL>`
+- **Track:** **Analytics** (recommended) or **Trading**; pick one.
+- **Description:** ThePasar turns any Solana long-tail token into an evidence file you can read before you buy. Every Radar section carries the exact CoinGecko endpoint and fetch time behind it; ThePasar's safety core derives a verdict, the distance to the next verdict band, and one evidence hash, all exportable as proof JSON. Threshold rules run on the edge and fire in Telegram with a deep link back to the pinned evidence hash. Data by CoinGecko API; verdicts and scores are ThePasar's.
+
+## Earn submission copy — Pasar Scan
+
+- **Repository:** `<mobile repo URL>`
+- **APK / build:** `<EAS build or APK URL>`
+- **Demo video:** `<public mobile video URL>`
+- **X post:** `<posted mobile tweet URL>`
+- **Track:** **Consumer**
+- **Description:** Pasar Scan runs the same Rust safety core on Seeker: paste any Solana mint, read the verdict, passed checks, facts, and evidence hash, then seal the check on Solana through Mobile Wallet Adapter. The memo carries the mint, verdict, and evidence hash; the transaction opens in Solana Explorer. Data by CoinGecko API; verdicts and scores are ThePasar's.
 
 ## Deploy commands
 
-Root `.env` already has `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`; export them without printing them.
+Root `.env` already has `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`; export
+them without printing them.
 
 ```bash
 set -a; . ./.env; set +a

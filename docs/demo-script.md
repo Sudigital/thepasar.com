@@ -1,122 +1,120 @@
-# ThePasar demo video script
+# ThePasar demo videos
 
-**Target:** 2:37, under 3 minutes, 1440×900, agent-generated voiceover +
-burned-in captions. No human VO, no phone, no Seeker device.
+Two separate entries, two separate cuts. One product per video.
+
+| Cut | Product | Entry | Target | Where |
+| --- | --- | --- | --- | --- |
+| **Part 1** | Pasar Watch | Long Tail — Analytics (recommended) or Trading | 2:30–2:37 | `https://watch.thepasar.com` |
+| **Part 2** | Pasar Scan | Long Tail — Consumer | 1:30–2:00 | Seeker / Android emulator |
+
+**Hard rule:** the web cut never shows Pasar Scan, a phone, MWA, or an on-chain
+seal. The mobile cut owns those claims. The checked-in
+`docs/pasar-watch-demo.mp4` is the 2:36 web-only cut recorded 2026-12-15; the
+retired 2:55 cut mixed both products and lives only in git history.
+
+**1-hour runway:** the web cut is the critical path and fits; the mobile cut is
+blocked on an APK/device (see Part 2). Record web first, upload, submit the web
+entry, then build mobile.
+
+## Recorded web cut (2026-12-15)
+
+Measured on `docs/pasar-watch-demo.mp4` (156.2 s, 1440×900, 30 fps, 13.51 MB):
+
+- **Radar label**, BONK dossier, Safety verdict + **What flips this verdict**,
+  proof export, Pools/Activity, Strategy/Prediction, chart + Chart brief, the
+  AI-ranked Add token list, **Custom mint** for TwoStrangers, the Fartcoin
+  check card, and a TwoStrangers strategy with Telegram on all appear in order.
+- **Pinned evidence.** 2:13.7–2:24.5 opens
+  `?token=<TWO>&view=safety&evidence=c5e4c05a…` with a 64-hex hash in the top
+  URL chip, the **Linked alert evidence** banner, and a differing
+  **Live scan evidence:** hash after Refresh.
+- **Mix:** −14.0 LUFS integrated, −1.5 dBTP, LRA 4.9; H.264 CRF 18, 570 kbps,
+  AAC 114 kbps.
+- **Captions:** male VO burned in at 14 px, bottom-centred, rewritten to
+  ThePasar / GT / JEV / AI (28 events); no `Pah-sar`.
+- **Closing card:** the Pasar logo mark above the ThePasar wordmark,
+  `watch.thepasar.com`, and the CoinGecko attribution.
+- **No mobile claims:** no Pasar Scan, phone, MWA, or seal; the retired 2:55
+  cut had the stale Deep Dive Explorer label, no pinned evidence, a static
+  Telegram crop, a Pasar Scan promo card, and 41 s of dead air.
+- **Open gap:** the 14 VO lines contain 126 s of speech, so inter-beat pauses
+  run ≈1–2 s (longest 2.0 s) to reach the 2:30 length; hitting ≤0.5 s would
+  land the cut at ≈2:10, below the target. Not blocking.
+
+The defects below belong to the **retired 2:55 cut** and are fixed above:
+
+- **Stale label.** 0:17 and the dossier still say **Deep Dive Explorer**; the
+  app now says **Radar** (PASAR-34). The cut predates the rename, not just the
+  evidence banner.
+- **No pinned evidence.** 2:23–2:32 lands on the TwoStrangers Safety tab with
+  the live hash `1303f9ed1ae9…` and no **Linked alert evidence** banner, no
+  `evidence=` in a URL bar. The alert crop's hashes (`daf41df674d6`,
+  `17dc8ed8750c`, `33e4b6638214`) never match the dossier.
+- **Telegram beat is a still.** 2:19–2:21 is a cropped Telegram chat screenshot
+  with a caption overlay; nothing is tapped. **Correction:** there is no
+  desktop **Open Link** dialog at 2:22 — the earlier review was wrong. The real
+  defect is the static crop, not a dialog.
+- **Pasar Scan beat is a marketing card.** 2:34–2:44 shows a "Token inspection"
+  promo, no tap, no signature, no Explorer link, while the VO claims a seal.
+  The web cut drops it; the mobile cut must show the real transaction.
+- **41 s of silence** in 175 s (15 gaps ≥1.2 s; longest 6.9 s at
+  2:26.3–2:33.3).
+- **Mix is quiet:** **−20.4 LUFS** integrated, −5.8 dBTP, LRA 5.0. (Not −23.4;
+  correct the earlier review.) Target −14 LUFS.
+- **Master is thin:** 399 kbps. Export CRF 18–20.
+- **End card** 2:46–2:54 (9 s) after the Pasar Scan promo; 2:54.7–2:55 black.
+- **Not blocking:** `test-3982@privy.io` and the 12:25/12:30/12:35 timestamps
+  are fine for a demo.
+
+---
+
+# Part 1 — Pasar Watch (web)
+
+**Target:** 2:30–2:37, under 3:00, 1440×900, 30 fps, male VO, burned-in
+captions. No phone, no Seeker, no Pasar Scan, no seal claim.
+
 **One-line pitch:** ThePasar turns a Solana long-tail token into an evidence
 file you can read before you buy, then watches it for you.
 
-> The checked-in `docs/pasar-watch-demo.mp4` is the 2:55 cut with voiceover and
-> burned-in captions, recorded against the live build (`watch.thepasar.com`)
-> from the signed-out landing page through Privy sign-in, the Radar dossier,
-> the Telegram alert and deep link, and Pasar Scan. It predates the
-> deployed `Linked alert evidence` banner — its deep-link beat lands on the
-> Safety tab without that banner — so re-record it before publishing, and
-> again after any UI deploy so the video keeps showing the live app.
+**Source of truth:** the live app at `https://watch.thepasar.com`, not
+`localhost`.
 
-## Review of the checked-in cut (2026-12-15)
+## Preflight (signed in)
 
-Measured on `docs/pasar-watch-demo.mp4` (175 s, 1440×900, 30 fps, 11.6 MB):
+- Account `test-5054@privy.io`, OTP `062928`.
+- Watchlist has **5 tokens** (WIF, TRUMP, PENGU, Fartcoin, Bonk); **one slot
+  free** (limit 6). Do not use TRUMP for the Add beat — it is already watched.
+  Add **TwoStrangers** via **Custom mint**.
+- Close the **Chart brief** dialog (it opens on load); set the chart to `1m`.
+- Wait for Radar trending, BONK quick search, and the **Recommended** list to
+  finish loading; no skeleton frames.
+- Clean 1440×900 window at 100% zoom, no notifications, no other tabs.
+- Generate the 14 VO files with `edge-tts` (see **Voice**) before touching the
+  screen recorder.
 
-- **Up to 2:18 the cut follows the script beat for beat:** landing → Privy →
-  Radar → BONK dossier → Safety/hash → proof export → Strategy/Prediction →
-  chart → Add token → Check token/rule all appear in order.
-- **The deep-link proof is missing.** At 2:22 the Telegram alert's link ends at
-  `&view=safety`; no `&evidence=` is carried, so the **Linked alert evidence**
-  banner never renders and the tap shows a dossier the alert cannot be tied to.
-  The app accepts only a 64-hex evidence hash (`apps/web/src/lib/deep-link.ts`);
-  a shorter value is dropped silently. Verified live 2026-12-15: the same URL
-  with `&evidence=<64 hex>` renders **Linked alert evidence**, the pinned hash,
-  and **Live scan evidence:** for the differing live scan.
-- **The Solana seal is a still.** 2:33–2:45 is a marketing card around the
-  safety screen: no Seal tap, no transaction signature, no Solana Explorer
-  link, while the VO claims it seals onchain. Without a device there is no
-  honest way to show it, so the retake drops the claim rather than staging it.
-- **Desktop Telegram shows a confirm dialog.** At 2:22 tapping the link raises
-  the desktop **Open Link** dialog (CANCEL / OPEN) instead of landing on the
-  dossier, so the "tap it" moment is a dialog, not a handoff.
-- **41 s of the 175 s is silence** (15 gaps ≥1.2 s; the longest, 6.9 s, sits
-  inside the Telegram beat at 2:26–2:33). The result reads as slides, not a
-  demo, and wastes the 3-minute budget.
-- **Voice:** male, median f0 118 Hz, 141 wpm, flat TTS cadence. It says "Paser"
-  for ThePasar, "JV" for JEV, and "receded" for "receipted".
-- **Mix is quiet:** −23.4 LUFS integrated, true peak −5.8 dBFS. Platforms
-  normalize to ≈ −14 LUFS, so this entry plays back quieter than its neighbours.
-- **Master is thin:** 399 kbps H.264 for 1440×900 UI text. Small type loses edge
-  definition at that rate; export at CRF 18–20.
-- **Not blocking:** the test account `test-3982@privy.io` and the alert's
-  `12:25`/`12:30` timestamps are visible; both are fine for a demo.
+## Beats
 
-## Why this cut wins
-
-| Judging criterion | Where the script proves it |
-| --- | --- |
-| Useful next week | 0:00 landing → Privy sign-in → Radar search → More info → workspace Add token (Recommended + Custom mint) → chart → rule → deep link back to Safety |
-| CoinGecko drives the core | Radar trending/search, dossier receipts, recommendations, chart history, scan safety facts |
-| Works end to end | One continuous run from `watch.thepasar.com` landing + sign-in; no slides, no mocks |
-| Meaningful Solana use | On-chain mints, pools, holders, trades; Pasar Scan on Seeker runs the same verdict and evidence hash |
-| Tight demo | 2:37, one story, every number tied to a visible receipt |
-| Differentiator vs scanners | Verdict margin: deterministic distance to the next verdict band + exportable evidence proof JSON + a deep link that pins the evidence hash |
-
-## Before the agent records
-
-- Start **signed out** on the landing page at `https://watch.thepasar.com`
-  (`Know what you're buying.` + evidence map). The Privy test account is
-  `test-3982@privy.io`, confirmation code `499229`; the agent types both.
-- Watchlist already contains Fartcoin, Bonk, and dogwifhat, and the account has
-  no rules, strategies, or predictions, so the chart is populated when the
-  sign-in finishes (chart limit is 6 tokens, so two slots stay free for the
-  Add token beat).
-- Copy these mints to the clipboard for the recording:
-  - Fartcoin (for **Check token**): `9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump`
-  - TwoStrangers (for **Custom mint**): `7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump`
-  - Do not preload TwoStrangers or the Recommended token you plan to add
-    (for example TRUMP), or the Add button will already say **Remove**.
-- **No Telegram UI in this cut.** There is no phone or Telegram session for the
-  agent, and a mocked card is worse than none. The handoff is exercised for
-  real: open the **TwoStrangers** dossier once off camera, click **Download
-  JSON**, and read `evidence_hash` from its proof file; then open
-  `https://watch.thepasar.com/?token=7jHGj...Fpump&view=safety&evidence=<hash>`.
-  The **Linked alert evidence** banner pins that hash; **Live scan evidence:**
-  appears when the live hash differs. Put the real Telegram DM screenshot in
-  the X post instead.
-- **No Seeker capture.** The phone is a still (`docs/screenshots/03-demo-scan.png`,
-  real device screen). Do not say "sealed" or show a signature that was not
-  recorded; the seal stays in the README and the submission description. The VO
-  for this beat claims only the shared verdict and evidence hash.
-- Open the workspace menu once (top-left **Pasar Watch / Solana long-tail**)
-  to confirm **Add → Token** opens **Add token** and the **Recommended** tab
-  lists tokens with **AI** and **CG top** badges. Wait for the list to load
-  before recording; the first paint shows skeleton rows.
-- Confirm Radar loads its trending pools, and that BONK quick-search returns
-  results. Wait for the first load before recording.
-- Close other tabs and notifications. Use a clean 1440×900 window at 100% zoom.
-- Generate the VO with `edge-tts` (see **Voice**), one file per beat, before
-  touching the screen recorder.
-
-## Script
-
-| Time | On screen | Voiceover | Caption / title card |
+| Time | On screen | Voiceover | Caption |
 | --- | --- | --- | --- |
-| 0:00–0:07 | Signed-out **landing**: `Know what you're buying.`, evidence-map schematic, Privy card. Slow scroll/hover across the evidence map. | Everyone can buy a token in two seconds. Almost nobody can tell you what's inside it. | **The long tail of Solana, read before you buy.** |
-| 0:07–0:17 | Click **Continue with Privy**. Enter `test-3982@privy.io`, submit, type the six-digit code `499229`, and land on the signed-in workspace. | This is ThePasar. Sign in with Privy, email or wallet, and your watchlist, rules, and signals follow your account. | **Privy sign-in → your evidence workspace** |
-| 0:17–0:26 | Click **Radar** in the sidebar. Trending Solana tokens and pools; highlight the eyebrow, search bar, quick-search chips. | Live CoinGecko data flows through one Rust Cloudflare Worker, and ThePasar's safety core turns it into a verdict. | **Pasar Watch + Pasar Scan — one safety core** |
-| 0:26–0:36 | Click **BONK** quick search. Results show matching tokens and pools. Click **More info** on Bonk. | Search any token by symbol or mint. Here's Bonk. Open the Radar dossier: one file, a receipt under every section. | **Radar: any Solana token, one evidence trail** |
-| 0:36–0:45 | **Overview** tab: summary stats, GT verified, Caution badge, evidence prefix, context, headlines. Scroll to the CoinGecko receipt at the bottom. | Market cap, volume, liquidity, holders, headlines — and under each, the exact CoinGecko endpoint and fetch time. | **Every section shows its CoinGecko receipt** |
-| 0:45–1:05 | **Safety** tab: verdict reasons, evidence hash, then scroll to the **What flips this verdict** card. Show BONK's Top 10 at 40.3%: Caution, “Top 10 needs to fall 0.3 pts to 40.0% or below to clear Caution”, liquidity headroom, GT score/developer holding/pool age/sell pressure rows. | The Safety tab is ThePasar's own verdict: mint and freeze, liquidity, top ten concentration, developer holding, GT score, pool age, sell pressure — one evidence hash. The margin card says what flips it: Bonk is 0.3 points from clearing Caution. | **Verdict + evidence hash + what flips this verdict** |
-| 1:05–1:16 | Scroll back to the evidence card; click **Copy evidence proof** (show “Evidence proof copied”), then **Download JSON**. Flash the downloaded `thepasar-evidence-<mint>.json` with verdict, reasons, thresholds, margins, evidence hash, and receipts. Off camera, read `evidence_hash` from the file. | Copy or download the proof: thresholds, margins, every CoinGecko receipt. No account data — just evidence anyone can verify. | **Exportable evidence proof JSON** |
-| 1:16–1:24 | **Pools** tab: pool table and momentum by window. Then **Activity** tab: recent trades and clean empty state for top traders. | Pools, momentum across six windows, recent on-chain trades and top traders — the same receipt trail. | **Pools, momentum, and live on-chain trades** |
-| 1:24–1:38 | **Strategy** tab: deterministic token signal rows (backtest, forecast, JEV, momentum), mode pill. Then **Prediction** tab: chart forecast odds. | Strategy and Prediction share one deterministic signal: backtest quality, forecast direction, J-E-V, momentum. The crowd doesn't vote here. The formula does. | **One deterministic signal. No black box.** |
-| 1:38–1:47 | Close the dossier (**Esc**), then click **View token** on the BONK Radar card (or **Chart** in the sidebar) to open the **Watchlist chart**. Show multi-token chart, forecast cone, Signal mode, and the **Chart brief** panel. | Watch it on the chart: live multi-token history, four forecast models from the same closed candles, and a plain-language brief. | **Watchlist chart + seeded forecasts + chart brief** |
-| 1:47–1:56 | Click the top-left workspace button **Pasar Watch / Solana long-tail** → **Add → Token**. **Recommended** tab loads the AI-ranked Solana top list with **AI** / **CG top** badges and **Add** buttons. Click **Add** on one token not yet watched (for example TRUMP). Then click **Custom mint** and paste the TwoStrangers mint; click **Add to watchlist**. Close the dialog and show the chart with the new tokens. | Add more tokens from the workspace: the AI-ranked Solana list, or Custom mint for any mint, one or many at once. | **Add tokens: AI-ranked list or any mint** |
-| 1:56–2:08 | Open **Watchlist** in Manage. Paste the Fartcoin mint, click **Check token**. Show the safety card and **Passed checks** / reasons. Then open the **Strategies** tab, click **Add strategy** (TwoStrangers is selected), set the price threshold to `0.04` with Telegram on, and save; show the saved strategy. | Check any mint before you buy: verdict, passed checks, reasons. Set a price threshold with Telegram on, and the edge checks it while your browser is closed. | **Rules run on the edge, not in your tab** |
-| 2:08–2:18 | Open the deep link built from the downloaded hash: `https://watch.thepasar.com/?token=<mint>&view=safety&evidence=<64-hex>`. Show the address bar with `evidence=`, then the **Safety** tab with the **Linked alert evidence** banner and, if present, **Live scan evidence:**. Hold 3–4 s. | The alert carries the rule, the verdict, and the evidence hash. Open its link, and the dossier pins that hash at the top of Safety. | **Alert link → pinned evidence hash → same dossier** |
-| 2:18–2:26 | Still: `docs/screenshots/03-demo-scan.png` in a clean phone frame, titled **Pasar Scan**; verdict, passed checks, evidence hash. No seal tap, no signature. | Pasar Scan runs the same safety core on Seeker: the verdict, the passed checks, and the evidence hash. | **Pasar Scan — the same verdict on Seeker** |
-| 2:26–2:37 | End card: ThePasar wordmark, `watch.thepasar.com`, Data by CoinGecko API line. | CoinGecko data. Server-side key. Every block traceable. Know what you are buying. ThePasar. | **watch.thepasar.com · Data by Coingecko API** |
+| 0:00–0:07 | Signed-out **landing**: `Know what you're buying.`, evidence-map schematic, Privy card. Slow scroll/hover across the map. | Everyone can buy a token in two seconds. Almost nobody can tell you what's inside it. | **The long tail of Solana, read before you buy.** |
+| 0:07–0:17 | **Continue with Privy** → `test-5054@privy.io` → OTP `062928` → signed-in workspace. | This is ThePasar. Sign in with Privy, email or wallet, and your watchlist, rules, and signals follow your account. | **Privy sign-in → your evidence workspace** |
+| 0:17–0:26 | **Radar** in the sidebar. Trending Solana tokens and pools; eyebrow, search bar, quick-search chips. | Live CoinGecko data flows through one Rust Cloudflare Worker, and ThePasar's safety core turns it into a verdict. | **Radar: every Solana token, one safety core** |
+| 0:26–0:36 | **BONK** quick search → **More info** on Bonk. | Search any token by symbol or mint. Here's Bonk. Open the Radar dossier: one file, a receipt under every section. | **One dossier, a receipt under every section** |
+| 0:36–0:45 | **Overview** tab: summary stats, GT verified, Caution badge, evidence prefix, context, headlines; scroll to the CoinGecko receipt. | Market cap, volume, liquidity, holders, headlines — and under each, the exact CoinGecko endpoint and fetch time. | **Every section shows its CoinGecko receipt** |
+| 0:45–1:05 | **Safety** tab: verdict reasons, evidence hash, then **What flips this verdict**. BONK Top 10 at 40.3%: Caution, “Top 10 needs to fall 0.3 pts to 40.0% or below to clear Caution”, liquidity headroom, GT/dev/pool-age/sell-pressure rows. | The Safety tab is ThePasar's own verdict: mint and freeze, liquidity, top ten concentration, developer holding, GT score, pool age, sell pressure — one evidence hash. The margin card says what flips it: Bonk is 0.3 points from clearing Caution. | **Verdict + evidence hash + what flips this verdict** |
+| 1:05–1:16 | Scroll to the evidence card; **Copy evidence proof** (“Evidence proof copied”), then **Download JSON**. Flash `thepasar-evidence-<mint>.json`: verdict, reasons, thresholds, margins, hash, receipts. Off camera, read `evidence_hash`. | Copy or download the proof: thresholds, margins, every CoinGecko receipt. No account data — just evidence anyone can verify. | **Exportable evidence proof JSON** |
+| 1:16–1:24 | **Pools** tab: pool table, momentum by window. **Activity** tab: recent trades and top-trader empty state. | Pools, momentum across six windows, recent on-chain trades and top traders — the same receipt trail. | **Pools, momentum, live on-chain trades** |
+| 1:24–1:38 | **Strategy** tab: deterministic signal rows (backtest, forecast, JEV, momentum), mode pill. **Prediction** tab: chart forecast odds. | Strategy and Prediction share one deterministic signal: backtest quality, forecast direction, J-E-V, momentum. The crowd doesn't vote here. The formula does. | **One deterministic signal. No black box.** |
+| 1:38–1:47 | Close the dossier (**Esc**), click **View token** on the BONK Radar card (or **Chart**). Multi-token chart, forecast cone, Signal mode, **Chart brief**. | Watch it on the chart: live multi-token history, four forecast models from the same closed candles, and a plain-language brief. | **Watchlist chart + seeded forecasts + chart brief** |
+| 1:47–1:56 | Top-left workspace **Pasar Watch / Solana long-tail** → **Add → Token**. **Recommended** tab: AI-ranked Solana list with **AI** / **CG top** badges and **Add** buttons. Then **Custom mint**, paste the TwoStrangers mint, **Add to watchlist**. Close and show the chart. | Add more tokens from the workspace: the AI-ranked Solana list, or Custom mint for any mint, one or many at once. | **Add tokens: AI-ranked list or any mint** |
+| 1:56–2:08 | **Watchlist** in Manage: paste the Fartcoin mint, **Check token**; show the safety card, **Passed checks** / reasons. **Strategies** tab: **Add strategy** (TwoStrangers selected), price threshold `0.04`, Telegram on, save; show the saved strategy. | Check any mint before you buy: verdict, passed checks, reasons. Set a price threshold with Telegram on, and the edge checks it while your browser is closed. | **Rules run on the edge, not in your tab** |
+| 2:08–2:20 | Open the deep link built from the downloaded hash: `https://watch.thepasar.com/?token=7jHGj…Fpump&view=safety&evidence=<64-hex>`. Show the address bar with `evidence=`, then **Safety** with the **Linked alert evidence** banner and, if present, **Live scan evidence:**. Hold 3–4 s. | The alert carries the rule, the verdict, and the evidence hash. Open its link, and the dossier pins that hash at the top of Safety. | **Alert link → pinned evidence hash → same dossier** |
+| 2:20–2:30 | End card: ThePasar wordmark, `watch.thepasar.com`, Data by CoinGecko API line. | CoinGecko data. Server-side key. Every block traceable. Know what you are buying. ThePasar. | **watch.thepasar.com · Data by Coingecko API** |
 
 Times are for the generated VO (~128 wpm) with 0.5 s gaps. If a line runs long,
 trim words, do not raise the rate; never let the cut pass 2:55.
 
-## Voiceover-only read (2:29 at the generated pace)
+## Voiceover-only read (14 lines, ~2:22 at the generated pace)
 
 > Everyone can buy a token in two seconds. Almost nobody can tell you what is
 > inside it.
@@ -161,108 +159,162 @@ trim words, do not raise the rate; never let the cut pass 2:55.
 > The alert carries the rule, the verdict, and the evidence hash. Open its link,
 > and the dossier pins that hash at the top of Safety.
 >
-> Pasar Scan runs the same safety core on Seeker: the verdict, the passed
-> checks, and the evidence hash.
->
 > CoinGecko data. Server-side key. Every block traceable. Know what you are
 > buying. ThePasar.
 
-## Voice (agent-generated, female)
+## Deep link
 
-**Decision: female, `edge-tts` `en-US-AriaNeural` at rate −4%.** Free, no key,
-deterministic, and it renders the brand correctly with the respelling below.
-Measured on the 15 lines: 149.5 s of speech → 2:37 with 0.5 s gaps.
-
-Respell only in the TTS input; captions keep the real spelling:
-
-- `ThePasar` → `The Pah-sar`, `ThePasar's` → `The Pah-sar's`,
-  `Pasar Scan` → `Pah-sar Scan`. With this spelling the ASR no longer returns
-  "PASER"; the track reads as "PASAR".
-- `JEV` → `J. E. V.`, `GT` → `G.T.`, `AI-ranked` → `A.I.-ranked`,
-  `top-10` → `top ten`.
-- No "receipted". The line is "a receipt under every section".
-
-One file per beat, with subtitles for the caption pass:
+`evidence_hash` changes per fetch; that is expected. Only a 64-hex value
+renders the banner; a shorter value is dropped silently.
 
 ```bash
-uvx edge-tts --voice en-US-AriaNeural --rate=-4% \
+# TwoStrangers proof JSON downloaded off camera
+HASH=$(jq -r .evidence_hash thepasar-evidence-7jHG*.json)
+echo "$HASH"   # must be 64 hex
+open "https://watch.thepasar.com/?token=7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump&view=safety&evidence=$HASH"
+```
+
+Smoke-test fallback (BONK demo hash, 64 hex, verified live):
+
+```
+https://watch.thepasar.com/?token=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263&view=safety&evidence=cb225cde206ce288322e7112e0915ca565f40209066f414bdac8c2c2db9a9cae
+```
+
+Confirm **Linked alert evidence** before recording the beat. **Live scan
+evidence:** is expected when the live hash differs.
+
+## Voice (both cuts)
+
+**Decision: male, `edge-tts` `en-US-GuyNeural` at rate −4%.** Free, no key,
+deterministic. Respell only in the TTS input; captions keep the real spelling:
+
+- `ThePasar` → `The Pah-sar`, `ThePasar's` → `The Pah-sar's`,
+  `Pasar` → `Pah-sar`.
+- `JEV` → `J. E. V.`, `GT` → `G.T.`, `AI-ranked` → `A.I.-ranked`,
+  `top-10` → `top ten`.
+- No "receipted": the line is "a receipt under every section".
+
+One file per beat, with SRTs:
+
+```bash
+uvx edge-tts --voice en-US-GuyNeural --rate=-4% \
   --text "This is The Pah-sar. Sign in with Privy, email or wallet, and your watchlist, rules, and signals follow your account." \
   --write-media vo/02.mp3 --write-subtitles vo/02.srt
 ```
 
-`edge-tts` splits the SRT at natural phrase boundaries. Keep that timing, and
-rewrite the cue text (`Pah-sar` → `ThePasar`, `J. E. V.` → `JEV`) before burning.
-Do not regenerate captions with a different aligner; drift against the VO is
-worse than plain phrase cues.
+Keep the SRT phrase timing; rewrite `Pah-sar` → `ThePasar`, `J. E. V.` → `JEV`
+before burning. Do not regenerate captions with a different aligner.
 
-If Aria sounds too newsy, test `en-US-EmmaMultilingualNeural` with the same
-respellings before committing; its default read of the brand was worse. Do not
-use the "cute" voices (`Ana`) or any voice that lifts at the end of a sentence;
-this is an audit, not an ad.
+## Agent production (web)
 
-## Agent production
+1. **Record.** Playwright + system Chromium (`/usr/bin/chromium`),
+   `recordVideo` at 1440×900, `deviceScaleFactor: 1`, 30 fps. One clip per
+   beat; hold the last state 1 s; selector waits, no sleeps. Use the deployed
+   app. If the signed-in session cannot be automated, attach to the
+   already-signed-in tab over CDP and screencast it.
+2. **Assemble.** Concatenate the clips in order; lay the 14 VO files at the
+   table offsets; burn the rewritten SRT; master once:
+   `loudnorm=I=-14:TP=-1.5:LRA=7` + `libx264 -crf 18 -pix_fmt yuv420p`.
+3. **Verify.** Duration ≤2:40 (recorded: 2:36.2); the `evidence=` URL and
+   **Linked alert evidence** banner readable at 100%; captions free of
+   `Pah-sar`; no cursor over a number; no notification, terminal, `.env`, or
+   keys; no inter-beat pause over 2 s (the 126 s of speech in 14 lines cannot
+   fill 2:30 at ≤0.5 s gaps).
+4. **Upload.** Public (YouTube/Loom/X), under 3 minutes; replace the README
+   video link; paste the URL into the web Earn copy.
 
-1. **Record the screen.** Playwright with system Chromium, `recordVideo` at
-   1440×900, `deviceScaleFactor: 1`, 30 fps. Drive one clip per beat, hold the
-   last state 1 s, then cut to the VO. Use the deployed app, not `localhost`,
-   so the recording matches what judges open. If the signed-in session cannot be
-   automated, attach to the already-signed-in tab over CDP and screencast it
-   instead of signing in again.
-2. **Build the deep link.** From the **TwoStrangers** proof JSON downloaded off
-   camera:
-   `HASH=$(jq -r .evidence_hash thepasar-evidence-7jHG*.json)` then open
-   `https://watch.thepasar.com/?token=7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump&view=safety&evidence=$HASH`.
-   Confirm the banner text **Linked alert evidence** before recording the beat;
-   a hash shorter than 64 hex renders no banner.
-3. **Assemble.** Concatenate the per-beat clips in order, lay the 15 VO files at
-   the table offsets, burn the rewritten SRT, then master once:
-   `loudnorm=I=-14:TP=-1.5:LRA=7` and `libx264 -crf 18 -pix_fmt yuv420p`.
-4. **Check the result.** Duration ≤2:55, the `evidence=` URL and banner readable
-   at 100%, caption text free of `Pah-sar`, no cursor parked over a number, no
-   notification, no terminal.
+## Web X post (45s cut)
 
-## 45-second cut for X
-
-1. 0:00–0:06 Hook over the signed-out landing — sign in with Privy, then Radar trending: "Everyone can buy a token in two seconds. Nobody tells you what's inside it."
-2. 0:06–0:16 Open More info on BONK; flash Overview + receipt.
-3. 0:16–0:26 Safety tab: verdict, reasons, evidence hash.
-4. 0:26–0:34 Strategy/Prediction signal card: Avoid 44, deterministic inputs.
+1. 0:00–0:06 Hook over the signed-out landing → Privy → Radar trending.
+2. 0:06–0:16 More info on BONK; Overview + receipt.
+3. 0:16–0:26 Safety: verdict, reasons, evidence hash, margin card.
+4. 0:26–0:34 Strategy/Prediction signal card.
 5. 0:34–0:40 Chart + Chart brief.
-6. 0:40–0:45 End card: `watch.thepasar.com` + "Data by Coingecko API. Verdicts and scores are ThePasar's."
-- Optional 3-second insert after step 5: workspace → **Add → Token**, flash
-  **Recommended** list and **Custom mint** tab.
+6. 0:40–0:45 End card: `watch.thepasar.com` + "Data by Coingecko API.
+   Verdicts and scores are ThePasar's."
 
-## Recording pitfalls
+No Pasar Scan, no phone, no seal in the web post.
 
-- Do not show `.env`, API keys, or the browser devtools network headers.
-- Let the Radar trending load, BONK quick search resolve, and the
-  **Recommended** list finish loading before recording; no skeleton frames in
-  the final cut.
-- The **Custom mint** tab accepts one or several mints (new lines or commas).
-  Use a mint not already on the chart. Chart limit is 6; if you pre-added more
-  than 3 tokens, remove one before recording the Add token beat.
-- Keep the receipt line visible at least once per section beat. That is the
-  provenance proof judges look for.
-- If CoinGecko returns no top-trader rows for a token, the app now shows a
-  readable one-line message; do not narrate it as an error.
+---
+
+# Part 2 — Pasar Scan (mobile)
+
+**Target:** 1:30–2:00, 1080×2400 (or 1440×3120), 30 fps, device frame or clean
+screen capture. Separate repo/entry; track **Consumer**.
+
+**One-line pitch:** Pasar Scan runs the same safety core on Seeker, then seals
+the verdict and evidence hash on Solana.
+
+## Blocker (check first)
+
+- No APK is checked in; `adb devices` is empty on this machine; the EAS token
+  was rejected. Build a debug APK (`bunx expo run:android`) and use a Seeker or
+  an emulator with a wallet app before recording.
+- If no device/emulator: do **not** stage a seal. Submit code + screenshots and
+  say the seal is unrecorded, or drop the mobile entry. A static marketing card
+  is not a demo.
+
+## Beats
+
+| Time | On screen | Voiceover | Caption |
+| --- | --- | --- | --- |
+| 0:00–0:08 | App launch on Seeker. | Pasar Scan runs the same safety core on Seeker. | **Pasar Scan — safety in your pocket** |
+| 0:08–0:20 | **Connect wallet** (MWA). | Connect your Seeker wallet over Mobile Wallet Adapter. | **MWA wallet connect** |
+| 0:20–0:35 | Paste Fartcoin mint `9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump`; scan. | Paste any Solana mint. | **Any mint, one scan** |
+| 0:35–1:00 | Safety card: verdict, passed checks, facts, evidence hash. | Verdict, passed checks, facts, and one evidence hash — the same Rust core as Pasar Watch. | **Same verdict, same hash** |
+| 1:00–1:20 | **Seal check on Solana**. | Seal the check: the memo carries the mint, the verdict, and the evidence hash. | **Seal the verdict on Solana** |
+| 1:20–1:35 | Wallet signature. | Sign with the wallet; the key never leaves the device. | **Signature from the wallet** |
+| 1:35–1:50 | Solana Explorer transaction. | Open the transaction in Solana Explorer. | **On-chain memo, verifiable** |
+| 1:50–2:00 | End card. | Data by CoinGecko API. Verdicts are ThePasar's. | **pasar.scan · Data by Coingecko API** |
+
+## Production (mobile)
+
+1. Build the APK; install on Seeker/emulator; fund the wallet for the memo fee.
+2. Record with `adb shell screenrecord` (or `scrcpy --record`) at 1080×2400,
+   30 fps; keep the wallet signature and Explorer tx in frame.
+3. Voice: same male Guy; burn captions; master −14 LUFS, CRF 18.
+4. Verify: real signature, real Explorer URL, evidence hash matches the card; no
+   fake card.
+5. Upload public; separate README + X post; track **Consumer**.
+
+## Mobile X post
+
+> Pasar Scan runs the same Rust safety core on Seeker: paste a mint, read the
+> verdict and evidence hash, then seal the check on Solana through Mobile Wallet
+> Adapter. Data by @coingecko_api; verdicts are ThePasar's. @superteam
+
+---
+
+## Recording pitfalls (both cuts)
+
+- Do not show `.env`, API keys, or devtools network headers.
+- Let Radar trending, BONK quick search, and the **Recommended** list finish
+  loading; no skeleton frames.
+- **Custom mint** accepts one or several mints. Chart limit is 6; the account
+  has 5 tokens (WIF, TRUMP, PENGU, Fartcoin, Bonk), so add **one**
+  (TwoStrangers). Do not use TRUMP — it is already
+  watched.
+- Keep the receipt line visible at least once per section beat.
+- If top-trader rows are empty, the app shows a readable one-line message; do
+  not narrate it as an error.
 - End on attribution: "Data by CoinGecko API. Verdicts and scores are
   ThePasar's, not CoinGecko's."
 - The deep-link beat must show the full 64-hex `evidence=` value in the address
   bar, the **Linked alert evidence** banner, and **Live scan evidence:** when it
-  differs. Only 64 hex renders the banner; a shorter value is silently ignored.
-- No Telegram UI in this cut. If a real DM card is added later, its full 64-hex
-  hash must match the banner; do not splice a card whose prefix cannot match.
-- Do not claim the on-chain seal. The still is a product screenshot, not a
-  transaction; the seal is covered in the README and submission description.
-- `evidence_hash` is recomputed from the live token facts (including
-  `observed_at`) on every fetch. Do not claim the live scan hash is
-  byte-identical unless the reads share a snapshot.
-- Check the export at 100% zoom before uploading: 12 px text must stay legible;
-  CRF 18–20, not a 400 kbps master.
+  differs.
+- Do not claim the on-chain seal in the web cut. The mobile cut must show the
+  real signature and Explorer transaction.
+- `evidence_hash` is recomputed from live facts (including `observed_at`) on
+  every fetch. Do not claim the live scan hash is byte-identical unless the
+  reads share a snapshot.
+- Check the export at 100% zoom: 12 px text must stay legible; CRF 18–20, not a
+  400 kbps master.
 
-## Upload steps
+## Upload steps (two entries)
 
-1. Upload the recording publicly (YouTube, Loom, or X), under 3 minutes.
-2. Replace the README video link with the public URL.
-3. Post the draft in `docs/x-post.md` and tag `@coingecko_api` and `@superteam`.
-4. Paste the posted X URL into `README.md`.
+1. **Web:** upload the web cut publicly; replace the README video link; post the
+   web X draft; paste the URL into the web Earn copy; track Analytics
+   (recommended) or Trading.
+2. **Mobile:** split `apps/mobile` to its own repo; build/record; upload
+   publicly; write the mobile README; post the mobile X draft; paste the URL
+   into the mobile Earn copy; track Consumer.
