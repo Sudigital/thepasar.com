@@ -291,6 +291,9 @@ describe("App", () => {
       expect(
         screen.queryByRole("button", { name: /^remove$/i }),
       ).not.toBeInTheDocument();
+      expect(window.location.search).toBe(
+        `?token=${bonk}&view=safety&evidence=${alertHash}`,
+      );
     } finally {
       fetchMock.mockRestore();
     }
