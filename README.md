@@ -21,6 +21,16 @@ Long Tail hackathon submission. Two products on one monorepo and one Rust API.
 
 Built 1-15 Dec 2026 for the Long Tail hackathon.
 
+## Screenshots
+
+![Pasar Watch sign-in with read-only demo](docs/screenshots/01-sign-in.png)
+
+![Pasar Watch demo chart and chart brief](docs/screenshots/02-demo-chart.png)
+
+![Pasar Watch token scan with passed checks](docs/screenshots/03-demo-scan.png)
+
+![Pasar Watch token insights](docs/screenshots/04-demo-insights.png)
+
 ## Layout
 
 | Path | Role |
