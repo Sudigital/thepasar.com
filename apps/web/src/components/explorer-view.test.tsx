@@ -105,6 +105,23 @@ describe("ExplorerView", () => {
     expect(onOpenChart).toHaveBeenCalledTimes(1);
   });
 
+  it("disables Watch and explains when the watchlist is full", async () => {
+    render(
+      <ExplorerView
+        loadTrending={vi.fn(async () => feed())}
+        loadSearch={vi.fn(async () => feed())}
+        onDeepDive={vi.fn()}
+        onWatch={vi.fn()}
+        watched={new Set(["a", "b", "c", "d", "e", "f"])}
+      />,
+    );
+
+    expect(
+      await screen.findByText(/Watchlist full \(6 tokens\)/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Watch WIF" })).toBeDisabled();
+  });
+
   it("searches by query and clears back to trending", async () => {
     const loadTrending = vi.fn(async () => feed());
     const searchFeed = feed({

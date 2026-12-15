@@ -38,6 +38,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { MAX_CHART_TOKENS } from "@/lib/chart";
 import { errorMessage } from "@/lib/errors";
 import {
   formatCompactUsd,
@@ -60,14 +61,14 @@ function changeTone(value: number | null | undefined): string | undefined {
 function TokenCard({
   token,
   watched,
-  watchPending,
+  watchDisabled = false,
   onDeepDive,
   onWatch,
   onOpenChart,
 }: {
   token: ExplorerToken;
   watched: boolean;
-  watchPending: boolean;
+  watchDisabled?: boolean;
   onDeepDive: (address: string) => void;
   onWatch: (address: string) => void;
   onOpenChart?: () => void;
@@ -153,7 +154,7 @@ function TokenCard({
             size="sm"
             variant="outline"
             aria-label={`Watch ${label}`}
-            disabled={watchPending}
+            disabled={watchDisabled}
             onClick={() => onWatch(token.address)}
           >
             <Plus data-icon="inline-start" />
@@ -362,6 +363,7 @@ export function ExplorerView({
     activeFeed !== null &&
     activeFeed.tokens.length === 0 &&
     activeFeed.pools.length === 0;
+  const atLimit = watched.size >= MAX_CHART_TOKENS;
 
   return (
     <div className="h-svh w-full overflow-y-auto">
@@ -432,6 +434,12 @@ export function ExplorerView({
               )}
             </Button>
           </form>
+          {atLimit ? (
+            <p className="text-xs text-muted-foreground">
+              Watchlist full ({MAX_CHART_TOKENS} tokens). Remove a token to add
+              another.
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span>Quick search</span>
             {QUICK_SEARCHES.map((symbol) => (
@@ -511,7 +519,7 @@ export function ExplorerView({
                       key={token.address}
                       token={token}
                       watched={watched.has(token.address)}
-                      watchPending={watchPending}
+                      watchDisabled={watchPending || atLimit}
                       onDeepDive={onDeepDive}
                       onWatch={onWatch}
                       onOpenChart={onOpenChart}
@@ -570,7 +578,7 @@ export function ExplorerView({
                       key={token.address}
                       token={token}
                       watched={watched.has(token.address)}
-                      watchPending={watchPending}
+                      watchDisabled={watchPending || atLimit}
                       onDeepDive={onDeepDive}
                       onWatch={onWatch}
                       onOpenChart={onOpenChart}
