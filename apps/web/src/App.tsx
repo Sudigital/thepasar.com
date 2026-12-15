@@ -985,7 +985,7 @@ function Dashboard({
         tokenOrder={insightTokenOrder}
         tokenColors={tokenColors}
         onRemove={
-          insightAddress && watchedAddresses.has(insightAddress)
+          !demo && insightAddress && watchedAddresses.has(insightAddress)
             ? (address) => {
                 const item = addresses.find(
                   (candidate) => candidate.address === address,

@@ -237,6 +237,9 @@ describe("App", () => {
         "aria-selected",
         "true",
       );
+      expect(
+        screen.queryByRole("button", { name: /^remove$/i }),
+      ).not.toBeInTheDocument();
     } finally {
       fetchMock.mockRestore();
     }
