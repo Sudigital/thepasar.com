@@ -66,10 +66,9 @@ post leads with the receipt — the one thing a price screen cannot fake.
 
 - [x] The video is under 3 minutes and shows the `Linked alert evidence` banner
       on the deep-link beat.
-- [ ] The video link is public (YouTube unlisted, Loom, or X; X caps at 2:20). If
-      X refuses the 2:36 attachment, post the YouTube link at the top of reply 1
-      and pin the thread.
+- [x] The video link is public: https://youtu.be/HMYJwvnwh4Y. The post carries
+      the 2:36 attachment and the link together, so the reply-1 fallback is unused.
 - [x] The web post names no Pasar Scan, phone, MWA, or seal.
-- [ ] Both `@coingecko_api` and `@superteam` are tagged.
-- [ ] The posted tweet URL goes into `README.md` **Live** and into the Earn copy's
-      `<posted web tweet URL>`.
+- [x] Both `@coingecko_api` and `@superteam` are tagged.
+- [x] The posted tweet URL is in `README.md` **Live** and in the Earn copy:
+      https://x.com/sudigital/status/2132824567160734150

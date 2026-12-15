@@ -16,6 +16,8 @@ Two Long Tail submissions: **Pasar Watch** (web + Rust API, `apps/web` +
 
 - API: https://api.thepasar.com (`/v1/health`, `/v1/scan`, `/v1/monitors`)
 - Web: https://watch.thepasar.com
+- Video (2:36): https://youtu.be/HMYJwvnwh4Y
+- X post: https://x.com/sudigital/status/2132824567160734150
 - Demo: open https://watch.thepasar.com and click **View demo (read-only)**
   - no Privy login, preloaded watchlist, live CoinGecko chart and insights for
   Fartcoin, Bonk, and dogwifhat.
