@@ -80,7 +80,11 @@ import {
   setForecastExplainerDismissed,
 } from "@/lib/forecast-explainer";
 import { formatUsd } from "@/lib/format";
-import { tokenTint } from "@/lib/token-colors";
+import {
+  chartColorVar,
+  TOKEN_COLOR_COUNT,
+  tokenTint,
+} from "@/lib/token-colors";
 import {
   FORECAST_HORIZONS,
   FORECAST_MODEL_HINTS,
@@ -272,10 +276,12 @@ function PriceChartComponent({
       (candidate) => candidate.address === item.address,
     );
     const index =
-      typeof assigned === "number" && assigned >= 0 && assigned < 6
+      typeof assigned === "number" &&
+      assigned >= 0 &&
+      assigned < TOKEN_COLOR_COUNT
         ? assigned
         : fallback;
-    return `var(--chart-${(index % 6) + 1})`;
+    return chartColorVar(index);
   };
   const briefColors = useMemo(() => {
     const map: Record<string, string> = {};
@@ -1076,7 +1082,7 @@ function PriceChartComponent({
               onAction={handleBriefAction}
               mode={signalMode}
               onModeChange={onSignalModeChange}
-              tokenColors={briefColors}
+              tokenColorVars={briefColors}
               onClose={
                 onInfoOpenChange ? () => onInfoOpenChange(false) : undefined
               }

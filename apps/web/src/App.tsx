@@ -34,7 +34,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { Spinner } from "@/components/ui/spinner";
 import { api as liveApi } from "@/lib/api";
 import { MAX_CHART_TOKENS, watchlistLabels } from "@/lib/chart";
-import { buildDeepLink, parseDeepLink, type ShareView } from "@/lib/deep-link";
+import { parseDeepLink, type ShareView } from "@/lib/deep-link";
 import { DEMO_MINTS, demoApi } from "@/lib/demo";
 import { errorMessage } from "@/lib/errors";
 import type { ForecastModelId } from "@/lib/prediction";
@@ -57,6 +57,7 @@ import type {
 } from "@/lib/saved-strategies";
 import { aggregateSeries, TIMEFRAME_CONFIG, type Timeframe } from "@/lib/timeframes";
 import { useLivePrices } from "@/lib/use-live-prices";
+import { useShareUrl } from "@/lib/use-share-url";
 import type {
   ChartBriefInput,
   HistorySeries,
@@ -191,35 +192,20 @@ function Dashboard({
     setManageOpen(true);
   }
 
-  useEffect(() => {
-    if (!deepLinkApplied.current) {
-      return;
-    }
-    const search = insightAddress
-      ? buildDeepLink({
-          address: insightAddress,
-          tab: insightInitialTab === "safety" ? "safety" : "overview",
-          evidenceHash:
-            linkedEvidence?.address === insightAddress
-              ? linkedEvidence.hash
-              : null,
-        })
-      : buildDeepLink({
-          view: explorerOpen ? "radar" : manageOpen ? manageTab : "chart",
-        });
-    window.history.replaceState(
-      null,
-      "",
-      `${window.location.pathname}${search}`,
-    );
-  }, [
-    insightAddress,
-    insightInitialTab,
-    linkedEvidence,
-    explorerOpen,
-    manageOpen,
-    manageTab,
-  ]);
+  useShareUrl(
+    {
+      // A manual tab switch inside the dossier leaves insightInitialTab at the
+      // linked tab, so the URL keeps the tab the dossier was opened with.
+      view: explorerOpen ? "radar" : manageOpen ? manageTab : "chart",
+      address: insightAddress,
+      tab: insightInitialTab === "safety" ? "safety" : "overview",
+      evidenceHash:
+        linkedEvidence?.address === insightAddress
+          ? linkedEvidence.hash
+          : null,
+    },
+    deepLinkApplied.current,
+  );
 
   useEffect(() => {
     if (deepLinkApplied.current) {

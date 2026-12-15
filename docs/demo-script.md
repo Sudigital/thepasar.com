@@ -7,8 +7,8 @@ file you can read before you buy, then watches it for you.
 
 > The checked-in `docs/pasar-watch-demo.mp4` is the 2:55 cut with voiceover and
 > burned-in captions, recorded against the live build (`watch.thepasar.com`)
-> from the signed-out landing page through Privy sign-in, the Explorer deep
-> dive, the Telegram alert and deep link, and Pasar Scan. It predates the
+> from the signed-out landing page through Privy sign-in, the Radar dossier,
+> the Telegram alert and deep link, and Pasar Scan. It predates the
 > deployed `Linked alert evidence` banner — its deep-link beat lands on the
 > Safety tab without that banner — so re-record it before publishing, and
 > again after any UI deploy so the video keeps showing the live app.
@@ -18,7 +18,7 @@ file you can read before you buy, then watches it for you.
 Measured on `docs/pasar-watch-demo.mp4` (175 s, 1440×900, 30 fps, 11.6 MB):
 
 - **Up to 2:18 the cut follows the script beat for beat:** landing → Privy →
-  Explorer → BONK dossier → Safety/hash → proof export → Strategy/Prediction →
+  Radar → BONK dossier → Safety/hash → proof export → Strategy/Prediction →
   chart → Add token → Check token/rule all appear in order.
 - **The deep-link proof is missing.** At 2:22 the Telegram alert's link ends at
   `&view=safety`; no `&evidence=` is carried, so the **Linked alert evidence**
@@ -50,8 +50,8 @@ Measured on `docs/pasar-watch-demo.mp4` (175 s, 1440×900, 30 fps, 11.6 MB):
 
 | Judging criterion | Where the script proves it |
 | --- | --- |
-| Useful next week | 0:00 landing → Privy sign-in → Explorer search → deep dive → workspace Add token (Recommended + Custom mint) → chart → rule → deep link back to Safety |
-| CoinGecko drives the core | Explorer trending/search, deep dive receipts, recommendations, chart history, scan safety facts |
+| Useful next week | 0:00 landing → Privy sign-in → Radar search → More info → workspace Add token (Recommended + Custom mint) → chart → rule → deep link back to Safety |
+| CoinGecko drives the core | Radar trending/search, dossier receipts, recommendations, chart history, scan safety facts |
 | Works end to end | One continuous run from `watch.thepasar.com` landing + sign-in; no slides, no mocks |
 | Meaningful Solana use | On-chain mints, pools, holders, trades; Pasar Scan on Seeker runs the same verdict and evidence hash |
 | Tight demo | 2:37, one story, every number tied to a visible receipt |
@@ -87,7 +87,7 @@ Measured on `docs/pasar-watch-demo.mp4` (175 s, 1440×900, 30 fps, 11.6 MB):
   to confirm **Add → Token** opens **Add token** and the **Recommended** tab
   lists tokens with **AI** and **CG top** badges. Wait for the list to load
   before recording; the first paint shows skeleton rows.
-- Confirm Explorer loads its trending pools, and that BONK quick-search returns
+- Confirm Radar loads its trending pools, and that BONK quick-search returns
   results. Wait for the first load before recording.
 - Close other tabs and notifications. Use a clean 1440×900 window at 100% zoom.
 - Generate the VO with `edge-tts` (see **Voice**), one file per beat, before
@@ -99,14 +99,14 @@ Measured on `docs/pasar-watch-demo.mp4` (175 s, 1440×900, 30 fps, 11.6 MB):
 | --- | --- | --- | --- |
 | 0:00–0:07 | Signed-out **landing**: `Know what you're buying.`, evidence-map schematic, Privy card. Slow scroll/hover across the evidence map. | Everyone can buy a token in two seconds. Almost nobody can tell you what's inside it. | **The long tail of Solana, read before you buy.** |
 | 0:07–0:17 | Click **Continue with Privy**. Enter `test-3982@privy.io`, submit, type the six-digit code `499229`, and land on the signed-in workspace. | This is ThePasar. Sign in with Privy, email or wallet, and your watchlist, rules, and signals follow your account. | **Privy sign-in → your evidence workspace** |
-| 0:17–0:26 | Click **Explorer** in the sidebar. Trending Solana tokens and pools; highlight the eyebrow, search bar, quick-search chips. | Live CoinGecko data flows through one Rust Cloudflare Worker, and ThePasar's safety core turns it into a verdict. | **Pasar Watch + Pasar Scan — one safety core** |
-| 0:26–0:36 | Click **BONK** quick search. Results show matching tokens and pools. Click **Deep dive** on Bonk. | Search any token by symbol or mint. Here's Bonk. Open the Deep Dive: one dossier, a receipt under every section. | **Deep Dive: any Solana token, one evidence trail** |
+| 0:17–0:26 | Click **Radar** in the sidebar. Trending Solana tokens and pools; highlight the eyebrow, search bar, quick-search chips. | Live CoinGecko data flows through one Rust Cloudflare Worker, and ThePasar's safety core turns it into a verdict. | **Pasar Watch + Pasar Scan — one safety core** |
+| 0:26–0:36 | Click **BONK** quick search. Results show matching tokens and pools. Click **More info** on Bonk. | Search any token by symbol or mint. Here's Bonk. Open the Deep Dive: one dossier, a receipt under every section. | **Deep Dive: any Solana token, one evidence trail** |
 | 0:36–0:45 | **Overview** tab: summary stats, GT verified, Caution badge, evidence prefix, context, headlines. Scroll to the CoinGecko receipt at the bottom. | Market cap, volume, liquidity, holders, headlines — and under each, the exact CoinGecko endpoint and fetch time. | **Every section shows its CoinGecko receipt** |
 | 0:45–1:05 | **Safety** tab: verdict reasons, evidence hash, then scroll to the **What flips this verdict** card. Show BONK's Top 10 at 40.3%: Caution, “Top 10 needs to fall 0.3 pts to 40.0% or below to clear Caution”, liquidity headroom, GT score/developer holding/pool age/sell pressure rows. | The Safety tab is ThePasar's own verdict: mint and freeze, liquidity, top ten concentration, developer holding, GT score, pool age, sell pressure — one evidence hash. The margin card says what flips it: Bonk is 0.3 points from clearing Caution. | **Verdict + evidence hash + what flips this verdict** |
 | 1:05–1:16 | Scroll back to the evidence card; click **Copy evidence proof** (show “Evidence proof copied”), then **Download JSON**. Flash the downloaded `thepasar-evidence-<mint>.json` with verdict, reasons, thresholds, margins, evidence hash, and receipts. Off camera, read `evidence_hash` from the file. | Copy or download the proof: thresholds, margins, every CoinGecko receipt. No account data — just evidence anyone can verify. | **Exportable evidence proof JSON** |
 | 1:16–1:24 | **Pools** tab: pool table and momentum by window. Then **Activity** tab: recent trades and clean empty state for top traders. | Pools, momentum across six windows, recent on-chain trades and top traders — the same receipt trail. | **Pools, momentum, and live on-chain trades** |
 | 1:24–1:38 | **Strategy** tab: deterministic token signal rows (backtest, forecast, JEV, momentum), mode pill. Then **Prediction** tab: chart forecast odds. | Strategy and Prediction share one deterministic signal: backtest quality, forecast direction, J-E-V, momentum. The crowd doesn't vote here. The formula does. | **One deterministic signal. No black box.** |
-| 1:38–1:47 | Close the dossier (**Esc**), then click **View Bonk on chart** on the BONK Explorer card (or **Chart** in the sidebar) to open the **Watchlist chart**. Show multi-token chart, forecast cone, Signal mode, and the **Chart brief** panel. | Watch it on the chart: live multi-token history, four forecast models from the same closed candles, and a plain-language brief. | **Watchlist chart + seeded forecasts + chart brief** |
+| 1:38–1:47 | Close the dossier (**Esc**), then click **View token** on the BONK Radar card (or **Chart** in the sidebar) to open the **Watchlist chart**. Show multi-token chart, forecast cone, Signal mode, and the **Chart brief** panel. | Watch it on the chart: live multi-token history, four forecast models from the same closed candles, and a plain-language brief. | **Watchlist chart + seeded forecasts + chart brief** |
 | 1:47–1:56 | Click the top-left workspace button **Pasar Watch / Solana long-tail** → **Add → Token**. **Recommended** tab loads the AI-ranked Solana top list with **AI** / **CG top** badges and **Add** buttons. Click **Add** on one token not yet watched (for example TRUMP). Then click **Custom mint** and paste the TwoStrangers mint; click **Add to watchlist**. Close the dialog and show the chart with the new tokens. | Add more tokens from the workspace: the AI-ranked Solana list, or Custom mint for any mint, one or many at once. | **Add tokens: AI-ranked list or any mint** |
 | 1:56–2:08 | Open **Watchlist** in Manage. Paste the Fartcoin mint, click **Check token**. Show the safety card and **Passed checks** / reasons. Then open the **Strategies** tab, click **Add strategy** (TwoStrangers is selected), set the price threshold to `0.04` with Telegram on, and save; show the saved strategy. | Check any mint before you buy: verdict, passed checks, reasons. Set a price threshold with Telegram on, and the edge checks it while your browser is closed. | **Rules run on the edge, not in your tab** |
 | 2:08–2:18 | Open the deep link built from the downloaded hash: `https://watch.thepasar.com/?token=<mint>&view=safety&evidence=<64-hex>`. Show the address bar with `evidence=`, then the **Safety** tab with the **Linked alert evidence** banner and, if present, **Live scan evidence:**. Hold 3–4 s. | The alert carries the rule, the verdict, and the evidence hash. Open its link, and the dossier pins that hash at the top of Safety. | **Alert link → pinned evidence hash → same dossier** |
@@ -223,8 +223,8 @@ this is an audit, not an ad.
 
 ## 45-second cut for X
 
-1. 0:00–0:06 Hook over the signed-out landing — sign in with Privy, then Explorer trending: "Everyone can buy a token in two seconds. Nobody tells you what's inside it."
-2. 0:06–0:16 Open Deep Dive on BONK; flash Overview + receipt.
+1. 0:00–0:06 Hook over the signed-out landing — sign in with Privy, then Radar trending: "Everyone can buy a token in two seconds. Nobody tells you what's inside it."
+2. 0:06–0:16 Open More info on BONK; flash Overview + receipt.
 3. 0:16–0:26 Safety tab: verdict, reasons, evidence hash.
 4. 0:26–0:34 Strategy/Prediction signal card: Avoid 44, deterministic inputs.
 5. 0:34–0:40 Chart + Chart brief.
@@ -235,7 +235,7 @@ this is an audit, not an ad.
 ## Recording pitfalls
 
 - Do not show `.env`, API keys, or the browser devtools network headers.
-- Let the Explorer trending load, BONK quick search resolve, and the
+- Let the Radar trending load, BONK quick search resolve, and the
   **Recommended** list finish loading before recording; no skeleton frames in
   the final cut.
 - The **Custom mint** tab accepts one or several mints (new lines or commas).

@@ -37,6 +37,7 @@ import { errorMessage } from "@/lib/errors";
 import { shortAddress } from "@/lib/format";
 import { runForecast, type ForecastModelId } from "@/lib/prediction";
 import type { SignalMode, SignalResolver } from "@/lib/token-signal";
+import { chartColorVar } from "@/lib/token-colors";
 import { TIMEFRAME_CONFIG, type Timeframe } from "@/lib/timeframes";
 import type { SavedJsonStrategy } from "@/lib/saved-strategies";
 import type {
@@ -160,8 +161,7 @@ export function TokenInsightsDialog({
   const accentIndex = accentAddress
     ? (tokenColors[accentAddress] ?? tokenOrder.indexOf(accentAddress))
     : -1;
-  const accent =
-    accentIndex >= 0 ? `var(--chart-${(accentIndex % 6) + 1})` : undefined;
+  const accent = accentIndex >= 0 ? chartColorVar(accentIndex) : undefined;
   const previous = index > 0 ? tokenOrder[index - 1] : null;
   const next =
     index >= 0 && index < tokenOrder.length - 1 ? tokenOrder[index + 1] : null;

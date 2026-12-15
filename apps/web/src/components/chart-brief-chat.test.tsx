@@ -38,7 +38,7 @@ describe("ChartBriefChat", () => {
         onAction={onAction}
         mode="conservative"
         onModeChange={vi.fn()}
-        tokenColors={{ "mint-a": "var(--chart-1)" }}
+        tokenColorVars={{ "mint-a": "var(--chart-1)" }}
       />,
     );
 

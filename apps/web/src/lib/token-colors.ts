@@ -5,6 +5,10 @@ export const TOKEN_COLOR_COUNT = 6;
 
 export type TokenColors = Record<string, number>;
 
+export function chartColorVar(index: number): string {
+  return `var(--chart-${(index % TOKEN_COLOR_COUNT) + 1})`;
+}
+
 export function tokenTint(color?: string | null): CSSProperties | undefined {
   return color ? ({ "--token-color": color } as CSSProperties) : undefined;
 }

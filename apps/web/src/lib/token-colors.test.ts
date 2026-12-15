@@ -2,12 +2,19 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   assignTokenColors,
+  chartColorVar,
   readTokenColors,
   saveTokenColors,
 } from "@/lib/token-colors";
 
 describe("token colors", () => {
   beforeEach(() => window.localStorage.clear());
+
+  it("maps a color index onto the six chart variables", () => {
+    expect(chartColorVar(0)).toBe("var(--chart-1)");
+    expect(chartColorVar(5)).toBe("var(--chart-6)");
+    expect(chartColorVar(6)).toBe("var(--chart-1)");
+  });
 
   it("assigns a color to each new token", () => {
     const colors = assignTokenColors(["a", "b", "c"], {});

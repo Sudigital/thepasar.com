@@ -12,7 +12,7 @@ Deadline: **15 Dec 2026, 23:59 UTC** — submit on [Superteam Earn](https://supe
 - [x] Data attributed wherever data is shown (`Data by Coingecko API`).
 - [x] Four screenshots linked from README (`docs/screenshots/`).
 - [x] X post draft with both tags in `docs/x-post.md`.
-- [x] Deep Dive Explorer feature, judge-facing deep dive (`docs/explorer-deep-dive.md`), and 2:37 agent-produced demo script including the workspace Add token (Recommended + Custom mint) beat (`docs/demo-script.md`).
+- [x] Radar + dossier feature, judge-facing deep dive (`docs/explorer-deep-dive.md`), and 2:37 agent-produced demo script including the workspace Add token (Recommended + Custom mint) beat (`docs/demo-script.md`).
 
 ## Remaining
 

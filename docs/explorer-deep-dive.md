@@ -28,8 +28,8 @@ the answers into rules and signals.
 3. Click **More info** on a token. The dossier opens with eight possible tabs:
    **Overview, Strategy, Prediction, Safety, Market, Pools, Activity**, plus
    **Tokenized stock** when CoinGecko identifies an RWA issuer for the mint.
-4. Click **Watch** to put the token on the watchlist, or **Watching** to jump to
-   the chart.
+4. Click **Watch** to put the token on the watchlist, or **View token** to jump
+   to the chart.
 5. Open **Safety**, **Pools**, **Activity** to show the verdict, the evidence
    hash, and the CoinGecko receipts.
 

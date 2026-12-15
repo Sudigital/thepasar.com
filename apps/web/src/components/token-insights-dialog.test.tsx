@@ -506,7 +506,7 @@ describe("TokenInsightsDialog", () => {
     );
   });
 
-  it("hides Remove for a token outside the watchlist", async () => {
+  it("hides Remove without a removal handler", async () => {
     renderDialog(vi.fn().mockResolvedValue(insight()));
 
     expect(

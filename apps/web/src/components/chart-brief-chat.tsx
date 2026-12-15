@@ -40,7 +40,7 @@ export function ChartBriefChat({
   mode,
   onModeChange,
   onClose,
-  tokenColors = {},
+  tokenColorVars = {},
 }: {
   messages: ChartBriefMessage[];
   loading: boolean;
@@ -51,7 +51,7 @@ export function ChartBriefChat({
   mode: SignalMode;
   onModeChange: (mode: SignalMode) => void;
   onClose?: () => void;
-  tokenColors?: Record<string, string>;
+  tokenColorVars?: Record<string, string>;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const lastId = messages.at(-1)?.id ?? "";
@@ -121,7 +121,7 @@ export function ChartBriefChat({
             const systematic = message.role === "system";
             const accent =
               !systematic && message.tokenAddress
-                ? tokenColors[message.tokenAddress]
+                ? tokenColorVars[message.tokenAddress]
                 : null;
             return (
               <article
