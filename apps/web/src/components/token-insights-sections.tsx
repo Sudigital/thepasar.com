@@ -23,6 +23,7 @@ import {
   formatUsd,
   shortAddress,
 } from "@/lib/format";
+import { tokenTint } from "@/lib/token-colors";
 import type {
   InsightReceipt,
   SafetyVerdict,
@@ -143,7 +144,13 @@ export function Stat({
   );
 }
 
-export function Summary({ data }: { data: TokenInsight }) {
+export function Summary({
+  data,
+  accent,
+}: {
+  data: TokenInsight;
+  accent?: string;
+}) {
   const token = data.token;
   const market = data.market;
   const verdict = data.safety?.verdict;
@@ -151,7 +158,10 @@ export function Summary({ data }: { data: TokenInsight }) {
   const change = market?.change_24h ?? null;
 
   return (
-    <Card>
+    <Card
+      className={accent ? "token-tint" : undefined}
+      style={tokenTint(accent)}
+    >
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">

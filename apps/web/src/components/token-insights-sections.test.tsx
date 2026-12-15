@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   friendlySectionError,
   SafetyTab,
+  Summary,
 } from "@/components/token-insights-sections";
 import type { TokenInsight } from "@/lib/types";
 
@@ -19,6 +20,49 @@ describe("friendlySectionError", () => {
     );
     expect(friendlySectionError("CoinGecko returned HTTP 503: down")).toBe(
       "CoinGecko data is temporarily unavailable (HTTP 503).",
+    );
+  });
+
+  it("tints the summary card with the token color", () => {
+    const insight: TokenInsight = {
+      address: "So11111111111111111111111111111111111111112",
+      timeframe: "1h",
+      window: "h1",
+      token: {
+        address: "So11111111111111111111111111111111111111112",
+        name: "Wrapped SOL",
+        symbol: "SOL",
+        image: null,
+        description: null,
+        categories: [],
+        websites: [],
+        twitter: null,
+        telegram: null,
+        gt_verified: false,
+        coingecko_coin_id: null,
+        gt_score_details: {},
+      },
+      market: null,
+      safety: null,
+      holders: null,
+      pools: [],
+      traders: [],
+      trades: [],
+      rwa: null,
+      news: [],
+      market_context: null,
+      errors: {},
+      receipts: {},
+      fetched_at: 1_760_000_000,
+    };
+
+    const { container } = render(
+      <Summary data={insight} accent="var(--chart-2)" />,
+    );
+    const card = container.querySelector('[data-slot="card"]');
+    expect(card).toHaveClass("token-tint");
+    expect((card as HTMLElement).style.getPropertyValue("--token-color")).toBe(
+      "var(--chart-2)",
     );
   });
 

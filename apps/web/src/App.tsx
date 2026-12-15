@@ -983,6 +983,7 @@ function Dashboard({
             : null
         }
         tokenOrder={insightTokenOrder}
+        tokenColors={tokenColors}
         onOpenChange={(open) => {
           if (!open) {
             setInsightAddress(null);

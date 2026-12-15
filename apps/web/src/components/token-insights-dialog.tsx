@@ -107,6 +107,7 @@ export function TokenInsightsDialog({
   onDeletePrediction,
   signalMode = "conservative",
   onSignalModeChange = () => {},
+  tokenColors = {},
   resolveSignal,
 }: {
   open: boolean;
@@ -140,6 +141,7 @@ export function TokenInsightsDialog({
   onDeletePrediction?: (id: string) => void;
   signalMode?: SignalMode;
   onSignalModeChange?: (mode: SignalMode) => void;
+  tokenColors?: Record<string, number>;
   resolveSignal?: SignalResolver;
 }) {
   const [data, setData] = useState<TokenInsight | null>(null);
@@ -151,6 +153,12 @@ export function TokenInsightsDialog({
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   const index = address ? tokenOrder.indexOf(address) : -1;
+  const accentAddress = data?.address ?? address;
+  const accentIndex = accentAddress
+    ? (tokenColors[accentAddress] ?? tokenOrder.indexOf(accentAddress))
+    : -1;
+  const accent =
+    accentIndex >= 0 ? `var(--chart-${(accentIndex % 6) + 1})` : undefined;
   const previous = index > 0 ? tokenOrder[index - 1] : null;
   const next =
     index >= 0 && index < tokenOrder.length - 1 ? tokenOrder[index + 1] : null;
@@ -436,7 +444,7 @@ export function TokenInsightsDialog({
                   swipeStart.current = null;
                 }}
               >
-                <Summary data={data} />
+                <Summary data={data} accent={accent} />
               </div>
             </div>
           ) : null}

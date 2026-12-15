@@ -5,6 +5,7 @@ import { SignalModeSelect } from "@/components/signal-mode-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { tokenTint } from "@/lib/token-colors";
 import { cn } from "@/lib/utils";
 import type {
   ChartBriefAction,
@@ -39,6 +40,7 @@ export function ChartBriefChat({
   mode,
   onModeChange,
   onClose,
+  tokenColors = {},
 }: {
   messages: ChartBriefMessage[];
   loading: boolean;
@@ -49,6 +51,7 @@ export function ChartBriefChat({
   mode: SignalMode;
   onModeChange: (mode: SignalMode) => void;
   onClose?: () => void;
+  tokenColors?: Record<string, string>;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const lastId = messages.at(-1)?.id ?? "";
@@ -116,6 +119,10 @@ export function ChartBriefChat({
           ) : null}
           {messages.map((message) => {
             const systematic = message.role === "system";
+            const accent =
+              !systematic && message.tokenAddress
+                ? tokenColors[message.tokenAddress]
+                : null;
             return (
               <article
                 key={message.id}
@@ -124,7 +131,9 @@ export function ChartBriefChat({
                   systematic
                     ? "border-border/50 bg-muted/30"
                     : "border-border/70 bg-background/50",
+                  accent && "token-tint",
                 )}
+                style={tokenTint(accent)}
               >
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge

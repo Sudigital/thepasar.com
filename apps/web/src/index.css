@@ -129,6 +129,11 @@
   );
 }
 
+.token-tint {
+  background-color: color-mix(in srgb, var(--token-color) 16%, var(--card));
+  border-color: color-mix(in srgb, var(--token-color) 42%, var(--border));
+}
+
 @keyframes canvas-flow {
   to {
     stroke-dashoffset: -18;

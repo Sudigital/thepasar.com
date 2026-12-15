@@ -80,6 +80,7 @@ import {
   setForecastExplainerDismissed,
 } from "@/lib/forecast-explainer";
 import { formatUsd } from "@/lib/format";
+import { tokenTint } from "@/lib/token-colors";
 import {
   FORECAST_HORIZONS,
   FORECAST_MODEL_HINTS,
@@ -276,6 +277,13 @@ function PriceChartComponent({
         : fallback;
     return `var(--chart-${(index % 6) + 1})`;
   };
+  const briefColors = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const item of preparedAll) {
+      map[item.address] = colorFor(item);
+    }
+    return map;
+  }, [preparedAll, colors]);
   const forecasts = useMemo(() => {
     if (!forecastOn) {
       return [];
@@ -1068,6 +1076,7 @@ function PriceChartComponent({
               onAction={handleBriefAction}
               mode={signalMode}
               onModeChange={onSignalModeChange}
+              tokenColors={briefColors}
               onClose={
                 onInfoOpenChange ? () => onInfoOpenChange(false) : undefined
               }
@@ -1619,7 +1628,8 @@ function PriceChartComponent({
                 return (
                   <div
                     key={item.address}
-                    className="flex shrink-0 items-center gap-2 rounded-md border border-border/50 bg-background/50 px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:border-border"
+                    className="token-tint flex shrink-0 items-center gap-2 rounded-md border px-2 py-1.5 text-xs text-muted-foreground transition-[filter] hover:brightness-110"
+                    style={tokenTint(color)}
                   >
                     <Checkbox
                       checked={visible}
@@ -1653,7 +1663,7 @@ function PriceChartComponent({
                         className="max-w-48"
                       />
                       {quotePrice !== null ? (
-                        <span className="flex items-center gap-1 font-mono text-[10px] text-muted-foreground">
+                        <span className="flex items-center gap-1 font-mono text-[10px] text-foreground">
                           {formatUsd(quotePrice)}
                           {quoteChange !== null ? (
                             <span
