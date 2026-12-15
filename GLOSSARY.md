@@ -27,8 +27,8 @@ term is resolved, add it here; keep this page vocabulary only.
   headlines.
 - **Radar** - Pasar Watch's discovery surface (`apps/web`): trending Solana
   pools and base tokens from CoinGecko, plus token/pool search by name, symbol,
-  or mint. Opens the deep dive for any Solana mint.
-- **Deep dive** - ThePasar's dossier viewed in the token insight dialog:
+  or mint. Opens the insight for any Solana mint.
+- **Insight** - ThePasar's dossier viewed in the token insight dialog:
   Overview, Strategy, Prediction, Safety, Market, Pools, Activity, and
   Tokenized stock tabs, with per-section data receipts.
 - **Data receipt** - the endpoint and fetch time shown beside a token-insight

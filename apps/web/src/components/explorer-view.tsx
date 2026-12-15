@@ -130,10 +130,10 @@ function TokenCard({
         <Button
           type="button"
           size="sm"
-          aria-label={`Deep dive ${label}`}
+          aria-label={`Insight ${label}`}
           onClick={() => onDeepDive(token.address)}
         >
-          Deep dive
+          Insight
           <ArrowUpRight data-icon="inline-end" />
         </Button>
         {watched ? (
@@ -182,7 +182,7 @@ function PoolsTable({
       <div className="px-4">
         <h3 className="text-sm font-medium">{title}</h3>
         <p className="text-xs text-muted-foreground">
-          Pull a pool apart in the deep dive: safety card, holders, momentum by
+          Pull a pool apart in the insight: safety card, holders, momentum by
           window, and recent trades.
         </p>
       </div>
@@ -196,7 +196,7 @@ function PoolsTable({
               <TableHead className="text-right">24h volume</TableHead>
               <TableHead className="text-right">24h change</TableHead>
               <TableHead className="text-right">Buys / sells</TableHead>
-              <TableHead className="text-right">Deep dive</TableHead>
+              <TableHead className="text-right">Insight</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -236,10 +236,10 @@ function PoolsTable({
                       type="button"
                       size="sm"
                       variant="outline"
-                      aria-label={`Deep dive pool ${pool.name ?? pool.address}`}
+                      aria-label={`Insight pool ${pool.name ?? pool.address}`}
                       onClick={() => onDeepDive(pool.base_address ?? "")}
                     >
-                      Deep dive
+                      Insight
                       <ArrowUpRight data-icon="inline-end" />
                     </Button>
                   ) : (
@@ -549,7 +549,7 @@ export function ExplorerView({
             </div>
             <p className="text-sm text-muted-foreground">
               The long tail moving right now. Open any token or pool for the
-              full deep dive.
+              full insight.
             </p>
             {trendingLoading && !trending ? (
               <FeedSkeleton />
@@ -594,7 +594,7 @@ export function ExplorerView({
           </p>
           {activeFeed ? <Receipt receipt={activeFeed.receipt} /> : null}
           <p className="text-xs text-muted-foreground">
-            Every deep dive shows the CoinGecko endpoint and fetch time behind
+            Every insight shows the CoinGecko endpoint and fetch time behind
             each section.
           </p>
         </footer>

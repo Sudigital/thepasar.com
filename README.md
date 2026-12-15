@@ -19,7 +19,7 @@ Long Tail hackathon submission. Two products on one monorepo and one Rust API.
   - no Privy login, preloaded watchlist, live CoinGecko chart and insights for
   Fartcoin, Bonk, and dogwifhat.
 - Radar: sign in at https://watch.thepasar.com, open **Radar** in the
-  sidebar, search any Solana token or mint, and open its deep dive.
+  sidebar, search any Solana token or mint, and open its insight.
 - Telegram webhook: `/v1/hooks/telegram` (secret set)
 - APK: EAS project `@sudigital/thepasar`, package `com.thepasar.scanner`
 
@@ -37,7 +37,7 @@ Built 1-15 Dec 2026 for the Long Tail hackathon.
 
 ![Pasar Watch Radar](docs/screenshots/05-explorer.png)
 
-![Pasar Watch deep dive safety verdict and passed checks](docs/screenshots/06-deep-dive-safety.png)
+![Pasar Watch insight safety verdict and passed checks](docs/screenshots/06-deep-dive-safety.png)
 
 ![Pasar Watch Add token dialog with AI-ranked and CoinGecko top recommendations](docs/screenshots/07-add-token-recommended.png)
 
@@ -45,7 +45,7 @@ Built 1-15 Dec 2026 for the Long Tail hackathon.
 
 ## Demo video
 
-[Watch the current Pasar Watch demo](docs/pasar-watch-demo.mp4) · [demo script](docs/demo-script.md) · [Radar deep dive](docs/explorer-deep-dive.md)
+[Watch the current Pasar Watch demo](docs/pasar-watch-demo.mp4) · [demo script](docs/demo-script.md) · [Radar insight](docs/explorer-deep-dive.md)
 
 ## Layout
 

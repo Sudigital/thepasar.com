@@ -64,7 +64,7 @@ function feed(overrides: Partial<ExplorerFeed> = {}): ExplorerFeed {
 }
 
 describe("ExplorerView", () => {
-  it("loads trending pools and opens a deep dive or adds a watch", async () => {
+  it("loads trending pools and opens an insight or adds a watch", async () => {
     const loadTrending = vi.fn(async () => feed());
     const loadSearch = vi.fn(async () => feed());
     const onDeepDive = vi.fn();
@@ -90,11 +90,11 @@ describe("ExplorerView", () => {
       screen.getByText(/Data by CoinGecko API/i),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Deep dive TWO" }));
+    fireEvent.click(screen.getByRole("button", { name: "Insight TWO" }));
     expect(onDeepDive).toHaveBeenCalledWith(TWO);
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Deep dive pool TWO / SOL" }),
+      screen.getByRole("button", { name: "Insight pool TWO / SOL" }),
     );
     expect(onDeepDive).toHaveBeenCalledWith(TWO);
 
