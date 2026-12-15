@@ -313,4 +313,60 @@ describe("App", () => {
     fireEvent.click(await screen.findByText("Token"));
     expect(onAddToken).not.toHaveBeenCalled();
   });
+
+  it("opens the Explorer from the sidebar and marks it active", () => {
+    const onExplorer = vi.fn();
+    const { unmount } = render(
+      <SidebarProvider>
+        <AppSidebar
+          identity="trader@example.com"
+          activeTab={null}
+          explorerOpen
+          signalCount={0}
+          onOverview={vi.fn()}
+          onExplorer={onExplorer}
+          onNavigate={vi.fn()}
+          onAddToken={vi.fn()}
+          onAddStrategy={vi.fn()}
+          onAddPrediction={vi.fn()}
+          onTelegram={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      </SidebarProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: "Explorer" })).toHaveAttribute(
+      "data-active",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Chart" })).toHaveAttribute(
+      "data-active",
+      "false",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Explorer" }));
+    expect(onExplorer).toHaveBeenCalledTimes(1);
+    unmount();
+
+    render(
+      <SidebarProvider>
+        <AppSidebar
+          identity="Demo · read-only"
+          activeTab={null}
+          signalCount={0}
+          onOverview={vi.fn()}
+          onExplorer={onExplorer}
+          onNavigate={vi.fn()}
+          onAddToken={vi.fn()}
+          onAddStrategy={vi.fn()}
+          onAddPrediction={vi.fn()}
+          onTelegram={vi.fn()}
+          onLogout={vi.fn()}
+          readOnly
+        />
+      </SidebarProvider>,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Explorer" }),
+    ).not.toBeInTheDocument();
+  });
 });

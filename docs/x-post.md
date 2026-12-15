@@ -2,13 +2,13 @@
 
 Attach `docs/pasar-watch-demo.mp4` (or the uploaded public video) and 2–3 screenshots.
 
-## Main post (252 characters)
+## Main post (≤280 characters)
 
-> Built ThePasar for the @coingecko_api x @superteam Long Tail hackathon: Pasar Watch scans Solana tokens, charts forecasts/signals, and shows every number's CoinGecko source; Pasar Scan seals verdicts onchain with Seeker MWA. https://watch.thepasar.com
+> Built ThePasar for the @coingecko_api x @superteam Long Tail hackathon: Deep Dive Explorer searches any Solana token with a CoinGecko receipt per section, safety verdict + evidence hash, signals; Pasar Scan seals verdicts onchain with Seeker MWA. https://watch.thepasar.com
 
 ## Optional reply
 
-> Pasar Watch runs a demo with no login: live CoinGecko chart and forecasts for Fartcoin, Bonk, and WIF, one-click safety scans, and a read-only chart brief. Data by Coingecko API. Verdicts and scores are ThePasar's.
+> Pasar Watch has a read-only demo for Fartcoin, Bonk, and WIF. Sign in for the Deep Dive Explorer: any Solana mint with safety verdict, evidence hash, holders, pools, trades, and the CoinGecko endpoint behind each section. Data by Coingecko API. Verdicts are ThePasar's.
 
 ## Before posting
 

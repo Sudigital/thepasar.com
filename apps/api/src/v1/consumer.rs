@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{json, Value};
 use thepasar_core::monitor::{MAX_INTERVAL_SECS, MIN_INTERVAL_SECS};
 use thepasar_core::strategy::StrategyConfig;
@@ -6,6 +6,7 @@ use thepasar_core::{normalize_token_address, MonitorSpec};
 use uuid::Uuid;
 use worker::{console_warn, Env, Fetch, Method, Request, Response, Result, RouteContext};
 
+use super::alerts::{enrich_token, watch_rule_alert_html, web_base_url, RuleCondition};
 use super::auth::{self, Claims};
 use super::db::Db;
 use super::error::{ok, ApiError};
@@ -245,13 +246,6 @@ pub async fn delete_address(req: Request, ctx: RouteContext<()>) -> Result<Respo
         return ApiError::not_found("address not found").into_response();
     }
     ok(&json!({ "ok": true }))
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
-struct RuleCondition {
-    metric: String,
-    operator: String,
-    value: f64,
 }
 
 fn compile_rule(condition: &RuleCondition) -> std::result::Result<Value, ApiError> {
@@ -766,6 +760,58 @@ pub async fn preview(mut req: Request, ctx: RouteContext<()>) -> Result<Response
             ok(&json!({ "decision": decision }))
         }
     }
+}
+
+pub async fn telegram_test(req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let claims = match claims(&req, &ctx.env).await {
+        Ok(claims) => claims,
+        Err(response) => return Ok(response),
+    };
+    let db = Db::from_env(&ctx.env)?;
+    let links = db
+        .query(
+            "SELECT chat_id FROM telegram_links \
+             WHERE user_id = $1 AND chat_id IS NOT NULL LIMIT 1",
+            vec![json!(claims.sub)],
+        )
+        .await?;
+    let Some(chat_id) = links
+        .first()
+        .and_then(|row| row.get("chat_id"))
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+    else {
+        return ApiError::unprocessable("Link Telegram first.").into_response();
+    };
+    const SAMPLE_BONK: &str = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+    let check = enrich_token(&ctx.env, SAMPLE_BONK).await;
+    let snapshot = check
+        .as_ref()
+        .map(|check| {
+            let facts = &check.evidence;
+            json!({
+                "price": facts.price_usd,
+                "change_24h": facts.change_24h,
+                "liquidity_usd": facts.liquidity_usd,
+                "top10_holder_pct": facts.top10_holder_pct,
+            })
+        })
+        .unwrap_or_else(|| json!({}));
+    let condition = RuleCondition {
+        metric: "price".to_owned(),
+        operator: "lte".to_owned(),
+        value: 0.0000018,
+    };
+    let text = watch_rule_alert_html(
+        &web_base_url(&ctx.env),
+        SAMPLE_BONK,
+        Some(&condition),
+        &snapshot,
+        check.as_ref(),
+        true,
+    );
+    super::internal::send_message(&ctx.env, &chat_id, &text).await?;
+    ok(&json!({ "ok": true }))
 }
 
 pub async fn telegram_link(req: Request, ctx: RouteContext<()>) -> Result<Response> {

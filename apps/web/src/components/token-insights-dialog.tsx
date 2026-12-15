@@ -79,6 +79,7 @@ export function TokenInsightsDialog({
   open,
   address,
   timeframe,
+  initialTab = "overview",
   tokenOrder = [],
   onOpenChange,
   onNavigate,
@@ -106,6 +107,7 @@ export function TokenInsightsDialog({
   open: boolean;
   address: string | null;
   timeframe: Timeframe;
+  initialTab?: string;
   tokenOrder?: string[];
   onOpenChange: (open: boolean) => void;
   onNavigate?: (address: string) => void;
@@ -138,6 +140,7 @@ export function TokenInsightsDialog({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requestId, setRequestId] = useState(0);
+  const [tab, setTab] = useState(initialTab);
   const forceRefresh = useRef(false);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
@@ -215,6 +218,11 @@ export function TokenInsightsDialog({
     setError(null);
     forceRefresh.current = false;
   }, [address, timeframe]);
+
+  const hasData = data !== null;
+  useEffect(() => {
+    setTab(initialTab);
+  }, [address, initialTab, open, hasData]);
 
   useEffect(() => {
     if (!open || !address) {
@@ -425,8 +433,15 @@ export function TokenInsightsDialog({
             </div>
           ) : null}
 
+          {error && !data ? (
+            <div className="px-6 pt-4">
+              <RetryAlert message={error} onRetry={refresh} />
+            </div>
+          ) : null}
+
           <Tabs
-            defaultValue="overview"
+            value={tab}
+            onValueChange={setTab}
             className="mt-4 flex min-h-0 flex-1 flex-col"
           >
             <TabsList
@@ -448,8 +463,6 @@ export function TokenInsightsDialog({
                 <OverviewTab data={data} />
               ) : loading ? (
                 <LoadingBody />
-              ) : error ? (
-                <RetryAlert message={error} onRetry={refresh} />
               ) : null}
             </TabsContent>
 

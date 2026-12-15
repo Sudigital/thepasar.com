@@ -11,12 +11,14 @@ Deadline: **15 Dec 2026, 23:59 UTC** — submit on [Superteam Earn](https://supe
 - [x] README has setup, `How Coingecko API is used`, `How Solana is used`, and env examples (`.dev.vars.example`, `.env.example`).
 - [x] Data attributed wherever data is shown (`Data by Coingecko API`).
 - [x] Four screenshots linked from README (`docs/screenshots/`).
-- [x] 91-second demo video recorded (`docs/pasar-watch-demo.mp4`), script in `docs/demo-script.md`.
+- [x] 2:55 demo video recorded (`docs/pasar-watch-demo.mp4`), script in `docs/demo-script.md`.
 - [x] X post draft with both tags in `docs/x-post.md`.
+- [x] Deep Dive Explorer feature, judge-facing deep dive (`docs/explorer-deep-dive.md`), and 2:55 demo script including the workspace Add token (Recommended + Custom mint) beat (`docs/demo-script.md`).
 
 ## Remaining
 
 - [ ] Deploy the branch API and web app (commands below), then re-test live in an incognito window.
+- [x] Re-recorded the 2:55 demo video from the signed-out landing page through Privy sign-in, the Explorer deep dive, the safety margin + evidence proof, the workspace Add token beat, the real TwoStrangers rule alert in Telegram, the tappable deep link back to the Safety tab, and the Pasar Scan capture (`docs/pasar-watch-demo.mp4`, 1440x900, voiceover + burned-in captions; Pasar Scan beat uses the shared safety-card capture because no Seeker device was attached).
 - [ ] Upload `docs/pasar-watch-demo.mp4` to a public host and replace the README video link if needed.
 - [ ] Post `docs/x-post.md` on X, tagging `@coingecko_api` and `@superteam`; add the post URL to README.
 - [ ] Submit on Superteam Earn before the deadline.

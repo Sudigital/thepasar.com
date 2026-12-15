@@ -98,15 +98,15 @@ export function TokenDialog({
         <DialogHeader>
           <DialogTitle>Add token</DialogTitle>
           <DialogDescription>
-            AI-ranked from CoinGecko&apos;s Solana top. Or paste
-            mints.
+            Pick from AI-ranked Solana top tokens, or paste any Solana mint to
+            add it to your chart.
           </DialogDescription>
         </DialogHeader>
 
         <Tabs defaultValue="recommended" className="mt-2">
           <TabsList className="w-full">
             <TabsTrigger value="recommended">Recommended</TabsTrigger>
-            <TabsTrigger value="paste">Add multi line token</TabsTrigger>
+            <TabsTrigger value="paste">Custom mint</TabsTrigger>
           </TabsList>
 
           <TabsContent value="recommended" className="mt-3">

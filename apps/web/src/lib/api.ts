@@ -5,6 +5,7 @@ import type {
 import type {
   ChartBrief,
   ChartBriefInput,
+  ExplorerFeed,
   HistoryResponse,
   JevDecision,
   Prediction,
@@ -129,6 +130,18 @@ export const api = {
       token,
     ),
 
+  explorerTrending: (token: string | null, refresh = false) =>
+    request<ExplorerFeed>(
+      `/v1/explorer/trending${refresh ? "?refresh=1" : ""}`,
+      token,
+    ),
+
+  explorerSearch: (token: string | null, query: string) =>
+    request<ExplorerFeed>(
+      `/v1/explorer/search?q=${encodeURIComponent(query)}`,
+      token,
+    ),
+
   strategyConfigs: (token: string | null) =>
     request<{ configs: SavedJsonStrategy[] }>("/v1/strategy-configs", token),
 
@@ -226,4 +239,7 @@ export const api = {
 
   telegramLink: (token: string | null) =>
     request<TelegramLink>("/v1/telegram/link", token, { method: "POST" }),
+
+  telegramTest: (token: string | null) =>
+    request<{ ok: boolean }>("/v1/telegram/test", token, { method: "POST" }),
 };

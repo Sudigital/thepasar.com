@@ -21,9 +21,16 @@ term is resolved, add it here; keep this page vocabulary only.
 - **Verdict** - ThePasar's own judgement about a token. Never a CoinGecko field.
 - **Evidence hash** - the SHA-256 of the canonical token facts. The card and the
   on-chain memo share it.
-- **Token insight** - the on-demand CoinGecko dossier for one watchlist mint,
-  opened from its chip below the chart: market summary, safety card, pools,
-  holders, top traders, trades, tokenized-stock identity, and headlines.
+- **Token insight** - the on-demand CoinGecko dossier for one Solana mint,
+  opened from its chip below the chart or from Explorer: market summary, safety
+  card, pools, holders, top traders, trades, tokenized-stock identity, and
+  headlines.
+- **Explorer** - Pasar Watch's discovery surface (`apps/web`): trending Solana
+  pools and base tokens from CoinGecko, plus token/pool search by name, symbol,
+  or mint. Opens the deep dive for any Solana mint.
+- **Deep dive** - ThePasar's dossier viewed in the token insight dialog:
+  Overview, Strategy, Prediction, Safety, Market, Pools, Activity, and
+  Tokenized stock tabs, with per-section data receipts.
 - **Data receipt** - the endpoint and fetch time shown beside a token-insight
   section, so the source of every block is visible.
 - **Tokenized stock** - a token issued against a stock, ETF, or commodity;

@@ -4,14 +4,20 @@
 //! the shared Rust signal/filter engine, and sends Telegram alerts only on
 //! position transitions (entry, exit, stop).
 
+use std::collections::HashMap;
+
 use serde_json::{json, Value};
 use thepasar_core::strategy::{
     closed_candles, evaluate_latest, next_action, ExitReason, StrategyAction, StrategyConfig,
     StrategyContext,
 };
+use thepasar_core::SafetyCheck;
 use worker::*;
 
 use crate::coingecko::PriceClient;
+use crate::v1::alerts::{
+    cached_enrichment, strategy_entry_alert_html, strategy_exit_alert_html, web_base_url,
+};
 use crate::v1::db::Db;
 use crate::v1::internal::send_message;
 
@@ -74,6 +80,8 @@ async fn check_one(env: &Env, db: &Db, row: &Value) -> Result<()> {
     config
         .validate()
         .map_err(|err| Error::RustError(format!("invalid strategy config: {err}")))?;
+
+    let mut enrichment_cache: HashMap<String, Option<SafetyCheck>> = HashMap::new();
 
     // Claim the row before doing any network work so overlapping cron runs cannot
     // evaluate (and alert on) the same strategy twice.
@@ -185,12 +193,18 @@ async fn check_one(env: &Env, db: &Db, row: &Value) -> Result<()> {
                         } else {
                             ""
                         };
-                        let text = format!(
-                            "ThePasar strategy ENTRY\n{name}\n{address} at ${:.8}\nSignals: {} · filters: {}{filter_note}\nData by Coingecko API.",
-                            price,
-                            config.signals.join(", "),
-                            config.filters.join(", "),
-                        );
+                        let check = cached_enrichment(env, &mut enrichment_cache, address).await;
+                        let text =
+                            strategy_entry_alert_html(&crate::v1::alerts::StrategyEntryAlert {
+                                web_base_url: &web_base_url(env),
+                                name,
+                                address,
+                                price,
+                                signals: &config.signals,
+                                filters: &config.filters,
+                                filter_note,
+                                check: check.as_ref(),
+                            });
                         if let Err(err) = send_message(env, chat, &text).await {
                             console_error!("strategy {id} entry telegram failed: {err}");
                         }
@@ -222,12 +236,15 @@ async fn check_one(env: &Env, db: &Db, row: &Value) -> Result<()> {
                             ExitReason::Stop => "ATR stop",
                             ExitReason::Signal => "signal cleared",
                         };
-                        let text = format!(
-                            "ThePasar strategy EXIT\n{name}\n{address} at ${:.8}\nReason: {reason}{}\nData by Coingecko API.",
+                        let check = cached_enrichment(env, &mut enrichment_cache, address).await;
+                        let text = strategy_exit_alert_html(
+                            &web_base_url(env),
+                            name,
+                            address,
                             price,
-                            return_pct
-                                .map(|value| format!(" · return {value:+.2}%"))
-                                .unwrap_or_default(),
+                            reason,
+                            return_pct,
+                            check.as_ref(),
                         );
                         if let Err(err) = send_message(env, chat, &text).await {
                             console_error!("strategy {id} exit telegram failed: {err}");

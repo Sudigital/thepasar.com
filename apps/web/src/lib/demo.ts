@@ -15,6 +15,8 @@ export const DEMO_WIF = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm";
 
 const CREATED_AT = "2026-12-14T09:00:00.000Z";
 
+export const DEMO_MINTS = [DEMO_FARTCOIN, DEMO_BONK, DEMO_WIF] as const;
+
 const DEMO_ADDRESSES: WatchAddress[] = [
   {
     id: "demo-address-fartcoin",
@@ -188,6 +190,8 @@ export const demoApi: typeof api = {
     api.demoInsights(address, timeframe, refresh),
   demoInsights: async (address, timeframe, refresh) =>
     api.demoInsights(address, timeframe, refresh),
+  explorerTrending: async () => readOnly(),
+  explorerSearch: async () => readOnly(),
   strategyConfigs: async () => ({ configs: DEMO_STRATEGIES }),
   createStrategyConfig: async () => readOnly(),
   deleteStrategyConfig: async () => readOnly(),
@@ -203,4 +207,5 @@ export const demoApi: typeof api = {
   createPrediction: async () => readOnly(),
   deletePrediction: async () => readOnly(),
   telegramLink: async () => readOnly(),
+  telegramTest: async () => readOnly(),
 };

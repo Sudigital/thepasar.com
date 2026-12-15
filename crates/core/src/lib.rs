@@ -3,6 +3,7 @@
 //! The crate deliberately has no Cloudflare or network dependencies so it can be
 //! compiled and tested on the host as well as to `wasm32-unknown-unknown`.
 
+pub mod explorer;
 pub mod history;
 pub mod insights;
 pub mod market;
@@ -11,6 +12,10 @@ pub mod rules;
 pub mod safety;
 pub mod strategy;
 
+pub use explorer::{
+    parse_explorer, ExplorerBoard, ExplorerFeed, ExplorerPool, ExplorerToken, MAX_EXPLORER_POOLS,
+    MAX_EXPLORER_TOKENS,
+};
 pub use history::{
     parse_ohlcv, parse_token_meta, HistoryError, HistoryPoint, TokenHistory, TokenMeta,
 };
@@ -33,7 +38,9 @@ pub use monitor::{
     MAX_INTERVAL_SECS, MIN_INTERVAL_SECS,
 };
 pub use rules::{evaluate, validate, RuleError};
-pub use safety::{check, SafetyCheck, SafetyVerdict};
+pub use safety::{
+    check, MarginBand, MarginBoundary, SafetyCheck, SafetyMargin, SafetyThresholds, SafetyVerdict,
+};
 pub use strategy::{
     evaluate_latest, StrategyConfig, StrategyContext, StrategyError, StrategyEvaluation,
 };

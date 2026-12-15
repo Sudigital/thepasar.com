@@ -37,6 +37,8 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .post_async("/v1/demo/history", v1::demo_history)
         .get_async("/v1/tokens/:address/insights", v1::insights)
         .get_async("/v1/demo/insights/:address", v1::demo_insights)
+        .get_async("/v1/explorer/trending", v1::explorer_trending)
+        .get_async("/v1/explorer/search", v1::explorer_search)
         .get_async("/v1/recommendations", v1::recommendations)
         .post_async("/v1/chart-brief", v1::chart_brief)
         .get_async("/v1/me", v1::consumer::me)
@@ -53,6 +55,7 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .delete_async("/v1/predictions/:id", v1::consumer::delete_prediction)
         .post_async("/v1/decisions", v1::consumer::preview)
         .post_async("/v1/telegram/link", v1::consumer::telegram_link)
+        .post_async("/v1/telegram/test", v1::consumer::telegram_test)
         .get_async("/v1/strategy-configs", v1::consumer::strategy_configs)
         .post_async("/v1/strategy-configs", v1::consumer::add_strategy_config)
         .delete_async(

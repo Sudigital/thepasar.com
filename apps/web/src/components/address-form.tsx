@@ -46,7 +46,7 @@ export function AddressForm({
   return (
     <form onSubmit={submit} className="mt-4 grid gap-3">
       <div className="grid gap-2">
-        <Label htmlFor="watch-addresses">Token mints</Label>
+        <Label htmlFor="watch-addresses">Solana mint addresses</Label>
         <Textarea
           id="watch-addresses"
           value={value}
@@ -60,7 +60,8 @@ export function AddressForm({
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        Add one or several mints, separated by new lines or commas.
+        Paste any Solana mint — one or several, separated by new lines or
+        commas.
       </p>
       {error ? (
         <Alert variant="destructive">

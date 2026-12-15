@@ -25,6 +25,7 @@
     "COINGECKO_BASE_URL": "https://pro-api.coingecko.com/api/v3",
     "ALLOWED_ORIGIN": "*",
     "PUBLIC_BASE_URL": "https://api.thepasar.com",
+    "WEB_BASE_URL": "https://watch.thepasar.com",
     "PRIVY_APP_ID": "cmxacn3w400rj0gjn6d1vsx1g",
     "PRIVY_JWKS_URL": "https://auth.privy.io/api/v1/apps/cmxacn3w400rj0gjn6d1vsx1g/jwks.json"
   },

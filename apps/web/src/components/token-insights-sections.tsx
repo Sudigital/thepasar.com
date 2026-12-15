@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 
+import { SafetyMarginCard } from "@/components/safety-margin";
 import { ScanCard } from "@/components/scan-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -96,13 +97,29 @@ export function Receipt({
   );
 }
 
+export function friendlySectionError(message: string): string {
+  const upstream = message.match(/CoinGecko returned HTTP (\d+)(.*)/i);
+  if (!upstream) {
+    return message;
+  }
+  const status = upstream[1];
+  const detail = upstream[2] ?? "";
+  if (status === "404" || /not found/i.test(detail)) {
+    return "CoinGecko has no data for this section for this token.";
+  }
+  if (status === "429") {
+    return "CoinGecko rate limit reached. Try again shortly.";
+  }
+  return `CoinGecko data is temporarily unavailable (HTTP ${status}).`;
+}
+
 export function SectionError({ message }: { message?: string }) {
   if (!message) {
     return null;
   }
   return (
     <Alert variant="destructive">
-      <AlertDescription>{message}</AlertDescription>
+      <AlertDescription>{friendlySectionError(message)}</AlertDescription>
     </Alert>
   );
 }
@@ -394,7 +411,12 @@ export function OverviewTab({ data }: { data: TokenInsight }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {data.safety ? <ScanCard result={data.safety} /> : null}
+      {data.safety ? (
+        <>
+          <ScanCard result={data.safety} receipts={data.receipts} />
+          <SafetyMarginCard margins={data.safety.margins} />
+        </>
+      ) : null}
       <SectionError message={data.errors.holders} />
 
       {subScores.length > 0 ? (

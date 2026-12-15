@@ -314,6 +314,7 @@ function renderDialog(
   loadInsights: LoadInsights,
   options: {
     address?: string;
+    initialTab?: string;
     tokenOrder?: string[];
     onNavigate?: (address: string) => void;
     rules?: WatchRule[];
@@ -326,6 +327,7 @@ function renderDialog(
       open
       address={options.address ?? "mint"}
       timeframe="1h"
+      initialTab={options.initialTab}
       tokenOrder={options.tokenOrder ?? ["mint"]}
       onOpenChange={vi.fn()}
       onNavigate={options.onNavigate}
@@ -338,6 +340,23 @@ function renderDialog(
 }
 
 describe("TokenInsightsDialog", () => {
+  it("opens the Safety tab when initialTab is safety", async () => {
+    renderDialog(vi.fn().mockResolvedValue(insight()), { initialTab: "safety" });
+
+    const safety = await screen.findByRole("tab", { name: "Safety" });
+    expect(safety).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByText("GT score detail")).toBeVisible();
+    expect(await screen.findByText("34.3 / 100")).toBeVisible();
+  });
+
+  it("shows a retry error when an initial Safety deep link fails to load", async () => {
+    const loadInsights = vi.fn().mockRejectedValue(new Error("insights failed"));
+    renderDialog(loadInsights, { initialTab: "safety" });
+
+    expect(await screen.findByText("insights failed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
   it("renders the summary, tabs, receipts, and attribution", async () => {
     renderDialog(vi.fn().mockResolvedValue(insight()));
 

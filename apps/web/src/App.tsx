@@ -1,8 +1,16 @@
 import type { User } from "@privy-io/react-auth";
 import { usePrivy } from "@privy-io/react-auth";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 
 import { AppSidebar } from "@/components/app-sidebar";
+import { ExplorerView } from "@/components/explorer-view";
 import { PredictionDialog } from "@/components/prediction-dialog";
 import type { CreatePredictionInput } from "@/components/prediction-form";
 import { ManageSheet, type ManageTab } from "@/components/manage-sheet";
@@ -26,7 +34,8 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { Spinner } from "@/components/ui/spinner";
 import { api as liveApi } from "@/lib/api";
 import { MAX_CHART_TOKENS, watchlistLabels } from "@/lib/chart";
-import { demoApi } from "@/lib/demo";
+import { parseDeepLink } from "@/lib/deep-link";
+import { DEMO_MINTS, demoApi } from "@/lib/demo";
 import { errorMessage } from "@/lib/errors";
 import type { ForecastModelId } from "@/lib/prediction";
 import {
@@ -126,7 +135,10 @@ function Dashboard({
   const [actionPending, setActionPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tokenOpen, setTokenOpen] = useState(false);
+  const [explorerOpen, setExplorerOpen] = useState(false);
   const [insightAddress, setInsightAddress] = useState<string | null>(null);
+  const [insightInitialTab, setInsightInitialTab] = useState("overview");
+  const deepLinkApplied = useRef(false);
   const [jsonStrategies, setJsonStrategies] = useState<SavedJsonStrategy[]>([]);
   const [strategyOpen, setStrategyOpen] = useState(false);
   const [predictionOpen, setPredictionOpen] = useState(false);
@@ -150,12 +162,43 @@ function Dashboard({
   );
   const resolveSignal = useSignalResolver();
   const [telegramOpen, setTelegramOpen] = useState(false);
+  const [telegramTestStatus, setTelegramTestStatus] = useState<string | null>(
+    null,
+  );
   const [manageOpen, setManageOpen] = useState(false);
   const [manageTab, setManageTab] = useState<ManageTab>("watchlist");
   const [history, setHistory] = useState<HistorySeries[]>([]);
   const [predictionHistory, setPredictionHistory] = useState<HistorySeries[]>([]);
   const [historyPending, setHistoryPending] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (deepLinkApplied.current) {
+      return;
+    }
+    deepLinkApplied.current = true;
+    const result = parseDeepLink(window.location.search);
+    if (result.kind === "none") {
+      return;
+    }
+    if (result.kind === "invalid") {
+      setError(result.message);
+      return;
+    }
+    if (
+      demo &&
+      !(DEMO_MINTS as readonly string[]).includes(result.address)
+    ) {
+      setError("That token is not available in read-only demo.");
+      return;
+    }
+    setError(null);
+    setInsightInitialTab(result.tab);
+    setInsightAddress(result.address);
+    if (!demo) {
+      setExplorerOpen(true);
+    }
+  }, [demo]);
 
   async function handleSaveJsonStrategy(input: SaveJsonStrategyInput) {
     const token = await requireToken();
@@ -217,6 +260,22 @@ function Dashboard({
     async (address: string, window: Timeframe, refresh: boolean) => {
       const token = await requireToken();
       return api.tokenInsights(token, address, window, refresh);
+    },
+    [requireToken],
+  );
+
+  const loadExplorerTrending = useCallback(
+    async (refresh = false) => {
+      const token = await requireToken();
+      return api.explorerTrending(token, refresh);
+    },
+    [requireToken],
+  );
+
+  const loadExplorerSearch = useCallback(
+    async (query: string) => {
+      const token = await requireToken();
+      return api.explorerSearch(token, query);
     },
     [requireToken],
   );
@@ -461,6 +520,17 @@ function Dashboard({
   const tokenOrder = useMemo(
     () => addresses.map((item) => item.address),
     [addresses],
+  );
+  const watchedAddresses = useMemo(
+    () => new Set(tokenOrder),
+    [tokenOrder],
+  );
+  const insightTokenOrder = useMemo(
+    () =>
+      insightAddress && !tokenOrder.includes(insightAddress)
+        ? [insightAddress]
+        : tokenOrder,
+    [insightAddress, tokenOrder],
   );
   const latestPrices = useMemo(() => {
     const prices: Record<string, number | null> = {};
@@ -715,6 +785,20 @@ function Dashboard({
     }
   }
 
+  async function handleTelegramTest() {
+    setActionPending(true);
+    setTelegramTestStatus(null);
+    try {
+      const token = await requireToken();
+      await api.telegramTest(token);
+      setTelegramTestStatus("Test alert sent. Check Telegram.");
+    } catch (caught) {
+      setTelegramTestStatus(errorMessage(caught));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
   function handleWatch() {
     if (!scanResult) {
       return;
@@ -727,8 +811,19 @@ function Dashboard({
     : (user?.email?.address ?? user?.wallet?.address ?? "Signed in");
 
   function openManage(tab: ManageTab) {
+    setExplorerOpen(false);
     setManageTab(tab);
     setManageOpen(true);
+  }
+
+  function showChart() {
+    setManageOpen(false);
+    setExplorerOpen(false);
+  }
+
+  function openExplorer() {
+    setManageOpen(false);
+    setExplorerOpen(true);
   }
 
   return (
@@ -736,8 +831,10 @@ function Dashboard({
       <AppSidebar
         identity={identity}
         activeTab={manageOpen ? manageTab : null}
+        explorerOpen={explorerOpen}
         signalCount={signals.length}
-        onOverview={() => setManageOpen(false)}
+        onOverview={showChart}
+        onExplorer={demo ? undefined : openExplorer}
         onNavigate={openManage}
         onAddToken={() => setTokenOpen(true)}
         onAddStrategy={() => openStrategyForm()}
@@ -748,6 +845,17 @@ function Dashboard({
       />
       <SidebarInset className="h-svh overflow-hidden">
         <div className="relative h-svh w-full overflow-hidden">
+          {explorerOpen && !demo ? (
+            <ExplorerView
+              loadTrending={loadExplorerTrending}
+              loadSearch={loadExplorerSearch}
+              onDeepDive={setInsightAddress}
+              onWatch={(address) => void handleAdd([address])}
+              watched={watchedAddresses}
+              onOpenChart={showChart}
+              watchPending={actionPending}
+            />
+          ) : (
           <PriceChart
             series={history}
             labels={chartLabels}
@@ -785,6 +893,7 @@ function Dashboard({
             resolveSignal={resolveSignal}
             readOnly={demo}
           />
+          )}
           <SidebarTrigger className="absolute top-3 left-3 z-30 bg-background/90 backdrop-blur" />
         </div>
       </SidebarInset>
@@ -798,9 +907,11 @@ function Dashboard({
           </DialogHeader>
           <TelegramCard
             onLink={() => void handleTelegram()}
+            onTest={() => void handleTelegramTest()}
             url={telegramUrl}
             pending={actionPending}
             readOnly={demo}
+            testStatus={telegramTestStatus}
           />
         </DialogContent>
       </Dialog>
@@ -856,10 +967,12 @@ function Dashboard({
         open={insightAddress !== null}
         address={insightAddress}
         timeframe={timeframe}
-        tokenOrder={tokenOrder}
+        initialTab={insightInitialTab}
+        tokenOrder={insightTokenOrder}
         onOpenChange={(open) => {
           if (!open) {
             setInsightAddress(null);
+            setInsightInitialTab("overview");
           }
         }}
         onNavigate={setInsightAddress}

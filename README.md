@@ -2,10 +2,12 @@
 
 Long Tail hackathon submission. Two products on one monorepo and one Rust API.
 
-- **Pasar Watch** (Consumer) - `apps/web`: Privy sign-in, Solana token scan, a
-  multi-address watchlist, watch rules, saved JSON strategies with backtests,
-  token-scoped Strategy/Prediction tabs in the insight dialog, signals, and
-  Telegram delivery.
+- **Pasar Watch** (Consumer) - `apps/web`: Privy sign-in, a **Deep Dive
+  Explorer** for trending and searched Solana tokens, an **Add token** dialog
+  (AI-ranked + CoinGecko top **Recommended** list and **Custom mint** paste for
+  any Solana mint), Solana token scan, a multi-address watchlist, watch rules,
+  saved JSON strategies with backtests, token-scoped Strategy/Prediction tabs
+  in the evidence dossier, signals, and Telegram delivery.
 - **Pasar Scan** (Seeker) - `apps/mobile`: native Android scan, safety card, and
   an on-chain memo seal through the Mobile Wallet Adapter.
 
@@ -16,6 +18,8 @@ Long Tail hackathon submission. Two products on one monorepo and one Rust API.
 - Demo: open https://watch.thepasar.com and click **View demo (read-only)**
   - no Privy login, preloaded watchlist, live CoinGecko chart and insights for
   Fartcoin, Bonk, and dogwifhat.
+- Explorer: sign in at https://watch.thepasar.com, open **Explorer** in the
+  sidebar, search any Solana token or mint, and open its deep dive.
 - Telegram webhook: `/v1/hooks/telegram` (secret set)
 - APK: EAS project `@sudigital/thepasar`, package `com.thepasar.scanner`
 
@@ -31,9 +35,17 @@ Built 1-15 Dec 2026 for the Long Tail hackathon.
 
 ![Pasar Watch token insights](docs/screenshots/04-demo-insights.png)
 
+![Pasar Watch Deep Dive Explorer](docs/screenshots/05-explorer.png)
+
+![Pasar Watch deep dive safety verdict and passed checks](docs/screenshots/06-deep-dive-safety.png)
+
+![Pasar Watch Add token dialog with AI-ranked and CoinGecko top recommendations](docs/screenshots/07-add-token-recommended.png)
+
+![Pasar Watch Add token Custom mint tab for any Solana mint](docs/screenshots/08-add-token-custom-mint.png)
+
 ## Demo video
 
-[Watch the 91-second Pasar Watch demo](docs/pasar-watch-demo.mp4) · [demo script](docs/demo-script.md)
+[Watch the current Pasar Watch demo](docs/pasar-watch-demo.mp4) · [demo script](docs/demo-script.md) · [Deep Dive Explorer deep dive](docs/explorer-deep-dive.md)
 
 ## Layout
 
@@ -53,6 +65,8 @@ Built 1-15 Dec 2026 for the Long Tail hackathon.
 - `POST /v1/demo/history`, `GET /v1/demo/insights/:address` - public read-only demo data for the three demo mints
 - `POST /v1/history` - OHLCV closes for up to 6 mints (deepest pool per mint, Privy bearer)
 - `GET /v1/tokens/:address/insights` - one token's market, safety, holders, pools, top traders, trades, tokenized-stock identity, and news (Privy bearer; `timeframe` query)
+- `GET /v1/explorer/trending` - trending Solana pools and their base tokens (Privy bearer)
+- `GET /v1/explorer/search?q=` - search Solana pools by name, symbol, or mint (Privy bearer)
 - `GET|POST /v1/strategy-configs`, `DELETE /v1/strategy-configs/:id`
 - `POST /v1/chart-brief` - read-only chart brief from the visible-token snapshot
 - `GET|POST /v1/predictions`, `DELETE /v1/predictions/:id`, `POST /v1/decisions`
@@ -77,8 +91,21 @@ because CoinGecko does not support them there.
 top holders, top traders, trades, coin details, news, and the RWA issuer list.
 The response carries a per-section `errors` map and a `receipts` map naming the
 CoinGecko endpoint and fetch time behind each block; the watch chart's token
-dialog renders it in five tabs. Every surface shows "Data by Coingecko API";
-verdicts and scores are ThePasar's.
+dialog renders it in a deep-dive dossier with Overview, Strategy, Prediction,
+Safety, Market, Pools, Activity, and (when identified) Tokenized stock tabs.
+Every surface shows "Data by Coingecko API"; verdicts and scores are
+ThePasar's.
+
+The Explorer uses two more Pro endpoints. `GET /v1/explorer/trending` reads
+`/onchain/networks/solana/trending_pools?include=base_token,quote_token,dex`
+and `GET /v1/explorer/search?q=` reads
+`/onchain/search/pools?query={q}&network=solana&include=base_token,quote_token,dex`.
+`crates/core` joins the included token and DEX objects to each pool,
+aggregates liquidity, 24h volume, buys, and sells per base token, and bounds
+the response to 12 tokens and 10 pools. Both responses carry the same receipt
+shape as insights and are cached for 60 seconds (bounded cache; `refresh=1`
+bypasses it). See `docs/explorer-deep-dive.md` for the full section-to-endpoint
+map.
 
 ## Strategy and forecast
 
