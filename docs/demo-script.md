@@ -7,8 +7,10 @@ file you can read before you buy, then watches it for you.
 > The checked-in `docs/pasar-watch-demo.mp4` is the 2:55 cut with voiceover and
 > burned-in captions, recorded against the live build (`watch.thepasar.com`)
 > from the signed-out landing page through Privy sign-in, the Explorer deep
-> dive, the Telegram alert and deep link, and Pasar Scan. Re-record it after
-> deploying UI changes so the video keeps showing the live app.
+> dive, the Telegram alert and deep link, and Pasar Scan. It predates the
+> deployed `Linked alert evidence` banner — its deep-link beat lands on the
+> Safety tab without that banner — so re-record it before publishing, and
+> again after any UI deploy so the video keeps showing the live app.
 
 ## Why this cut wins
 

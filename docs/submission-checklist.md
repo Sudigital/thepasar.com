@@ -11,17 +11,27 @@ Deadline: **15 Dec 2026, 23:59 UTC** — submit on [Superteam Earn](https://supe
 - [x] README has setup, `How Coingecko API is used`, `How Solana is used`, and env examples (`.dev.vars.example`, `.env.example`).
 - [x] Data attributed wherever data is shown (`Data by Coingecko API`).
 - [x] Four screenshots linked from README (`docs/screenshots/`).
-- [x] 2:55 demo video recorded (`docs/pasar-watch-demo.mp4`), script in `docs/demo-script.md`.
 - [x] X post draft with both tags in `docs/x-post.md`.
 - [x] Deep Dive Explorer feature, judge-facing deep dive (`docs/explorer-deep-dive.md`), and 2:55 demo script including the workspace Add token (Recommended + Custom mint) beat (`docs/demo-script.md`).
 
 ## Remaining
 
-- [ ] Deploy the branch API and web app (commands below), then re-test live in an incognito window.
-- [x] Re-recorded the 2:55 demo video from the signed-out landing page through Privy sign-in, the Explorer deep dive, the safety margin + evidence proof, the workspace Add token beat, the real TwoStrangers rule alert in Telegram, the tappable deep link back to the Safety tab, and the Pasar Scan capture (`docs/pasar-watch-demo.mp4`, 1440x900, voiceover + burned-in captions; Pasar Scan beat uses the shared safety-card capture because no Seeker device was attached).
-- [ ] Upload `docs/pasar-watch-demo.mp4` to a public host and replace the README video link if needed.
+- [x] Deployed the API worker and web app, then re-tested live: `watch.thepasar.com` serves `assets/index-CHXSl2rR.js` and carries the `Linked alert evidence` banner (Pages deployment `8195c579.thepasar-web.pages.dev`; API worker version `00382972-e1f9-4ef1-bf8a-e1ca7d8d6ba0`). `/v1/health`, `/v1/demo/insights/<mint>?timeframe=1m` (10 thresholds, 8 margins) and `POST /v1/demo/history` return 200.
+- [ ] Re-record the 2:55 demo video against this deploy, then check every beat in `docs/demo-script.md`: the checked-in cut (1440x900, voiceover + burned-in captions, Pasar Scan beat from the shared safety-card capture because no Seeker device was attached) predates the `Linked alert evidence` banner — its deep-link beat lands on the Safety tab and shows the dossier hash, but no alert-evidence banner (frame at 2:28), so it cannot show the proof the script calls for.
+- [ ] Upload the re-recorded `docs/pasar-watch-demo.mp4` to a public host and replace the README video link if needed.
 - [ ] Post `docs/x-post.md` on X, tagging `@coingecko_api` and `@superteam`; add the post URL to README.
 - [ ] Submit on Superteam Earn before the deadline.
+
+## Earn submission copy
+
+Paste-ready values; fill the two `<…>` placeholders once the video is public and the X post is live.
+
+- **Repository:** https://github.com/Sudigital/thepasar.com
+- **Live app:** https://watch.thepasar.com
+- **Demo video:** `<public video URL>`
+- **X post:** `<posted tweet URL>`
+- **Track:** pick one — **Analytics** if the entry leans on the Deep Dive dossier, verdict margin and receipt trail; **Trading** if it leans on threshold rules, Telegram alerts and the chart. Do not spread the entry across both.
+- **Description:** ThePasar turns any Solana long-tail token into an evidence file you can read before you buy. Every Deep Dive section carries the exact CoinGecko endpoint and fetch time behind it; ThePasar's safety core derives a verdict, the distance to the next verdict band, and one evidence hash, all exportable as proof JSON. Threshold rules run on the edge and fire in Telegram with a deep link back to the pinned evidence hash, and Pasar Scan on Seeker seals the verdict onchain through Mobile Wallet Adapter. Data by CoinGecko API; verdicts and scores are ThePasar's.
 
 ## Deploy commands
 

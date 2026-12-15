@@ -13,5 +13,6 @@ Attach `docs/pasar-watch-demo.mp4` (or the uploaded public video) and 2–3 scre
 ## Before posting
 
 - [ ] Video link is public and under 3 minutes.
+- [ ] The video shows the `Linked alert evidence` banner on the deep-link beat; the current `docs/pasar-watch-demo.mp4` predates it.
 - [ ] Both `@coingecko_api` and `@superteam` are tagged.
 - [ ] Copy the posted tweet URL into `README.md` under **Live** or **Demo video**.
