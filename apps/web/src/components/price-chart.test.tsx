@@ -67,6 +67,11 @@ describe("PriceChart", () => {
     const wif = screen.getByRole("checkbox", { name: /toggle WIF/i });
     expect(bonk.style.backgroundColor).toBe("var(--chart-4)");
     expect(wif.style.backgroundColor).toBe("var(--chart-1)");
+    const bonkCard = bonk.closest(".token-tint");
+    expect(bonkCard).not.toBeNull();
+    expect((bonkCard as HTMLElement).style.getPropertyValue("--token-color")).toBe(
+      "var(--chart-4)",
+    );
   });
 
   it("shows the API quote change in the legend instead of the stream change", () => {

@@ -1,19 +1,30 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { login, privy } = vi.hoisted(() => ({
   login: vi.fn(),
-  privy: { ready: true },
+  privy: {
+    ready: true,
+    authenticated: false,
+    token: "test-token" as string | null,
+    user: null as { email?: { address?: string } } | null,
+  },
 }));
 
 vi.mock("@privy-io/react-auth", () => ({
   usePrivy: () => ({
     ready: privy.ready,
-    authenticated: false,
+    authenticated: privy.authenticated,
     login,
     logout: vi.fn(),
-    user: null,
-    getAccessToken: vi.fn(),
+    user: privy.user,
+    getAccessToken: vi.fn(async () => privy.token),
   }),
 }));
 
@@ -25,9 +36,49 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 
 afterEach(() => {
   privy.ready = true;
+  privy.authenticated = false;
+  privy.token = "test-token";
+  privy.user = null;
   vi.useRealTimers();
   window.history.replaceState({}, "", "/");
 });
+
+function signIn() {
+  privy.authenticated = true;
+  privy.user = { email: { address: "trader@example.com" } };
+}
+
+function mockLiveWorkspace() {
+  const fetchedAt = Math.floor(Date.now() / 1_000);
+  const respond = (body: unknown) =>
+    new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  const routes: Record<string, () => Response> = {
+    "/v1/me": () =>
+      respond({ user: { sub: "user-1", email: "trader@example.com" } }),
+    "/v1/addresses": () => respond({ addresses: [] }),
+    "/v1/rules": () => respond({ rules: [] }),
+    "/v1/signals": () => respond({ signals: [] }),
+    "/v1/predictions": () => respond({ predictions: [] }),
+    "/v1/strategy-configs": () => respond({ configs: [] }),
+    "/v1/explorer/trending": () =>
+      respond({
+        tokens: [],
+        pools: [],
+        receipt: { endpoint: "/coins/markets", fetched_at: fetchedAt },
+        fetched_at: fetchedAt,
+      }),
+  };
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const route = routes[new URL(String(input)).pathname];
+    if (!route) {
+      throw new Error(`Unexpected request: ${String(input)}`);
+    }
+    return route();
+  });
+}
 
 describe("App", () => {
   it("shows the sign-in and calls Privy login when logged out", () => {
@@ -237,6 +288,74 @@ describe("App", () => {
         "aria-selected",
         "true",
       );
+      expect(
+        screen.queryByRole("button", { name: /^remove$/i }),
+      ).not.toBeInTheDocument();
+      expect(window.location.search).toBe(
+        `?token=${bonk}&view=safety&evidence=${alertHash}`,
+      );
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it("restores the Radar surface from a shared URL", async () => {
+    const fetchMock = mockLiveWorkspace();
+    try {
+      signIn();
+      window.history.replaceState({}, "", "/?view=radar");
+      render(<App />);
+
+      expect(
+        await screen.findByRole("heading", { name: "Radar" }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Radar" })).toHaveAttribute(
+        "data-active",
+        "true",
+      );
+      expect(window.location.search).toBe("?view=radar");
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it("writes the open surface to the URL", async () => {
+    const fetchMock = mockLiveWorkspace();
+    try {
+      signIn();
+      render(<App />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Radar" }));
+      expect(
+        await screen.findByRole("heading", { name: "Radar" }),
+      ).toBeInTheDocument();
+      expect(window.location.search).toBe("?view=radar");
+
+      fireEvent.click(screen.getByRole("button", { name: "Watchlist" }));
+      expect(
+        await screen.findByRole("tab", { name: "Watchlist" }),
+      ).toHaveAttribute("aria-selected", "true");
+      expect(window.location.search).toBe("?view=watchlist");
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it("returns to the root URL when the surface closes", async () => {
+    const fetchMock = mockLiveWorkspace();
+    try {
+      signIn();
+      window.history.replaceState({}, "", "/?view=watchlist");
+      render(<App />);
+
+      expect(
+        await screen.findByRole("tab", { name: "Watchlist" }),
+      ).toHaveAttribute("aria-selected", "true");
+      expect(window.location.search).toBe("?view=watchlist");
+
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(window.location.search).toBe(""));
+      expect(window.location.pathname).toBe("/");
     } finally {
       fetchMock.mockRestore();
     }
@@ -406,7 +525,7 @@ describe("App", () => {
     expect(onAddToken).not.toHaveBeenCalled();
   });
 
-  it("opens the Explorer from the sidebar and marks it active", () => {
+  it("opens Radar from the sidebar and marks it active", () => {
     const onExplorer = vi.fn();
     const { unmount } = render(
       <SidebarProvider>
@@ -427,7 +546,7 @@ describe("App", () => {
       </SidebarProvider>,
     );
 
-    expect(screen.getByRole("button", { name: "Explorer" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Radar" })).toHaveAttribute(
       "data-active",
       "true",
     );
@@ -435,7 +554,7 @@ describe("App", () => {
       "data-active",
       "false",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Explorer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Radar" }));
     expect(onExplorer).toHaveBeenCalledTimes(1);
     unmount();
 
@@ -458,7 +577,7 @@ describe("App", () => {
       </SidebarProvider>,
     );
     expect(
-      screen.queryByRole("button", { name: "Explorer" }),
+      screen.queryByRole("button", { name: "Radar" }),
     ).not.toBeInTheDocument();
   });
 });

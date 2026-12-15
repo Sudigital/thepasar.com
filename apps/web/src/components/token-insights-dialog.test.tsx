@@ -329,6 +329,7 @@ function renderDialog(
       rules?: WatchRule[];
       predictions?: Prediction[];
       history?: HistorySeries[];
+      onRemove?: (address: string) => void;
     } = {},
 ) {
   return render(
@@ -345,6 +346,7 @@ function renderDialog(
       rules={options.rules}
       predictions={options.predictions}
       history={options.history}
+      onRemove={options.onRemove}
     />,
   );
 }
@@ -502,6 +504,30 @@ describe("TokenInsightsDialog", () => {
     await waitFor(() =>
       expect(loadInsights).toHaveBeenLastCalledWith("mint", "1h", true),
     );
+  });
+
+  it("hides Remove without a removal handler", async () => {
+    renderDialog(vi.fn().mockResolvedValue(insight()));
+
+    expect(
+      (await screen.findAllByText(/Alphabet xStock/)).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole("button", { name: /^remove$/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("confirms removal from the watchlist", async () => {
+    const onRemove = vi.fn();
+    renderDialog(vi.fn().mockResolvedValue(insight()), { onRemove });
+
+    expect(
+      (await screen.findAllByText(/Alphabet xStock/)).length,
+    ).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /^remove$/i }));
+    expect(screen.getByText("Remove token?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^remove token$/i }));
+    expect(onRemove).toHaveBeenCalledWith("mint");
   });
 
   it("navigates the token order with arrows, keyboard, and swipe", async () => {

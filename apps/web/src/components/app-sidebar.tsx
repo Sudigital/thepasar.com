@@ -99,12 +99,12 @@ export function AppSidebar({
               {onExplorer && !readOnly ? (
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    tooltip="Explorer"
+                    tooltip="Radar"
                     isActive={explorerOpen}
                     onClick={() => visit(onExplorer)}
                   >
                     <Compass />
-                    <span>Explorer</span>
+                    <span>Radar</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ) : null}

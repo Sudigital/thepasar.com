@@ -64,7 +64,7 @@ function feed(overrides: Partial<ExplorerFeed> = {}): ExplorerFeed {
 }
 
 describe("ExplorerView", () => {
-  it("loads trending pools and opens a deep dive or adds a watch", async () => {
+  it("loads trending pools and opens an insight or adds a watch", async () => {
     const loadTrending = vi.fn(async () => feed());
     const loadSearch = vi.fn(async () => feed());
     const onDeepDive = vi.fn();
@@ -82,7 +82,7 @@ describe("ExplorerView", () => {
     );
 
     expect(
-      await screen.findByRole("heading", { name: "Deep Dive Explorer" }),
+      await screen.findByRole("heading", { name: "Radar" }),
     ).toBeInTheDocument();
     expect(await screen.findByText("TwoStrangers")).toBeInTheDocument();
     expect(screen.getByText("TWO / SOL")).toBeInTheDocument();
@@ -90,19 +90,38 @@ describe("ExplorerView", () => {
       screen.getByText(/Data by CoinGecko API/i),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Deep dive TWO" }));
+    fireEvent.click(screen.getByRole("button", { name: "More info for TWO" }));
     expect(onDeepDive).toHaveBeenCalledWith(TWO);
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Deep dive pool TWO / SOL" }),
+      screen.getByRole("button", { name: "More info for pool TWO / SOL" }),
     );
     expect(onDeepDive).toHaveBeenCalledWith(TWO);
 
     fireEvent.click(screen.getByRole("button", { name: "Watch WIF" }));
     expect(onWatch).toHaveBeenCalledWith(WIF);
 
-    fireEvent.click(screen.getByRole("button", { name: "View TWO on chart" }));
+    fireEvent.click(screen.getByRole("button", { name: "View TWO" }));
     expect(onOpenChart).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a dialog instead of watching when the watchlist is full", async () => {
+    const onWatch = vi.fn();
+    render(
+      <ExplorerView
+        loadTrending={vi.fn(async () => feed())}
+        loadSearch={vi.fn(async () => feed())}
+        onDeepDive={vi.fn()}
+        onWatch={onWatch}
+        watched={new Set(["a", "b", "c", "d", "e", "f"])}
+      />,
+    );
+
+    const watch = await screen.findByRole("button", { name: "Watch WIF" });
+    expect(watch).not.toBeDisabled();
+    fireEvent.click(watch);
+    expect(screen.getByText("Watchlist full")).toBeInTheDocument();
+    expect(onWatch).not.toHaveBeenCalled();
   });
 
   it("searches by query and clears back to trending", async () => {

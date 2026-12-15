@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, RefreshCw, Trash2 } from "lucide-react";
 
 import { MarketTab } from "@/components/token-insights-market";
 import { ActivityTab, MarketsTab } from "@/components/token-insights-tables";
@@ -37,6 +37,7 @@ import { errorMessage } from "@/lib/errors";
 import { shortAddress } from "@/lib/format";
 import { runForecast, type ForecastModelId } from "@/lib/prediction";
 import type { SignalMode, SignalResolver } from "@/lib/token-signal";
+import { chartColorVar } from "@/lib/token-colors";
 import { TIMEFRAME_CONFIG, type Timeframe } from "@/lib/timeframes";
 import type { SavedJsonStrategy } from "@/lib/saved-strategies";
 import type {
@@ -107,6 +108,8 @@ export function TokenInsightsDialog({
   onDeletePrediction,
   signalMode = "conservative",
   onSignalModeChange = () => {},
+  tokenColors = {},
+  onRemove,
   resolveSignal,
 }: {
   open: boolean;
@@ -140,6 +143,8 @@ export function TokenInsightsDialog({
   onDeletePrediction?: (id: string) => void;
   signalMode?: SignalMode;
   onSignalModeChange?: (mode: SignalMode) => void;
+  tokenColors?: Record<string, number>;
+  onRemove?: (address: string) => void;
   resolveSignal?: SignalResolver;
 }) {
   const [data, setData] = useState<TokenInsight | null>(null);
@@ -147,10 +152,16 @@ export function TokenInsightsDialog({
   const [error, setError] = useState<string | null>(null);
   const [requestId, setRequestId] = useState(0);
   const [tab, setTab] = useState(initialTab);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const forceRefresh = useRef(false);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   const index = address ? tokenOrder.indexOf(address) : -1;
+  const accentAddress = data?.address ?? address;
+  const accentIndex = accentAddress
+    ? (tokenColors[accentAddress] ?? tokenOrder.indexOf(accentAddress))
+    : -1;
+  const accent = accentIndex >= 0 ? chartColorVar(accentIndex) : undefined;
   const previous = index > 0 ? tokenOrder[index - 1] : null;
   const next =
     index >= 0 && index < tokenOrder.length - 1 ? tokenOrder[index + 1] : null;
@@ -411,6 +422,19 @@ export function TokenInsightsDialog({
                 />
                 Refresh
               </Button>
+              {onRemove ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() => setConfirmOpen(true)}
+                  disabled={!address}
+                >
+                  <Trash2 data-icon="inline-start" />
+                  Remove
+                </Button>
+              ) : null}
             </div>
           </div>
         </DialogHeader>
@@ -436,7 +460,7 @@ export function TokenInsightsDialog({
                   swipeStart.current = null;
                 }}
               >
-                <Summary data={data} />
+                <Summary data={data} accent={accent} />
               </div>
             </div>
           ) : null}
@@ -604,6 +628,41 @@ export function TokenInsightsDialog({
           CoinGecko&apos;s.
         </p>
       </DialogContent>
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Remove token?</DialogTitle>
+            <DialogDescription>
+              {address
+                ? `${shortAddress(address, 6)} leaves the watchlist and its chart.`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setConfirmOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                if (address) onRemove?.(address);
+                setConfirmOpen(false);
+                onOpenChange(false);
+              }}
+            >
+              Remove token
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }

@@ -38,11 +38,20 @@ describe("ChartBriefChat", () => {
         onAction={onAction}
         mode="conservative"
         onModeChange={vi.fn()}
+        tokenColorVars={{ "mint-a": "var(--chart-1)" }}
       />,
     );
 
     expect(screen.getByText("BONK · watch")).toBeInTheDocument();
     expect(screen.getByText("Live tick")).toBeInTheDocument();
+    const assistant = screen.getByText("BONK · watch").closest("article");
+    const system = screen.getByText("Live tick").closest("article");
+    expect(assistant).toHaveClass("token-tint");
+    expect(assistant?.style.getPropertyValue("--token-color")).toBe(
+      "var(--chart-1)",
+    );
+    expect(system).not.toHaveClass("token-tint");
+    expect(system?.style.getPropertyValue("--token-color")).toBe("");
     fireEvent.click(screen.getByRole("button", { name: "Add rule" }));
     expect(onAction).toHaveBeenCalledWith(
       { kind: "add_rule", label: "Add rule", address: "mint-a" },

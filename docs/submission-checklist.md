@@ -12,12 +12,12 @@ Deadline: **15 Dec 2026, 23:59 UTC** — submit on [Superteam Earn](https://supe
 - [x] Data attributed wherever data is shown (`Data by Coingecko API`).
 - [x] Four screenshots linked from README (`docs/screenshots/`).
 - [x] X post draft with both tags in `docs/x-post.md`.
-- [x] Deep Dive Explorer feature, judge-facing deep dive (`docs/explorer-deep-dive.md`), and 2:55 demo script including the workspace Add token (Recommended + Custom mint) beat (`docs/demo-script.md`).
+- [x] Radar + dossier feature, judge-facing deep dive (`docs/explorer-deep-dive.md`), and 2:37 agent-produced demo script including the workspace Add token (Recommended + Custom mint) beat (`docs/demo-script.md`).
 
 ## Remaining
 
 - [x] Deployed the API worker and web app, then re-tested live: `watch.thepasar.com` serves `assets/index-CHXSl2rR.js` and carries the `Linked alert evidence` banner (Pages deployment `8195c579.thepasar-web.pages.dev`; API worker version `00382972-e1f9-4ef1-bf8a-e1ca7d8d6ba0`). `/v1/health`, `/v1/demo/insights/<mint>?timeframe=1m` (10 thresholds, 8 margins) and `POST /v1/demo/history` return 200.
-- [ ] Re-record the 2:55 demo video against this deploy, then check every beat in `docs/demo-script.md`: the checked-in cut (1440x900, voiceover + burned-in captions, Pasar Scan beat from the shared safety-card capture because no Seeker device was attached) predates the `Linked alert evidence` banner — its deep-link beat lands on the Safety tab and shows the dossier hash, but no alert-evidence banner (frame at 2:28), so it cannot show the proof the script calls for.
+- [ ] Re-record the 2:37 demo video with the agent pipeline in `docs/demo-script.md` (edge-tts female VO, browser recorder, no phone): the checked-in 2:55 cut predates the `Linked alert evidence` banner (its alert link carries no `&evidence=`, frame at 2:22), stages the seal with no signature, leaves the 2:18–2:33 Telegram handoff on a desktop **Open Link** dialog, and spends 41 s in near-silence. The retake must show the pinned 64-hex hash from the downloaded proof JSON plus `Live scan evidence:`, must not claim the seal on camera, and must keep VO gaps ≤0.5 s.
 - [ ] Upload the re-recorded `docs/pasar-watch-demo.mp4` to a public host and replace the README video link if needed.
 - [ ] Post `docs/x-post.md` on X, tagging `@coingecko_api` and `@superteam`; add the post URL to README.
 - [ ] Submit on Superteam Earn before the deadline.

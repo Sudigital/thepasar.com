@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseDeepLink } from "@/lib/deep-link";
+import { buildDeepLink, parseDeepLink } from "@/lib/deep-link";
 
 const BONK = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
 
@@ -58,6 +58,35 @@ describe("parseDeepLink", () => {
       address: BONK,
       tab: "overview",
     });
+  });
+
+  it("opens a sidebar surface share link", () => {
+    expect(parseDeepLink("?view=radar")).toEqual({
+      kind: "surface",
+      view: "radar",
+    });
+    expect(parseDeepLink("?view=watchlist")).toEqual({
+      kind: "surface",
+      view: "watchlist",
+    });
+  });
+
+  it("builds a token share link", () => {
+    expect(buildDeepLink({ address: BONK })).toBe(`?token=${BONK}`);
+    expect(buildDeepLink({ address: BONK, tab: "safety" })).toBe(
+      `?token=${BONK}&view=safety`,
+    );
+    const hash = "a".repeat(64);
+    expect(
+      buildDeepLink({ address: BONK, tab: "safety", evidenceHash: hash }),
+    ).toBe(`?token=${BONK}&view=safety&evidence=${hash}`);
+  });
+
+  it("builds sidebar share links and an empty chart link", () => {
+    expect(buildDeepLink({ view: "radar" })).toBe("?view=radar");
+    expect(buildDeepLink({ view: "watchlist" })).toBe("?view=watchlist");
+    expect(buildDeepLink({ view: "chart" })).toBe("");
+    expect(buildDeepLink({})).toBe("");
   });
 
   it("rejects an invalid mint cleanly", () => {

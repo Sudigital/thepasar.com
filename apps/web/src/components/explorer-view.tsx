@@ -27,6 +27,13 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -38,6 +45,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { MAX_CHART_TOKENS } from "@/lib/chart";
 import { errorMessage } from "@/lib/errors";
 import {
   formatCompactUsd,
@@ -130,30 +138,25 @@ function TokenCard({
         <Button
           type="button"
           size="sm"
-          aria-label={`Deep dive ${label}`}
+          aria-label={`More info for ${label}`}
           onClick={() => onDeepDive(token.address)}
         >
-          Deep dive
+          More info
           <ArrowUpRight data-icon="inline-end" />
         </Button>
         {watched ? (
-          onOpenChart ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              aria-label={`View ${label} on chart`}
-              onClick={onOpenChart}
-            >
-              <Check data-icon="inline-start" />
-              Watching
-            </Button>
-          ) : (
-            <Badge variant="secondary">
-              <Check />
-              Watching
-            </Badge>
-          )
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={`View ${label}`}
+            onClick={() =>
+              onOpenChart ? onOpenChart() : onDeepDive(token.address)
+            }
+          >
+            <Check data-icon="inline-start" />
+            View token
+          </Button>
         ) : (
           <Button
             type="button"
@@ -189,7 +192,7 @@ function PoolsTable({
       <div className="px-4">
         <h3 className="text-sm font-medium">{title}</h3>
         <p className="text-xs text-muted-foreground">
-          Pull a pool apart in the deep dive: safety card, holders, momentum by
+          Pull a pool apart in More info: safety card, holders, momentum by
           window, and recent trades.
         </p>
       </div>
@@ -203,7 +206,7 @@ function PoolsTable({
               <TableHead className="text-right">24h volume</TableHead>
               <TableHead className="text-right">24h change</TableHead>
               <TableHead className="text-right">Buys / sells</TableHead>
-              <TableHead className="text-right">Deep dive</TableHead>
+              <TableHead className="text-right">More info</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -243,10 +246,10 @@ function PoolsTable({
                       type="button"
                       size="sm"
                       variant="outline"
-                      aria-label={`Deep dive pool ${pool.name ?? pool.address}`}
+                      aria-label={`More info for pool ${pool.name ?? pool.address}`}
                       onClick={() => onDeepDive(pool.base_address ?? "")}
                     >
-                      Deep dive
+                      More info
                       <ArrowUpRight data-icon="inline-end" />
                     </Button>
                   ) : (
@@ -301,6 +304,7 @@ export function ExplorerView({
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [limitOpen, setLimitOpen] = useState(false);
 
   const refreshTrending = useCallback(
     async (refresh = false) => {
@@ -369,6 +373,15 @@ export function ExplorerView({
     activeFeed !== null &&
     activeFeed.tokens.length === 0 &&
     activeFeed.pools.length === 0;
+  const atLimit = watched.size >= MAX_CHART_TOKENS;
+
+  function handleWatch(address: string) {
+    if (atLimit) {
+      setLimitOpen(true);
+      return;
+    }
+    onWatch(address);
+  }
 
   return (
     <div className="h-svh w-full overflow-y-auto">
@@ -381,7 +394,7 @@ export function ExplorerView({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex max-w-2xl flex-col gap-2">
               <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                Deep Dive Explorer
+                Radar
               </h1>
               <p className="text-sm text-pretty text-muted-foreground">
                 Search any Solana token by name, symbol, or mint. Open its full
@@ -520,7 +533,7 @@ export function ExplorerView({
                       watched={watched.has(token.address)}
                       watchPending={watchPending}
                       onDeepDive={onDeepDive}
-                      onWatch={onWatch}
+                      onWatch={handleWatch}
                       onOpenChart={onOpenChart}
                     />
                   ))}
@@ -556,7 +569,7 @@ export function ExplorerView({
             </div>
             <p className="text-sm text-muted-foreground">
               The long tail moving right now. Open any token or pool for the
-              full deep dive.
+              full insight.
             </p>
             {trendingLoading && !trending ? (
               <FeedSkeleton />
@@ -579,7 +592,7 @@ export function ExplorerView({
                       watched={watched.has(token.address)}
                       watchPending={watchPending}
                       onDeepDive={onDeepDive}
-                      onWatch={onWatch}
+                      onWatch={handleWatch}
                       onOpenChart={onOpenChart}
                     />
                   ))}
@@ -601,11 +614,22 @@ export function ExplorerView({
           </p>
           {activeFeed ? <Receipt receipt={activeFeed.receipt} /> : null}
           <p className="text-xs text-muted-foreground">
-            Every deep dive shows the CoinGecko endpoint and fetch time behind
+            Every insight shows the CoinGecko endpoint and fetch time behind
             each section.
           </p>
         </footer>
       </div>
+      <Dialog open={limitOpen} onOpenChange={setLimitOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Watchlist full</DialogTitle>
+            <DialogDescription>
+              The chart supports {MAX_CHART_TOKENS} tokens. Remove a token from
+              the watchlist to add another.
+            </DialogDescription>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
