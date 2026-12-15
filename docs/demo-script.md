@@ -41,9 +41,11 @@ file you can read before you buy, then watches it for you.
   chat open beside the browser. Confirm the account is linked and that
   **Send test alert** in the Telegram dialog (or a fired rule) posts the
   formatted `Pasar Watch: rule matched` card with `Open in Pasar Watch →`.
-  The deep-link target is
-  `https://watch.thepasar.com/?token=<mint>&view=safety`; tapping it must land
-  on the Deep Dive **Safety** tab with the same verdict and evidence hash.
+  The alert's deep link is
+  `https://watch.thepasar.com/?token=<mint>&view=safety&evidence=<hash>`;
+  tapping it must land on the Deep Dive **Safety** tab, whose **Linked alert
+  evidence** banner shows that exact hash. The live scan below may show a
+  different hash after refreshing; the banner labels it **Live scan evidence**.
 - Open the workspace menu once (top-left **Pasar Watch / Solana long-tail**)
   to confirm **Add → Token** opens **Add token** and the **Recommended** tab
   lists tokens with **AI** and **CG top** badges. Wait for the list to load
@@ -71,7 +73,7 @@ file you can read before you buy, then watches it for you.
 | 1:40–1:50 | Close the dossier (**Esc**), then click **View Bonk on chart** on the BONK Explorer card (or **Chart** in the sidebar) to open the **Watchlist chart**. Show multi-token chart, forecast cone, Signal mode, and the **Chart brief** panel. | Watch it on the chart: live multi-token history, four forecast models drawn from the same closed candles, and a plain-language chart brief. | **Watchlist chart + seeded forecasts + chart brief** |
 | 1:50–2:04 | Click the top-left workspace button **Pasar Watch / Solana long-tail** → **Add → Token**. **Recommended** tab loads the AI-ranked Solana top list with **AI** / **CG top** badges and **Add** buttons. Click **Add** on one token not yet watched (for example TRUMP). Then click **Custom mint** and paste the TwoStrangers mint; click **Add to watchlist**. Close the dialog and show the chart with the new tokens. | Add more tokens straight from the workspace. Pick from the AI-ranked Solana top list, or open Custom mint and paste any Solana mint — one or many at once. The chart updates instantly. | **Add tokens: AI-ranked list or any mint** |
 | 2:04–2:18 | Open **Watchlist** in Manage. Paste the Fartcoin mint, click **Check token**. Show the safety card and **Passed checks** / reasons. Then open the **Strategies** tab, click **Add strategy** (TwoStrangers is selected), set the price threshold to `0.04` with Telegram on, and save; show the saved strategy. | Scan any mint before you buy: ThePasar verdict, passed checks, and reasons. Set a threshold with Telegram on, and the edge checks it while your browser is closed. | **Rules run on the edge, not in your tab** |
-| 2:18–2:33 | Cut to the **Telegram DM from AIxTHEPASAR**: the real `Pasar Watch: rule matched` card for `$TWO` (TwoStrangers) with rule vs actual, Safety verdict/reason, price/24h/liquidity, evidence hash, attribution, and tappable **Open in Pasar Watch →**. Tap it; the browser lands on `https://watch.thepasar.com/?token=<mint>&view=safety` with the verdict and a live evidence hash visible on the **Safety** tab. | The alert lands in Telegram with the rule, the safety verdict, and the evidence hash. Tap it, and the same dossier opens on the Safety tab. | **Telegram alert → tappable deep link → same evidence dossier.** |
+| 2:18–2:33 | Cut to the **Telegram DM from AIxTHEPASAR**: the real `Pasar Watch: rule matched` card for `$TWO` (TwoStrangers) with rule vs actual, Safety verdict/reason, price/24h/liquidity, evidence hash, attribution, and tappable **Open in Pasar Watch →**. Tap it; the browser lands on `https://watch.thepasar.com/?token=<mint>&view=safety&evidence=<hash>` with the verdict and the alert's evidence hash in the **Linked alert evidence** banner on the **Safety** tab. | The alert lands in Telegram with the rule, the safety verdict, and the evidence hash. Tap it, and the same dossier opens on the Safety tab with the alert's evidence hash pinned at the top. | **Telegram alert → tappable deep link → same evidence dossier.** |
 | 2:33–2:45 | Cut to Pasar Scan on Seeker: scan the mint, show the safety card, tap **Seal**, show the transaction signature / Solana Explorer link. | The same safety core ships to Seeker. Pasar Scan reads the card and seals the verdict and evidence hash on Solana through Mobile Wallet Adapter. | **Pasar Scan — Seeker + on-chain memo seal** |
 | 2:45–2:55 | End card: ThePasar wordmark, `watch.thepasar.com`, Data by CoinGecko API line. | CoinGecko data. Server-side key. Every block traceable. Know what you are buying. ThePasar. | **watch.thepasar.com · Data by Coingecko API** |
 

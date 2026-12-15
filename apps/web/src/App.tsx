@@ -138,6 +138,10 @@ function Dashboard({
   const [explorerOpen, setExplorerOpen] = useState(false);
   const [insightAddress, setInsightAddress] = useState<string | null>(null);
   const [insightInitialTab, setInsightInitialTab] = useState("overview");
+  const [linkedEvidence, setLinkedEvidence] = useState<{
+    address: string;
+    hash: string;
+  } | null>(null);
   const deepLinkApplied = useRef(false);
   const [jsonStrategies, setJsonStrategies] = useState<SavedJsonStrategy[]>([]);
   const [strategyOpen, setStrategyOpen] = useState(false);
@@ -195,6 +199,11 @@ function Dashboard({
     setError(null);
     setInsightInitialTab(result.tab);
     setInsightAddress(result.address);
+    setLinkedEvidence(
+      result.evidenceHash
+        ? { address: result.address, hash: result.evidenceHash }
+        : null,
+    );
     if (!demo) {
       setExplorerOpen(true);
     }
@@ -968,11 +977,17 @@ function Dashboard({
         address={insightAddress}
         timeframe={timeframe}
         initialTab={insightInitialTab}
+        alertEvidenceHash={
+          insightAddress && linkedEvidence?.address === insightAddress
+            ? linkedEvidence.hash
+            : null
+        }
         tokenOrder={insightTokenOrder}
         onOpenChange={(open) => {
           if (!open) {
             setInsightAddress(null);
             setInsightInitialTab("overview");
+            setLinkedEvidence(null);
           }
         }}
         onNavigate={setInsightAddress}

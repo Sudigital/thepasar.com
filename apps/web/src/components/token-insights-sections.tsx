@@ -399,7 +399,13 @@ export function OverviewTab({ data }: { data: TokenInsight }) {
   );
 }
 
- export function SafetyTab({ data }: { data: TokenInsight }) {
+ export function SafetyTab({
+  data,
+  alertEvidenceHash = null,
+}: {
+  data: TokenInsight;
+  alertEvidenceHash?: string | null;
+}) {
    const holders = data.holders;
    const distribution = holders?.distribution;
    const scoreOrder = ["pool", "transaction", "creation", "info", "holders"];
@@ -411,6 +417,27 @@ export function OverviewTab({ data }: { data: TokenInsight }) {
 
   return (
     <div className="flex flex-col gap-4">
+      {alertEvidenceHash ? (
+        <Alert>
+          <AlertDescription className="flex flex-col gap-2">
+            <p className="font-medium">Linked alert evidence</p>
+            <p className="font-mono text-xs break-all">{alertEvidenceHash}</p>
+            <p className="text-xs text-muted-foreground">
+              This hash came from the Telegram alert. The live scan below may
+              refresh its evidence.
+            </p>
+            {data.safety &&
+            data.safety.evidence_hash !== alertEvidenceHash ? (
+              <p className="text-xs text-muted-foreground">
+                Live scan evidence:{" "}
+                <span className="font-mono break-all">
+                  {data.safety.evidence_hash}
+                </span>
+              </p>
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {data.safety ? (
         <>
           <ScanCard result={data.safety} receipts={data.receipts} />

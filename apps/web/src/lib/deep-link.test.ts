@@ -18,6 +18,35 @@ describe("parseDeepLink", () => {
     });
   });
 
+  it("carries a valid alert evidence hash", () => {
+    const hash = "a".repeat(64);
+    expect(parseDeepLink(`?token=${BONK}&view=safety&evidence=${hash}`)).toEqual(
+      {
+        kind: "ok",
+        address: BONK,
+        tab: "safety",
+        evidenceHash: hash,
+      },
+    );
+  });
+
+  it("ignores an invalid evidence hash", () => {
+    expect(
+      parseDeepLink(`?token=${BONK}&view=safety&evidence=<script>`),
+    ).toEqual({
+      kind: "ok",
+      address: BONK,
+      tab: "safety",
+    });
+    expect(
+      parseDeepLink(`?token=${BONK}&view=safety&evidence=${"a".repeat(63)}`),
+    ).toEqual({
+      kind: "ok",
+      address: BONK,
+      tab: "safety",
+    });
+  });
+
   it("defaults to overview for other views", () => {
     expect(parseDeepLink(`?token=${BONK}`)).toEqual({
       kind: "ok",

@@ -28,7 +28,7 @@ describe("friendlySectionError", () => {
     );
   });
 
-  it("renders the verdict margin card and proof export under the scan card", () => {
+  it("renders the verdict margin card, proof export, and linked alert evidence", () => {
     const insight: TokenInsight = {
       address: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
       timeframe: "1h",
@@ -88,8 +88,13 @@ describe("friendlySectionError", () => {
       fetched_at: 1_760_000_000,
     };
 
-    render(<SafetyTab data={insight} />);
+    const alertHash = "b".repeat(64);
+    render(<SafetyTab data={insight} alertEvidenceHash={alertHash} />);
 
+    expect(screen.getByText("Linked alert evidence")).toBeInTheDocument();
+    expect(screen.getByText(alertHash)).toBeInTheDocument();
+    expect(screen.getByText(/Live scan evidence/)).toBeInTheDocument();
+    expect(screen.getByText("a".repeat(64))).toBeInTheDocument();
     expect(screen.getByText("What flips this verdict")).toBeInTheDocument();
     expect(
       screen.getByText(/Top 10 needs to fall 0\.4 pts to 40\.0%/i),

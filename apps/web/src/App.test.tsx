@@ -26,6 +26,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 afterEach(() => {
   privy.ready = true;
   vi.useRealTimers();
+  window.history.replaceState({}, "", "/");
 });
 
 describe("App", () => {
@@ -145,6 +146,97 @@ describe("App", () => {
         await vi.advanceTimersByTimeAsync(60_000);
       });
       expect(screen.getAllByText("-2.04%").length).toBeGreaterThan(0);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it("resumes a deep link onto the Safety tab with the alert evidence hash", async () => {
+    const bonk = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+    const alertHash = "b".repeat(64);
+    const liveHash = "a".repeat(64);
+    window.history.replaceState(
+      {},
+      "",
+      `/?token=${bonk}&view=safety&evidence=${alertHash}`,
+    );
+    const now = Math.floor(Date.now() / 1_000);
+    const respond = (body: unknown) =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input, init) => {
+        if (String(input).includes("/v1/demo/insights/")) {
+          return respond({
+            address: bonk,
+            timeframe: "1m",
+            window: "m1",
+            fetched_at: now,
+            token: null,
+            market: null,
+            safety: {
+              verdict: "caution",
+              reasons: ["Top 10 holder concentration excluding LP is high."],
+              passed: ["Mint authority is renounced."],
+              evidence: {
+                address: bonk,
+                name: "Bonk",
+                symbol: "Bonk",
+                price_usd: 0.0000019,
+                top10_holder_pct: 40.36,
+                security_checked: true,
+                observed_at: now,
+              },
+              evidence_hash: liveHash,
+              computed_by: "ThePasar",
+              data_by: "Coingecko API",
+              margins: [],
+            },
+            holders: null,
+            pools: [],
+            traders: [],
+            trades: [],
+            rwa: null,
+            news: [],
+            market_context: null,
+            errors: {},
+            receipts: {},
+          });
+        }
+        const request = JSON.parse(String(init?.body ?? "{}")) as {
+          addresses?: string[];
+        };
+        const addresses = request.addresses ?? [];
+        return respond({
+          series: addresses.map((address) => ({
+            address,
+            pool: "demo-pool",
+            points: [
+              { time: now - 3_600, close: 1 },
+              { time: now, close: 1.01 },
+            ],
+            price_usd: 1.01,
+            change_24h: -1.03,
+          })),
+          errors: [],
+        });
+      });
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole("button", { name: /view demo/i }));
+      expect(await screen.findByText("Demo · read-only")).toBeInTheDocument();
+      expect(
+        await screen.findByText("Linked alert evidence"),
+      ).toBeInTheDocument();
+      expect(screen.getByText(alertHash)).toBeInTheDocument();
+      expect(screen.getByText(liveHash)).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Safety" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
     } finally {
       fetchMock.mockRestore();
     }

@@ -48,7 +48,11 @@ import type {
 
 function LoadingBody() {
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      role="status"
+      aria-label="Loading token insights"
+      className="flex flex-col gap-4"
+    >
       <Skeleton className="h-36 w-full" />
       <Skeleton className="h-10 w-80" />
       <Skeleton className="h-56 w-full" />
@@ -80,6 +84,7 @@ export function TokenInsightsDialog({
   address,
   timeframe,
   initialTab = "overview",
+  alertEvidenceHash = null,
   tokenOrder = [],
   onOpenChange,
   onNavigate,
@@ -108,6 +113,7 @@ export function TokenInsightsDialog({
   address: string | null;
   timeframe: Timeframe;
   initialTab?: string;
+  alertEvidenceHash?: string | null;
   tokenOrder?: string[];
   onOpenChange: (open: boolean) => void;
   onNavigate?: (address: string) => void;
@@ -311,6 +317,8 @@ export function TokenInsightsDialog({
 
   const token = data?.token;
   const title = token?.name ?? token?.symbol ?? "Token insights";
+  const pendingDeepTab =
+    data === null && !["overview", "strategy", "prediction"].includes(tab);
   const tabs = [
     { value: "overview", label: "Overview" },
     { value: "strategy", label: "Strategy" },
@@ -461,10 +469,19 @@ export function TokenInsightsDialog({
             >
               {data ? (
                 <OverviewTab data={data} />
-              ) : loading ? (
+              ) : error ? null : (
                 <LoadingBody />
-              ) : null}
+              )}
             </TabsContent>
+
+            {pendingDeepTab ? (
+              <TabsContent
+                value={tab}
+                className="mt-3 min-h-0 flex-1 overflow-y-auto px-6 pb-3"
+              >
+                {error ? null : <LoadingBody />}
+              </TabsContent>
+            ) : null}
 
             <TabsContent
               value="strategy"
@@ -526,7 +543,10 @@ export function TokenInsightsDialog({
                     value="safety"
                     className="mt-3 min-h-0 flex-1 overflow-y-auto px-6 pb-3"
                   >
-                    <SafetyTab data={data} />
+                    <SafetyTab
+                      data={data}
+                      alertEvidenceHash={alertEvidenceHash}
+                    />
                   </TabsContent>
                 ) : null}
 

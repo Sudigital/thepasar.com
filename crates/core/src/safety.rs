@@ -109,6 +109,15 @@ pub fn check(facts: TokenFacts) -> SafetyCheck {
     let mut reasons = Vec::new();
     let mut passed = Vec::new();
 
+    if facts
+        .is_honeypot
+        .as_deref()
+        .map(str::trim)
+        .is_some_and(|value| value.eq_ignore_ascii_case("yes"))
+    {
+        verdict = escalate(verdict, SafetyVerdict::Avoid);
+        reasons.push("The honeypot flag is set.".to_owned());
+    }
     if facts.security_checked && facts.mint_authority.is_none() {
         passed.push("Mint authority is renounced.".to_owned());
     } else if facts.mint_authority.is_some() {
@@ -200,19 +209,28 @@ pub fn check(facts: TokenFacts) -> SafetyCheck {
                 reasons.push("Liquidity is thin.".to_owned());
             }
         }
-        if let Some(age) = facts.pool_age_days {
-            if age < MIN_POOL_AGE_DAYS {
+        match facts.pool_age_days {
+            Some(age) if age < MIN_POOL_AGE_DAYS => {
                 verdict = escalate(verdict, SafetyVerdict::Caution);
                 reasons.push("The oldest pool is less than a day old.".to_owned());
-            } else {
-                passed.push("Oldest pool is at least a day old.".to_owned());
+            }
+            Some(_) => passed.push("Oldest pool is at least a day old.".to_owned()),
+            None => {
+                verdict = escalate(verdict, SafetyVerdict::Caution);
+                reasons.push("The oldest pool age is unavailable.".to_owned());
             }
         }
-        if let (Some(buys), Some(sells)) = (facts.buys_24h, facts.sells_24h) {
-            let total = buys.saturating_add(sells);
-            if total > 0 && (sells as f64 / total as f64) > MAX_SELL_PRESSURE {
+        match (facts.buys_24h, facts.sells_24h) {
+            (Some(buys), Some(sells)) if buys.saturating_add(sells) > 0 => {
+                let total = buys.saturating_add(sells);
+                if (sells as f64 / total as f64) > MAX_SELL_PRESSURE {
+                    verdict = escalate(verdict, SafetyVerdict::Caution);
+                    reasons.push("Sells outnumber buys over 24h.".to_owned());
+                }
+            }
+            _ => {
                 verdict = escalate(verdict, SafetyVerdict::Caution);
-                reasons.push("Sells outnumber buys over 24h.".to_owned());
+                reasons.push("24h buy and sell counts are unavailable.".to_owned());
             }
         }
     }
@@ -882,6 +900,18 @@ mod tests {
     }
 
     #[test]
+    fn avoids_an_explicit_honeypot_flag() {
+        let mut facts = base_facts();
+        facts.is_honeypot = Some(" YES ".to_owned());
+        let result = check(facts);
+        assert_eq!(result.verdict, SafetyVerdict::Avoid);
+        assert!(result
+            .reasons
+            .iter()
+            .any(|reason| reason.to_lowercase().contains("honeypot")));
+    }
+
+    #[test]
     fn cautions_and_avoids_low_gt_score() {
         let mut low = base_facts();
         low.gt_score = Some(45.0);
@@ -933,6 +963,49 @@ mod tests {
             .reasons
             .iter()
             .any(|reason| reason.contains("Developer holding") && reason.contains("unavailable")));
+    }
+
+    #[test]
+    fn cautions_when_pool_age_is_unavailable() {
+        let mut facts = base_facts();
+        facts.pool_age_days = None;
+        let result = check(facts);
+        assert_eq!(result.verdict, SafetyVerdict::Caution);
+        assert!(result
+            .reasons
+            .iter()
+            .any(|reason| reason.contains("pool age") && reason.contains("unavailable")));
+        assert_eq!(margin(&result, "pool_age").band, MarginBand::Unknown);
+    }
+
+    #[test]
+    fn cautions_when_sell_pressure_is_unavailable() {
+        for facts in [
+            {
+                let mut facts = base_facts();
+                facts.buys_24h = None;
+                facts
+            },
+            {
+                let mut facts = base_facts();
+                facts.sells_24h = None;
+                facts
+            },
+            {
+                let mut facts = base_facts();
+                facts.buys_24h = Some(0);
+                facts.sells_24h = Some(0);
+                facts
+            },
+        ] {
+            let result = check(facts);
+            assert_eq!(result.verdict, SafetyVerdict::Caution);
+            assert!(result
+                .reasons
+                .iter()
+                .any(|reason| reason.contains("buy and sell") && reason.contains("unavailable")));
+            assert_eq!(margin(&result, "sell_pressure").band, MarginBand::Unknown);
+        }
     }
 
     #[test]

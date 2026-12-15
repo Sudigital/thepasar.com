@@ -138,8 +138,9 @@ verdict:
   concentration above 60% (excluding LP), GT score below 30, developer holding
   above 10%.
 - **Caution** for top-10 above 40%, GT score below 50, developer holding above
-  5%, pool older than 1 day missing, sell pressure above 60% of 24h trades,
-  liquidity below $250k, or missing facts.
+  5%, a pool less than a day old or with no age, sell pressure above 60% of
+  24h trades, liquidity below $250k, or any other required fact missing
+  (top-10, GT score, developer holding, pool age, or 24h buy/sell counts).
 - **Looks OK** only when the checks pass.
 
 Every fact is serialized canonically and SHA-256 hashed into the **evidence

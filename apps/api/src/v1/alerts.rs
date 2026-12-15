@@ -197,10 +197,14 @@ fn rule_line(condition: &RuleCondition, snapshot: &Value) -> String {
     )
 }
 
-fn cta_line(web_base_url: &str, address: &str) -> String {
+fn cta_line(web_base_url: &str, address: &str, check: Option<&SafetyCheck>) -> String {
     format!(
         "<a href=\"{}\">Open in Pasar Watch →</a>",
-        escape_html(&deep_link(web_base_url, address))
+        escape_html(&deep_link_with_evidence(
+            web_base_url,
+            address,
+            check.map(|check| check.evidence_hash.as_str()),
+        ))
     )
 }
 
@@ -241,7 +245,7 @@ pub fn watch_rule_alert_html(
             lines.push(evidence);
         }
     }
-    lines.push(cta_line(web_base_url, address));
+    lines.push(cta_line(web_base_url, address, check));
     lines.push(
         "Data by Coingecko API. Verdicts and scores are ThePasar's, not Coingecko's.".to_owned(),
     );
@@ -300,7 +304,7 @@ pub fn strategy_entry_alert_html(alert: &StrategyEntryAlert<'_>) -> String {
         escape_html(filter_note)
     ));
     push_enrichment(&mut lines, check);
-    lines.push(cta_line(web_base_url, address));
+    lines.push(cta_line(web_base_url, address, check));
     lines.push("Data by Coingecko API.".to_owned());
     lines.join("\n")
 }
@@ -324,7 +328,7 @@ pub fn strategy_exit_alert_html(
         .unwrap_or_default();
     lines.push(format!("Reason: {}{return_text}", escape_html(reason)));
     push_enrichment(&mut lines, check);
-    lines.push(cta_line(web_base_url, address));
+    lines.push(cta_line(web_base_url, address, check));
     lines.push("Data by Coingecko API.".to_owned());
     lines.join("\n")
 }
@@ -336,9 +340,18 @@ pub fn link_confirmation_html(web_base_url: &str) -> String {
     )
 }
 
-pub fn deep_link(web_base_url: &str, address: &str) -> String {
+pub fn deep_link_with_evidence(
+    web_base_url: &str,
+    address: &str,
+    evidence_hash: Option<&str>,
+) -> String {
     let base = web_base_url.trim_end_matches('/');
-    format!("{base}/?token={}&view=safety", encode_component(address))
+    let mut link = format!("{base}/?token={}&view=safety", encode_component(address));
+    if let Some(hash) = evidence_hash.filter(|hash| !hash.is_empty()) {
+        link.push_str("&evidence=");
+        link.push_str(&encode_component(hash));
+    }
+    link
 }
 
 pub fn message_body(chat_id: &str, text: &str) -> Value {
@@ -449,9 +462,10 @@ mod tests {
         );
         assert!(html.contains("Price $0.00000175 · 24h -5.4% · Liquidity $621K · Top 10 40.3%"));
         assert!(html.contains("Evidence "));
-        assert!(html.contains(
-            "href=\"https://watch.thepasar.com/?token=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263&amp;view=safety\""
-        ));
+        assert!(html.contains(&format!(
+            "href=\"https://watch.thepasar.com/?token=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263&amp;view=safety&amp;evidence={}\"",
+            checked.evidence_hash
+        )));
         assert!(html.contains("Open in Pasar Watch →"));
         assert!(html.contains(
             "Data by Coingecko API. Verdicts and scores are ThePasar's, not Coingecko's."
@@ -478,12 +492,30 @@ mod tests {
 
     #[test]
     fn deep_link_url_encodes_and_escapes_mint() {
-        let link = deep_link(BASE, "mint&x=<y> middle");
+        let link = deep_link_with_evidence(BASE, "mint&x=<y> middle", None);
         assert!(link.ends_with("?token=mint%26x%3D%3Cy%3E%20middle&view=safety"));
         let html = watch_rule_alert_html(BASE, "mint&x=<y>", None, &json!({}), None, false);
         assert!(html.contains("mint&amp;x=&lt;y&gt;"));
         assert!(html.contains("&amp;view=safety"));
         assert!(!html.contains("mint&x=<y>"));
+    }
+
+    #[test]
+    fn deep_link_carries_the_alert_evidence_hash() {
+        let checked = bonk_check();
+        let hash = checked.evidence_hash.clone();
+        let link = deep_link_with_evidence(BASE, BONK, Some(&hash));
+        assert_eq!(
+            link,
+            format!("{BASE}/?token={BONK}&view=safety&evidence={hash}")
+        );
+        assert_eq!(
+            deep_link_with_evidence(BASE, BONK, Some("")),
+            deep_link_with_evidence(BASE, BONK, None)
+        );
+
+        let html = watch_rule_alert_html(BASE, BONK, None, &json!({}), Some(&checked), false);
+        assert!(html.contains(&format!("&amp;evidence={hash}")));
     }
 
     #[test]
