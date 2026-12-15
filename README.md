@@ -46,7 +46,7 @@ Built 1-15 Dec 2026 for the Long Tail hackathon.
 
 ## Demo video
 
-[Watch the current Pasar Watch demo](docs/pasar-watch-demo.mp4) · [demo scripts (web + mobile)](docs/demo-script.md) · [Radar insight](docs/explorer-deep-dive.md)
+[Watch the current Pasar Watch demo](https://dev.thepasar-web.pages.dev/pasar-watch-demo.mp4) · [demo scripts (web + mobile)](docs/demo-script.md) · [Radar insight](docs/explorer-deep-dive.md)
 
 The checked-in video is the 2:36 web cut recorded 2026-12-15 against
 `watch.thepasar.com`; the mobile cut is a separate entry with its own video.

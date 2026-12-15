@@ -31,7 +31,7 @@ on-chain seal in the Pasar Watch video.
 - [x] Radar + dossier feature, judge-facing write-up (`docs/explorer-deep-dive.md`), and the web demo script (`docs/demo-script.md` Part 1).
 - [x] Deployed the API worker and web app (`v0.1.0`), then re-tested live: `watch.thepasar.com` serves `assets/index-BGxVAI7G.js` with the Radar / More info / View token labels and the `Linked alert evidence` banner (Pages production deployment `62bb13f4.thepasar-web.pages.dev`; API worker version `3e67aec8-ca3a-461c-baf4-33b89e2a0cc3`). `/v1/health`, `/v1/demo/insights/<mint>?timeframe=1m` (10 thresholds, 8 margins) and `POST /v1/demo/history` return 200.
 - [x] Re-recorded the web cut per `docs/demo-script.md` Part 1: `docs/pasar-watch-demo.mp4` is now 2:36.2, 1440×900, 30 fps, 13.51 MB, −14.0 LUFS, male VO with small bottom captions, a logo closing card, the 64-hex `evidence=` deep link and **Linked alert evidence** banner, no Pasar Scan.
-- [ ] Upload the web cut publicly; replace the README video link.
+- [x] Web cut hosted at https://dev.thepasar-web.pages.dev/pasar-watch-demo.mp4 (video/mp4, 200); README links it.
 - [ ] Post the web X draft; add the URL to README.
 - [ ] Submit the web entry on Superteam Earn before the deadline; track **Trading & Financial Markets**.
 
@@ -50,7 +50,7 @@ the X post is live.
 
 - **Repository:** https://github.com/Sudigital/thepasar.com
 - **Live app:** https://watch.thepasar.com
-- **Demo video:** `<public web video URL>`
+- **Demo video:** https://dev.thepasar-web.pages.dev/pasar-watch-demo.mp4
 - **X post:** `<posted web tweet URL>`
 - **Track:** **Trading & Financial Markets**.
 - **Description:** ThePasar turns any Solana long-tail token into an evidence file you can read before you buy. Every Radar section carries the exact CoinGecko endpoint and fetch time behind it; ThePasar's safety core derives a verdict, the distance to the next verdict band, and one evidence hash, all exportable as proof JSON. Threshold rules run on the edge and fire in Telegram with a deep link back to the pinned evidence hash. Data by CoinGecko API; verdicts and scores are ThePasar's.
