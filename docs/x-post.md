@@ -5,9 +5,10 @@ phone, MWA, or an on-chain seal; the mobile post owns those claims and has its
 own video. Attach the demo video and 2–3 screenshots to both, tag
 `@coingecko_api` and `@superteam` in both.
 
-## Pasar Watch (web) — the Analytics entry
+## Pasar Watch (web) — the Trading & Financial Markets entry
 
-Video: `docs/pasar-watch-demo.mp4` (2:36) or its public upload.
+Video: `docs/pasar-watch-demo.mp4` (2:36), hosted at
+`https://dev.thepasar-web.pages.dev/pasar-watch-demo.mp4`.
 
 ### Main post (276 of 280)
 
