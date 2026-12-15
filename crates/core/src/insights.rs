@@ -20,7 +20,6 @@ pub struct TokenInsight {
     pub trades: Vec<InsightTrade>,
     pub rwa: Option<InsightRwa>,
     pub news: Vec<InsightNews>,
-    pub news_latest: Vec<InsightNews>,
     pub market_context: Option<InsightMarketContext>,
     pub errors: BTreeMap<String, String>,
     pub receipts: BTreeMap<String, InsightReceipt>,
@@ -352,11 +351,12 @@ pub fn parse_market(facts: &TokenFacts, coin: Option<&Value>) -> InsightMarket {
     };
 
     InsightMarket {
-        price_usd: usd("current_price").or(facts.price_usd),
-        change_24h: market_data
-            .and_then(|data| data.get("price_change_percentage_24h"))
-            .and_then(number_from_value)
-            .or(facts.change_24h),
+        price_usd: facts.price_usd.or_else(|| usd("current_price")),
+        change_24h: facts.change_24h.or_else(|| {
+            market_data
+                .and_then(|data| data.get("price_change_percentage_24h"))
+                .and_then(number_from_value)
+        }),
         market_cap: usd("market_cap"),
         fdv: usd("fully_diluted_valuation"),
         volume_24h: usd("total_volume").or(facts.volume_24h),
@@ -1043,9 +1043,9 @@ mod tests {
         assert_eq!(token.gt_score_details.get("holders"), Some(&87.5));
 
         let market = parse_market(&facts, Some(&coin));
-        assert_eq!(market.price_usd, Some(271.7));
+        assert_eq!(market.price_usd, Some(270.0));
         assert_eq!(market.market_cap, Some(199_000_000.0));
-        assert_eq!(market.change_24h, Some(-0.15));
+        assert_eq!(market.change_24h, Some(-0.4));
         assert_eq!(market.liquidity_usd, Some(204_000.0));
     }
 
@@ -1309,5 +1309,12 @@ mod tests {
             rwa_candidate_ids(&list, "unknown", "Alphabet xStock"),
             vec!["alphabet-class-a", "alphabet-class-c"]
         );
+    }
+
+    #[test]
+    fn token_insight_serializes_one_headlines_list() {
+        let value = serde_json::to_value(TokenInsight::default()).unwrap();
+        assert!(value.get("news").is_some());
+        assert!(value.get("news_latest").is_none());
     }
 }

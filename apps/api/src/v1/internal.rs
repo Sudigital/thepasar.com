@@ -3,6 +3,10 @@ use serde_json::{json, Value};
 use worker::wasm_bindgen::JsValue;
 use worker::{Env, Error, Fetch, Method, Request, RequestInit, Response, Result, RouteContext};
 
+use super::alerts::{
+    enrich_token, link_confirmation_html, message_body, watch_rule_alert_html, web_base_url,
+    RuleCondition,
+};
 use super::db::Db;
 use super::error::{ok, ApiError};
 use super::monitors::{constant_time_eq, internal_secret_ok};
@@ -34,11 +38,7 @@ fn rationale(address: &str, snapshot: &Value) -> String {
 
 pub(crate) async fn send_message(env: &Env, chat_id: &str, text: &str) -> Result<()> {
     let token = env.secret("TELEGRAM_BOT_TOKEN")?.to_string();
-    let body = json!({
-        "chat_id": chat_id,
-        "text": text,
-        "disable_web_page_preview": true,
-    });
+    let body = message_body(chat_id, text);
     let mut init = RequestInit::new();
     init.with_method(Method::Post);
     init.with_body(Some(JsValue::from_str(&serde_json::to_string(&body)?)));
@@ -71,7 +71,7 @@ pub async fn signal(mut req: Request, ctx: RouteContext<()>) -> Result<Response>
     let db = Db::from_env(&ctx.env)?;
     let rows = db
         .query(
-            "SELECT id, user_id, telegram_enabled FROM watch_rules \
+            "SELECT id, user_id, telegram_enabled, conditions FROM watch_rules \
              WHERE monitor_id = $1 LIMIT 1",
             vec![json!(body.monitor_id)],
         )
@@ -84,6 +84,10 @@ pub async fn signal(mut req: Request, ctx: RouteContext<()>) -> Result<Response>
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_owned();
+    let conditions = rule
+        .get("conditions")
+        .cloned()
+        .and_then(|value| serde_json::from_value::<RuleCondition>(value).ok());
     let rationale = rationale(&body.asset, &body.snapshot);
 
     db.query(
@@ -117,12 +121,16 @@ pub async fn signal(mut req: Request, ctx: RouteContext<()>) -> Result<Response>
             .and_then(|row| row.get("chat_id"))
             .and_then(Value::as_str)
         {
-            let _ = send_message(
-                &ctx.env,
-                chat_id,
-                &format!("Pasar Watch: {}\n{}", body.asset, rationale),
-            )
-            .await;
+            let check = enrich_token(&ctx.env, &body.asset).await;
+            let text = watch_rule_alert_html(
+                &web_base_url(&ctx.env),
+                &body.asset,
+                conditions.as_ref(),
+                &body.snapshot,
+                check.as_ref(),
+                false,
+            );
+            let _ = send_message(&ctx.env, chat_id, &text).await;
         }
     }
 
@@ -194,12 +202,8 @@ pub async fn telegram(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
         )
         .await?;
     if !rows.is_empty() {
-        let _ = send_message(
-            &ctx.env,
-            &chat_id.to_string(),
-            "Pasar Watch is linked. Signals will arrive here.",
-        )
-        .await;
+        let text = link_confirmation_html(&web_base_url(&ctx.env));
+        let _ = send_message(&ctx.env, &chat_id.to_string(), &text).await;
     }
     ok(&json!({ "ok": true }))
 }

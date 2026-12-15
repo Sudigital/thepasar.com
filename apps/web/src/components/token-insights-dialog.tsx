@@ -36,7 +36,7 @@ import { prepareSeries } from "@/lib/chart";
 import { errorMessage } from "@/lib/errors";
 import { shortAddress } from "@/lib/format";
 import { runForecast, type ForecastModelId } from "@/lib/prediction";
-import type { SignalMode } from "@/lib/token-signal";
+import type { SignalMode, SignalResolver } from "@/lib/token-signal";
 import { TIMEFRAME_CONFIG, type Timeframe } from "@/lib/timeframes";
 import type { SavedJsonStrategy } from "@/lib/saved-strategies";
 import type {
@@ -48,7 +48,11 @@ import type {
 
 function LoadingBody() {
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      role="status"
+      aria-label="Loading token insights"
+      className="flex flex-col gap-4"
+    >
       <Skeleton className="h-36 w-full" />
       <Skeleton className="h-10 w-80" />
       <Skeleton className="h-56 w-full" />
@@ -79,6 +83,8 @@ export function TokenInsightsDialog({
   open,
   address,
   timeframe,
+  initialTab = "overview",
+  alertEvidenceHash = null,
   tokenOrder = [],
   onOpenChange,
   onNavigate,
@@ -101,10 +107,13 @@ export function TokenInsightsDialog({
   onDeletePrediction,
   signalMode = "conservative",
   onSignalModeChange = () => {},
+  resolveSignal,
 }: {
   open: boolean;
   address: string | null;
   timeframe: Timeframe;
+  initialTab?: string;
+  alertEvidenceHash?: string | null;
   tokenOrder?: string[];
   onOpenChange: (open: boolean) => void;
   onNavigate?: (address: string) => void;
@@ -131,12 +140,13 @@ export function TokenInsightsDialog({
   onDeletePrediction?: (id: string) => void;
   signalMode?: SignalMode;
   onSignalModeChange?: (mode: SignalMode) => void;
+  resolveSignal?: SignalResolver;
 }) {
   const [data, setData] = useState<TokenInsight | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requestId, setRequestId] = useState(0);
-  const [showLatestNews, setShowLatestNews] = useState(false);
+  const [tab, setTab] = useState(initialTab);
   const forceRefresh = useRef(false);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
@@ -191,6 +201,7 @@ export function TokenInsightsDialog({
       forecastModel: forecast ? forecastModel : null,
       forecastHorizon,
       signalMode,
+      resolveSignal,
     }).signal;
   }, [
     address,
@@ -205,14 +216,19 @@ export function TokenInsightsDialog({
     forecastHorizon,
     timeframe,
     signalMode,
+    resolveSignal,
   ]);
 
   useEffect(() => {
     setData(null);
     setError(null);
-    setShowLatestNews(false);
     forceRefresh.current = false;
   }, [address, timeframe]);
+
+  const hasData = data !== null;
+  useEffect(() => {
+    setTab(initialTab);
+  }, [address, initialTab, open, hasData]);
 
   useEffect(() => {
     if (!open || !address) {
@@ -301,6 +317,8 @@ export function TokenInsightsDialog({
 
   const token = data?.token;
   const title = token?.name ?? token?.symbol ?? "Token insights";
+  const pendingDeepTab =
+    data === null && !["overview", "strategy", "prediction"].includes(tab);
   const tabs = [
     { value: "overview", label: "Overview" },
     { value: "strategy", label: "Strategy" },
@@ -423,8 +441,15 @@ export function TokenInsightsDialog({
             </div>
           ) : null}
 
+          {error && !data ? (
+            <div className="px-6 pt-4">
+              <RetryAlert message={error} onRetry={refresh} />
+            </div>
+          ) : null}
+
           <Tabs
-            defaultValue="overview"
+            value={tab}
+            onValueChange={setTab}
             className="mt-4 flex min-h-0 flex-1 flex-col"
           >
             <TabsList
@@ -443,17 +468,20 @@ export function TokenInsightsDialog({
               className="mt-1 min-h-0 flex-1 overflow-y-auto px-6 pb-3"
             >
               {data ? (
-                <OverviewTab
-                  data={data}
-                  showLatestNews={showLatestNews}
-                  onShowLatestNews={() => setShowLatestNews(true)}
-                />
-              ) : loading ? (
+                <OverviewTab data={data} />
+              ) : error ? null : (
                 <LoadingBody />
-              ) : error ? (
-                <RetryAlert message={error} onRetry={refresh} />
-              ) : null}
+              )}
             </TabsContent>
+
+            {pendingDeepTab ? (
+              <TabsContent
+                value={tab}
+                className="mt-3 min-h-0 flex-1 overflow-y-auto px-6 pb-3"
+              >
+                {error ? null : <LoadingBody />}
+              </TabsContent>
+            ) : null}
 
             <TabsContent
               value="strategy"
@@ -465,12 +493,12 @@ export function TokenInsightsDialog({
                 strategies={strategies}
                 prices={prices}
                 pending={pending}
-                onAdd={() => onAddStrategy?.()}
-                onEdit={(rule) => onEditRule?.(rule)}
-                onStop={(id) => onDeleteRule?.(id)}
-                onDeleteStrategy={(id) => onDeleteStrategy?.(id)}
+                onAdd={onAddStrategy}
+                onEdit={onEditRule}
+                onStop={onDeleteRule}
+                onDeleteStrategy={onDeleteStrategy}
                 signal={signal}
-                onAddPrediction={() => onAddPrediction?.()}
+                onAddPrediction={onAddPrediction}
                 signalMode={signalMode}
                 onSignalModeChange={onSignalModeChange}
               />
@@ -499,10 +527,10 @@ export function TokenInsightsDialog({
                 forecastModel={forecastModel}
                 forecastHorizon={forecastHorizon}
                 pending={pending}
-                onAdd={() => onAddPrediction?.()}
-                onDelete={(id) => onDeletePrediction?.(id)}
+                onAdd={onAddPrediction}
+                onDelete={onDeletePrediction}
                 signal={signal}
-                onAddRule={() => onAddStrategy?.()}
+                onAddRule={onAddStrategy}
                 signalMode={signalMode}
                 onSignalModeChange={onSignalModeChange}
               />
@@ -515,7 +543,10 @@ export function TokenInsightsDialog({
                     value="safety"
                     className="mt-3 min-h-0 flex-1 overflow-y-auto px-6 pb-3"
                   >
-                    <SafetyTab data={data} />
+                    <SafetyTab
+                      data={data}
+                      alertEvidenceHash={alertEvidenceHash}
+                    />
                   </TabsContent>
                 ) : null}
 

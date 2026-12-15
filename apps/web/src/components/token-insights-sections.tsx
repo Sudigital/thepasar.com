@@ -1,18 +1,12 @@
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 
+import { SafetyMarginCard } from "@/components/safety-margin";
 import { ScanCard } from "@/components/scan-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty";
 import { Separator } from "@/components/ui/separator";
 import {
   Table,
@@ -103,13 +97,29 @@ export function Receipt({
   );
 }
 
+export function friendlySectionError(message: string): string {
+  const upstream = message.match(/CoinGecko returned HTTP (\d+)(.*)/i);
+  if (!upstream) {
+    return message;
+  }
+  const status = upstream[1];
+  const detail = upstream[2] ?? "";
+  if (status === "404" || /not found/i.test(detail)) {
+    return "CoinGecko has no data for this section for this token.";
+  }
+  if (status === "429") {
+    return "CoinGecko rate limit reached. Try again shortly.";
+  }
+  return `CoinGecko data is temporarily unavailable (HTTP ${status}).`;
+}
+
 export function SectionError({ message }: { message?: string }) {
   if (!message) {
     return null;
   }
   return (
     <Alert variant="destructive">
-      <AlertDescription>{message}</AlertDescription>
+      <AlertDescription>{friendlySectionError(message)}</AlertDescription>
     </Alert>
   );
 }
@@ -228,35 +238,8 @@ export function Summary({ data }: { data: TokenInsight }) {
   );
 }
 
-function NewsList({
-  news,
-  latest,
-  showLatest,
-  onShowLatest,
-}: {
-  news: TokenInsightNews[];
-  latest: TokenInsightNews[];
-  showLatest: boolean;
-  onShowLatest: () => void;
-}) {
-  const items = showLatest ? latest : news;
-  if (items.length === 0 && latest.length > 0) {
-    return (
-      <Empty className="border">
-        <EmptyHeader>
-          <EmptyTitle>No headlines in this window</EmptyTitle>
-          <EmptyDescription>
-            The timeframe has no matching news. Show the latest headlines
-            instead.
-          </EmptyDescription>
-        </EmptyHeader>
-        <Button type="button" variant="outline" size="sm" onClick={onShowLatest}>
-          Show latest
-        </Button>
-      </Empty>
-    );
-  }
-  if (items.length === 0) {
+function NewsList({ news }: { news: TokenInsightNews[] }) {
+  if (news.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
         No CoinGecko news for this token.
@@ -265,7 +248,7 @@ function NewsList({
   }
   return (
     <div className="flex flex-col gap-3">
-      {items.map((item) => (
+      {news.map((item) => (
         <a
           key={`${item.url}-${item.posted_at}`}
           href={safeUrl(item.url)}
@@ -297,15 +280,7 @@ function NewsList({
   );
 }
 
-export function OverviewTab({
-  data,
-  showLatestNews,
-  onShowLatestNews,
-}: {
-  data: TokenInsight;
-  showLatestNews: boolean;
-  onShowLatestNews: () => void;
-}) {
+export function OverviewTab({ data }: { data: TokenInsight }) {
   const token = data.token;
   const market = data.market;
   const links: { label: string; href: string }[] = [];
@@ -415,12 +390,7 @@ export function OverviewTab({
 
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-medium">Headlines</h3>
-        <NewsList
-          news={data.news}
-          latest={data.news_latest}
-          showLatest={showLatestNews}
-          onShowLatest={onShowLatestNews}
-        />
+        <NewsList news={data.news} />
         <SectionError message={data.errors.news} />
         <Receipt receipt={data.receipts.news} />
       </div>
@@ -429,7 +399,13 @@ export function OverviewTab({
   );
 }
 
- export function SafetyTab({ data }: { data: TokenInsight }) {
+ export function SafetyTab({
+  data,
+  alertEvidenceHash = null,
+}: {
+  data: TokenInsight;
+  alertEvidenceHash?: string | null;
+}) {
    const holders = data.holders;
    const distribution = holders?.distribution;
    const scoreOrder = ["pool", "transaction", "creation", "info", "holders"];
@@ -441,7 +417,33 @@ export function OverviewTab({
 
   return (
     <div className="flex flex-col gap-4">
-      {data.safety ? <ScanCard result={data.safety} /> : null}
+      {alertEvidenceHash ? (
+        <Alert>
+          <AlertDescription className="flex flex-col gap-2">
+            <p className="font-medium">Linked alert evidence</p>
+            <p className="font-mono text-xs break-all">{alertEvidenceHash}</p>
+            <p className="text-xs text-muted-foreground">
+              This hash came with the alert link. The live scan below may
+              refresh its evidence.
+            </p>
+            {data.safety &&
+            data.safety.evidence_hash !== alertEvidenceHash ? (
+              <p className="text-xs text-muted-foreground">
+                Live scan evidence:{" "}
+                <span className="font-mono break-all">
+                  {data.safety.evidence_hash}
+                </span>
+              </p>
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {data.safety ? (
+        <>
+          <ScanCard result={data.safety} receipts={data.receipts} />
+          <SafetyMarginCard margins={data.safety.margins} />
+        </>
+      ) : null}
       <SectionError message={data.errors.holders} />
 
       {subScores.length > 0 ? (

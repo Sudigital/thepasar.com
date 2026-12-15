@@ -11,7 +11,7 @@ describe("AddressForm", () => {
     const onAdd = vi.fn().mockResolvedValue(undefined);
     render(<AddressForm onAdd={onAdd} pending={false} />);
 
-    fireEvent.change(screen.getByLabelText("Token mints"), {
+    fireEvent.change(screen.getByLabelText("Solana mint addresses"), {
       target: { value: `${BONK}\n${WIF}` },
     });
     fireEvent.click(screen.getByRole("button", { name: /add to watchlist/i }));
@@ -23,7 +23,7 @@ describe("AddressForm", () => {
     const onAdd = vi.fn();
     render(<AddressForm onAdd={onAdd} pending={false} />);
 
-    fireEvent.change(screen.getByLabelText("Token mints"), {
+    fireEvent.change(screen.getByLabelText("Solana mint addresses"), {
       target: { value: "not-a-mint" },
     });
     fireEvent.click(screen.getByRole("button", { name: /add to watchlist/i }));

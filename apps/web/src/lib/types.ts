@@ -12,6 +12,7 @@ export interface TokenEvidence {
   volume_24h?: number | null;
   gt_score?: number | null;
   is_honeypot?: string | null;
+  developer_holding_pct?: number | null;
   mint_authority?: string | null;
   freeze_authority?: string | null;
   security_checked: boolean;
@@ -22,13 +23,50 @@ export interface TokenEvidence {
   observed_at: number;
 }
 
+export type MarginBand = "ok" | "caution" | "avoid" | "unknown";
+
+export interface SafetyThresholds {
+  liquidity_avoid_usd: number;
+  liquidity_caution_usd: number;
+  top10_caution_pct: number;
+  top10_avoid_pct: number;
+  gt_score_avoid: number;
+  gt_score_caution: number;
+  developer_holding_caution_pct: number;
+  developer_holding_avoid_pct: number;
+  pool_age_caution_days: number;
+  sell_pressure_caution_pct: number;
+}
+
+export interface MarginBoundary {
+  threshold: number;
+  next_verdict: SafetyVerdict;
+  distance: number;
+  summary: string;
+}
+
+export interface SafetyMargin {
+  metric: string;
+  label: string;
+  value: number | null;
+  unit: string;
+  band: MarginBand;
+  improving: MarginBoundary | null;
+  worsening: MarginBoundary | null;
+  summary: string;
+  required_action?: string | null;
+}
+
 export interface ScanResult {
   verdict: SafetyVerdict;
   reasons: string[];
+  passed?: string[];
   evidence: TokenEvidence;
   evidence_hash: string;
   computed_by: string;
   data_by: string;
+  thresholds?: SafetyThresholds;
+  margins?: SafetyMargin[];
 }
 
 export type RuleMetric = "price" | "change_24h" | "liquidity_usd" | "top10_holder_pct";
@@ -183,6 +221,8 @@ export interface HistorySeries {
   name?: string | null;
   symbol?: string | null;
   image?: string | null;
+  price_usd?: number | null;
+  change_24h?: number | null;
 }
 
 export interface HistoryErrorEntry {
@@ -426,7 +466,6 @@ export interface TokenInsight {
   trades: TokenInsightTrade[];
   rwa: TokenInsightRwa | null;
   news: TokenInsightNews[];
-  news_latest: TokenInsightNews[];
   market_context: TokenInsightMarketContext | null;
   errors: Record<string, string>;
   receipts: Record<string, InsightReceipt>;
@@ -455,6 +494,42 @@ export interface ChartBriefMessage {
   title: string;
   body: string;
   actions: ChartBriefAction[];
+}
+
+export interface ExplorerToken {
+  address: string;
+  name: string | null;
+  symbol: string | null;
+  image: string | null;
+  coingecko_coin_id: string | null;
+  price_usd: number | null;
+  change_24h: number | null;
+  liquidity_usd: number | null;
+  volume_24h: number | null;
+  buys_24h: number | null;
+  sells_24h: number | null;
+}
+
+export interface ExplorerPool {
+  address: string;
+  name: string | null;
+  dex: string | null;
+  base_address: string | null;
+  base_symbol: string | null;
+  quote_symbol: string | null;
+  reserve_usd: number | null;
+  volume_24h: number | null;
+  change_24h: number | null;
+  buys_24h: number | null;
+  sells_24h: number | null;
+  pool_created_at: number | null;
+}
+
+export interface ExplorerFeed {
+  tokens: ExplorerToken[];
+  pools: ExplorerPool[];
+  receipt: InsightReceipt;
+  fetched_at: number;
 }
 
 export interface ChartBrief {

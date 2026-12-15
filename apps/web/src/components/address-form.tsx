@@ -11,9 +11,11 @@ import { parseMints } from "@/lib/mints";
 export function AddressForm({
   onAdd,
   pending,
+  readOnly = false,
 }: {
   onAdd: (addresses: string[]) => void | Promise<void>;
   pending: boolean;
+  readOnly?: boolean;
 }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export function AddressForm({
   return (
     <form onSubmit={submit} className="mt-4 grid gap-3">
       <div className="grid gap-2">
-        <Label htmlFor="watch-addresses">Token mints</Label>
+        <Label htmlFor="watch-addresses">Solana mint addresses</Label>
         <Textarea
           id="watch-addresses"
           value={value}
@@ -54,17 +56,19 @@ export function AddressForm({
           autoComplete="off"
           placeholder={"One mint per line\nDezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"}
           className="resize-y font-mono"
+          disabled={readOnly}
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        Add one or several mints, separated by new lines or commas.
+        Paste any Solana mint — one or several, separated by new lines or
+        commas.
       </p>
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending || readOnly}>
         {pending ? (
           <>
             <Spinner data-icon="inline-start" />

@@ -37,11 +37,13 @@ export function WorkspaceSwitcher({
   onAddToken,
   onAddStrategy,
   onAddPrediction,
+  readOnly = false,
 }: {
   onOverview: () => void;
   onAddToken: () => void;
   onAddStrategy: () => void;
   onAddPrediction: () => void;
+  readOnly?: boolean;
 }) {
   const { isMobile, setOpenMobile } = useSidebar();
   const actions = { onAddToken, onAddStrategy, onAddPrediction };
@@ -98,6 +100,7 @@ export function WorkspaceSwitcher({
               <DropdownMenuItem
                 key={label}
                 className="gap-2 p-2"
+                disabled={readOnly}
                 onSelect={() => choose(actions[prop])}
               >
                 <div className="flex size-6 items-center justify-center rounded-md border bg-background">

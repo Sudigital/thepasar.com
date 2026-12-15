@@ -61,6 +61,26 @@ impl MarketSnapshot {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TokenQuote {
+    pub price_usd: Option<f64>,
+    pub change_24h: Option<f64>,
+}
+
+pub fn parse_token_quote(address: &str, price: &Value) -> TokenQuote {
+    let attributes = price.pointer("/data/attributes");
+    TokenQuote {
+        price_usd: attributes
+            .and_then(|attributes| attributes.get("token_prices"))
+            .and_then(|prices| prices.get(address))
+            .and_then(number_from_value),
+        change_24h: attributes
+            .and_then(|attributes| attributes.get("h24_price_change_percentage"))
+            .and_then(|changes| changes.get(address))
+            .and_then(number_from_value),
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct TokenFacts {
     pub address: String,
     pub name: Option<String>,
@@ -73,6 +93,7 @@ pub struct TokenFacts {
     pub volume_24h: Option<f64>,
     pub gt_score: Option<f64>,
     pub is_honeypot: Option<String>,
+    pub developer_holding_pct: Option<f64>,
     pub mint_authority: Option<String>,
     pub freeze_authority: Option<String>,
     pub security_checked: bool,
@@ -257,6 +278,7 @@ pub fn parse_token_facts(
     info: &Value,
     pools: &Value,
     price: &Value,
+    top_holders: Option<&Value>,
     now_unix: u64,
 ) -> Result<TokenFacts, SnapshotError> {
     let address = normalize_token_address(address)?;
@@ -283,6 +305,9 @@ pub fn parse_token_facts(
         .get("is_honeypot")
         .and_then(Value::as_str)
         .map(str::to_owned);
+    let developer_holding_pct = attributes
+        .get("developer_holding_percentage")
+        .and_then(number_from_value);
     let mint_authority = authority(attributes.get("mint_authority"));
     let freeze_authority = authority(attributes.get("freeze_authority"));
     let security_checked =
@@ -291,11 +316,7 @@ pub fn parse_token_facts(
         .get("holders")
         .and_then(|holders| holders.get("count"))
         .and_then(Value::as_u64);
-    let top10_holder_pct = attributes
-        .get("holders")
-        .and_then(|holders| holders.get("distribution_percentage"))
-        .and_then(|distribution| distribution.get("top_10"))
-        .and_then(number_from_value);
+    let top10_holder_pct = top10_excluding_lp(top_holders);
 
     let pool_items = pools.get("data").and_then(Value::as_array);
     let mut has_pools = false;
@@ -349,15 +370,9 @@ pub fn parse_token_facts(
         }
     }
 
-    let price_attributes = price.pointer("/data/attributes");
-    let price_usd = price_attributes
-        .and_then(|attributes| attributes.get("token_prices"))
-        .and_then(|prices| prices.get(&address))
-        .and_then(number_from_value);
-    let change_24h = price_attributes
-        .and_then(|attributes| attributes.get("h24_price_change_percentage"))
-        .and_then(|changes| changes.get(&address))
-        .and_then(number_from_value);
+    let quote = parse_token_quote(&address, price);
+    let price_usd = quote.price_usd;
+    let change_24h = quote.change_24h;
 
     Ok(TokenFacts {
         address,
@@ -376,6 +391,7 @@ pub fn parse_token_facts(
         volume_24h: if has_pools { Some(volume) } else { None },
         gt_score,
         is_honeypot,
+        developer_holding_pct,
         mint_authority,
         freeze_authority,
         security_checked,
@@ -391,6 +407,38 @@ pub(crate) fn number_from_value(value: &Value) -> Option<f64> {
     value
         .as_f64()
         .or_else(|| value.as_str().and_then(|text| text.trim().parse().ok()))
+}
+
+fn top10_excluding_lp(top_holders: Option<&Value>) -> Option<f64> {
+    let entries = top_holders?
+        .pointer("/data/attributes/holders")?
+        .as_array()?;
+
+    let mut total = 0.0;
+    let mut counted = 0usize;
+    for entry in entries {
+        if counted == 10 {
+            break;
+        }
+        let label = entry.get("label").and_then(Value::as_str);
+        if is_lp_label(label) {
+            continue;
+        }
+        let Some(percentage) = entry.get("percentage").and_then(number_from_value) else {
+            continue;
+        };
+        total += percentage;
+        counted += 1;
+    }
+
+    (counted > 0).then_some(total)
+}
+
+fn is_lp_label(label: Option<&str>) -> bool {
+    label.is_some_and(|label| {
+        let normalized = label.trim().to_ascii_uppercase();
+        normalized == "LP" || normalized.starts_with("LP ") || normalized.contains("LIQUIDITY POOL")
+    })
 }
 
 fn authority(value: Option<&Value>) -> Option<String> {
@@ -496,6 +544,7 @@ mod tests {
             "address": BONK, "name": "Bonk", "symbol": "Bonk",
             "image_url": "https://example.test/bonk.jpg", "gt_score": 59.32028571428572,
             "mint_authority": "no", "freeze_authority": "no", "is_honeypot": "unknown",
+            "developer_holding_percentage": "2.5",
             "holders": { "count": 1_015_290, "distribution_percentage": { "top_10": "40.3643" } }
         } } })
     }
@@ -515,12 +564,22 @@ mod tests {
         } } })
     }
 
+    fn top_holders_fixture() -> Value {
+        json!({ "data": { "attributes": { "holders": [
+            { "rank": 1, "address": "h1", "label": null, "percentage": "18.0" },
+            { "rank": 2, "address": "h2", "label": "LP", "percentage": "10.0" },
+            { "rank": 3, "address": "h3", "label": "Wallet 3", "percentage": "7.5" },
+            { "rank": 4, "address": "h4", "label": null, "percentage": "4.5" }
+        ] } } })
+    }
+
     fn parsed_facts() -> TokenFacts {
         parse_token_facts(
             BONK,
             &info_fixture(),
             &pools_fixture(),
             &price_fixture(),
+            Some(&top_holders_fixture()),
             1_777_766_404,
         )
         .unwrap()
@@ -534,10 +593,36 @@ mod tests {
         assert_eq!(facts.price_usd, Some(0.000001899165445));
         assert_eq!(facts.liquidity_usd, Some(183021.555));
         assert_eq!(facts.pool_age_days, Some(2.0));
-        assert_eq!(facts.top10_holder_pct, Some(40.3643));
+        assert_eq!(facts.top10_holder_pct, Some(30.0));
+        assert_eq!(facts.developer_holding_pct, Some(2.5));
         assert!(facts.security_checked);
         assert_eq!(facts.buys_24h, Some(2062));
         assert_eq!(facts.sells_24h, Some(2564));
+    }
+
+    #[test]
+    fn omits_top10_concentration_when_lp_excluded_holders_are_unavailable() {
+        let missing = parse_token_facts(
+            BONK,
+            &info_fixture(),
+            &pools_fixture(),
+            &price_fixture(),
+            None,
+            1_777_766_404,
+        )
+        .unwrap();
+        let empty = parse_token_facts(
+            BONK,
+            &info_fixture(),
+            &pools_fixture(),
+            &price_fixture(),
+            Some(&json!({ "data": { "attributes": { "holders": [] } } })),
+            1_777_766_404,
+        )
+        .unwrap();
+
+        assert_eq!(missing.top10_holder_pct, None);
+        assert_eq!(empty.top10_holder_pct, None);
     }
 
     #[test]

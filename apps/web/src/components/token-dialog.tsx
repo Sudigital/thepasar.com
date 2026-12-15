@@ -34,6 +34,7 @@ export function TokenDialog({
   onPaste,
   onRemove,
   loadRecommendations,
+  readOnly = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -43,6 +44,7 @@ export function TokenDialog({
   onPaste: (mints: string[]) => void | Promise<void>;
   onRemove: (id: string) => void | Promise<void>;
   loadRecommendations: () => Promise<Recommendations>;
+  readOnly?: boolean;
 }) {
   const [data, setData] = useState<Recommendations | null>(null);
   const [loading, setLoading] = useState(false);
@@ -96,15 +98,15 @@ export function TokenDialog({
         <DialogHeader>
           <DialogTitle>Add token</DialogTitle>
           <DialogDescription>
-            AI-ranked from CoinGecko&apos;s Solana top. Or paste
-            mints.
+            Pick from AI-ranked Solana top tokens, or paste any Solana mint to
+            add it to your chart.
           </DialogDescription>
         </DialogHeader>
 
         <Tabs defaultValue="recommended" className="mt-2">
           <TabsList className="w-full">
             <TabsTrigger value="recommended">Recommended</TabsTrigger>
-            <TabsTrigger value="paste">Add multi line token</TabsTrigger>
+            <TabsTrigger value="paste">Custom mint</TabsTrigger>
           </TabsList>
 
           <TabsContent value="recommended" className="mt-3">
@@ -206,7 +208,7 @@ export function TokenDialog({
                           type="button"
                           size="sm"
                           variant={watch ? "outline" : "default"}
-                          disabled={pending || (!watch && atLimit)}
+                          disabled={pending || (!watch && atLimit) || readOnly}
                           onClick={() =>
                             watch ? void onRemove(watch.id) : void onAdd(item.address)
                           }
@@ -226,7 +228,7 @@ export function TokenDialog({
           </TabsContent>
 
           <TabsContent value="paste" className="mt-3">
-            <AddressForm onAdd={onPaste} pending={pending} />
+            <AddressForm onAdd={onPaste} pending={pending} readOnly={readOnly} />
           </TabsContent>
         </Tabs>
       </DialogContent>

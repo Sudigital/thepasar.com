@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 
@@ -132,11 +133,40 @@ fn window_spec(raw: Option<&str>) -> Option<WindowSpec> {
     }
 }
 
+fn parse_insight_options<'a>(
+    demo: bool,
+    pairs: impl IntoIterator<Item = (Cow<'a, str>, Cow<'a, str>)>,
+) -> (Option<String>, bool) {
+    let mut raw_timeframe = None;
+    let mut refresh = false;
+    for (key, value) in pairs {
+        match key.as_ref() {
+            "timeframe" => raw_timeframe = Some(value.into_owned()),
+            "refresh" => refresh = !demo && matches!(value.as_ref(), "1" | "true"),
+            _ => {}
+        }
+    }
+    (raw_timeframe, refresh)
+}
+
+fn headlines(body: &Value) -> Vec<thepasar_core::InsightNews> {
+    parse_news(body).into_iter().take(MAX_NEWS).collect()
+}
+
 fn receipt(endpoint: impl Into<String>, fetched_at: u64) -> InsightReceipt {
     InsightReceipt {
         endpoint: endpoint.into(),
         fetched_at,
     }
+}
+
+fn safety_receipt_endpoint(address: &str) -> String {
+    format!(
+        "/onchain/networks/solana/tokens/{address}/info + \
+         /onchain/networks/solana/tokens/{address}/pools?page=1&include=dex + \
+         /onchain/simple/networks/solana/token_price/{address}?include_24hr_price_change=true + \
+         /onchain/networks/solana/tokens/{address}/top_holders?holders=20"
+    )
 }
 
 /// Fetch one token's recipe-derived dossier: market, safety, holders, pools,
@@ -145,17 +175,17 @@ pub async fn insights(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     if auth::require(&req, &ctx.env).await.is_err() {
         return ApiError::unauthorized("invalid token").into_response();
     }
+    handle_insights(req, ctx, false).await
+}
 
+/// Public read-only insights for the demo watchlist.
+pub async fn demo_insights(req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    handle_insights(req, ctx, true).await
+}
+
+async fn handle_insights(req: Request, ctx: RouteContext<()>, demo: bool) -> Result<Response> {
     let url = req.url()?;
-    let mut raw_timeframe: Option<String> = None;
-    let mut refresh = false;
-    for (key, value) in url.query_pairs() {
-        match key.as_ref() {
-            "timeframe" => raw_timeframe = Some(value.into_owned()),
-            "refresh" => refresh = matches!(value.as_ref(), "1" | "true"),
-            _ => {}
-        }
-    }
+    let (raw_timeframe, refresh) = parse_insight_options(demo, url.query_pairs());
 
     let Some(spec) = window_spec(raw_timeframe.as_deref()) else {
         return ApiError::unprocessable("timeframe must be 1m, 5m, 15m, 1h, or 1d").into_response();
@@ -166,6 +196,10 @@ pub async fn insights(req: Request, ctx: RouteContext<()>) -> Result<Response> {
         Ok(address) => address,
         Err(err) => return ApiError::unprocessable(err.to_string()).into_response(),
     };
+    if demo && !super::is_demo_address(&address) {
+        return ApiError::unprocessable("demo insights only supports the demo watchlist")
+            .into_response();
+    }
 
     let now = now_unix();
     let cache_key = format!("{address}|{}", spec.timeframe);
@@ -178,9 +212,6 @@ pub async fn insights(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let client = PriceClient::from_env(&ctx.env);
     let info_path = format!("/onchain/networks/solana/tokens/{address}/info");
     let pools_path = format!("/onchain/networks/solana/tokens/{address}/pools?page=1&include=dex");
-    let price_path = format!(
-        "/onchain/simple/networks/solana/token_price/{address}?include_24hr_price_change=true"
-    );
     let holders_path = format!("/onchain/networks/solana/tokens/{address}/top_holders?holders=20");
     let traders_path = format!(
         "/onchain/networks/solana/tokens/{address}/top_traders?traders=20&sort=realized_pnl_usd_desc"
@@ -190,7 +221,7 @@ pub async fn insights(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let (info_result, pools_result, price_result, holders_result, traders_result, trades_result) = futures::join!(
         client.fetch_json(&info_path),
         client.fetch_json(&pools_path),
-        client.fetch_json(&price_path),
+        client.fetch_token_price_body(&address),
         client.fetch_json(&holders_path),
         client.fetch_json(&traders_path),
         client.fetch_json(&trades_path),
@@ -206,7 +237,14 @@ pub async fn insights(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let pools_body = pools_result.unwrap_or_else(|_| json!({ "data": [] }));
     let price_body = price_result.unwrap_or_else(|_| json!({}));
 
-    let mut facts = match parse_token_facts(&address, &info, &pools_body, &price_body, now) {
+    let mut facts = match parse_token_facts(
+        &address,
+        &info,
+        &pools_body,
+        &price_body,
+        holders_result.as_ref().ok(),
+        now,
+    ) {
         Ok(facts) => facts,
         Err(err) => return ApiError::upstream(err.to_string()).into_response(),
     };
@@ -230,10 +268,7 @@ pub async fn insights(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     );
     receipts.insert(
         "safety".to_owned(),
-        receipt(
-            format!("/onchain/networks/solana/tokens/{address}/info"),
-            now,
-        ),
+        receipt(safety_receipt_endpoint(&address), now),
     );
     if let Some(err) = pools_error {
         errors.insert("pools".to_owned(), err);
@@ -330,32 +365,25 @@ pub async fn insights(req: Request, ctx: RouteContext<()>) -> Result<Response> {
         trades
     };
 
-    let (news, news_latest) = match &coin_id {
+    let news = match &coin_id {
         Some(id) => match client
             .fetch_json(&format!("/news?coin_id={id}&per_page=20"))
             .await
         {
             Ok(body) => {
-                let all = parse_news(&body);
-                let latest: Vec<_> = all.iter().take(MAX_NEWS).cloned().collect();
-                let since = now.saturating_sub(spec.seconds);
-                let filtered: Vec<_> = latest
-                    .iter()
-                    .filter(|item| item.posted_at >= since)
-                    .cloned()
-                    .collect();
+                let news = headlines(&body);
                 receipts.insert(
                     "news".to_owned(),
                     receipt(format!("/news?coin_id={id}&per_page=20"), now),
                 );
-                (filtered, latest)
+                news
             }
             Err(err) => {
                 errors.insert("news".to_owned(), err.to_string());
-                (Vec::new(), Vec::new())
+                Vec::new()
             }
         },
-        None => (Vec::new(), Vec::new()),
+        None => Vec::new(),
     };
 
     let market_context = match cached_market_context(now) {
@@ -444,7 +472,6 @@ pub async fn insights(req: Request, ctx: RouteContext<()>) -> Result<Response> {
         trades,
         rwa,
         news,
-        news_latest,
         market_context,
         errors,
         receipts,
@@ -552,4 +579,46 @@ async fn fetch_rwa(
         errors.insert("rwa".to_owned(), err.to_string());
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn demo_requests_cannot_bypass_the_insight_cache() {
+        let pairs = vec![
+            (Cow::Borrowed("timeframe"), Cow::Borrowed("1h")),
+            (Cow::Borrowed("refresh"), Cow::Borrowed("1")),
+        ];
+        assert_eq!(
+            parse_insight_options(true, pairs.clone()).0.as_deref(),
+            Some("1h")
+        );
+        assert!(!parse_insight_options(true, pairs.clone()).1);
+        assert!(parse_insight_options(false, pairs).1);
+    }
+
+    #[test]
+    fn safety_receipt_lists_every_token_fact_source() {
+        let endpoint = safety_receipt_endpoint("mint");
+        assert!(endpoint.contains("/tokens/mint/info"));
+        assert!(endpoint.contains("/tokens/mint/pools"));
+        assert!(endpoint.contains("/token_price/mint"));
+        assert!(endpoint.contains("/tokens/mint/top_holders"));
+    }
+
+    #[test]
+    fn headlines_are_not_filtered_by_the_chart_window() {
+        let body = json!({
+            "data": [{
+                "title": "Old but relevant",
+                "url": "https://news.test/old",
+                "posted_at": "2026-12-10T00:00:00Z"
+            }]
+        });
+        let news = headlines(&body);
+        assert_eq!(news.len(), 1);
+        assert_eq!(news[0].title, "Old but relevant");
+    }
 }

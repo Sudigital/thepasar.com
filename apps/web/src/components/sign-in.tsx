@@ -89,9 +89,11 @@ function ExternalNode({ className }: { className?: string }) {
 
 function PrivyNode({
   onLogin,
+  onDemo,
   className,
 }: {
   onLogin: () => void;
+  onDemo: () => void;
   className?: string;
 }) {
   return (
@@ -128,8 +130,17 @@ function PrivyNode({
         </span>
         Continue with Privy
       </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="mt-2 h-9 w-full text-xs"
+        onClick={onDemo}
+      >
+        View demo (read-only)
+      </Button>
       <p className="mt-1.5 font-mono text-[9px] tracking-[0.08em] text-muted-foreground uppercase">
-        Privy secured · server-side key
+        No login · preloaded watchlist · Privy secured
       </p>
     </article>
   );
@@ -143,7 +154,13 @@ type Wire = {
 };
 
 
-export function SignIn({ onLogin }: { onLogin: () => void }) {
+export function SignIn({
+  onLogin,
+  onDemo,
+}: {
+  onLogin: () => void;
+  onDemo: () => void;
+}) {
   const graphRef = useRef<HTMLDivElement>(null);
   const privyRef = useRef<HTMLDivElement>(null);
   const externalRef = useRef<HTMLDivElement>(null);
@@ -333,7 +350,7 @@ export function SignIn({ onLogin }: { onLogin: () => void }) {
 
             <div
               ref={graphRef}
-              className="relative flex min-w-0 flex-1 flex-col gap-2 xl:block"
+              className="relative flex min-w-0 flex-1 flex-col gap-2 xl:grid xl:grid-cols-[24%_24%_10%_24%_18%] xl:grid-rows-[auto_auto_auto_auto] xl:content-between xl:items-center xl:gap-x-0 xl:gap-y-4 xl:pt-1 xl:pb-12"
             >
               <svg
                 aria-hidden="true"
@@ -430,29 +447,29 @@ export function SignIn({ onLogin }: { onLogin: () => void }) {
                 ref={privyRef}
                 className="relative z-10 w-full xl:absolute xl:top-[33%] xl:left-[calc(-8rem-1.5rem)] xl:w-[16rem]"
               >
-                <PrivyNode onLogin={onLogin} />
+                <PrivyNode onLogin={onLogin} onDemo={onDemo} />
               </div>
               <div
                 ref={externalRef}
-                className="relative z-10 w-full xl:absolute xl:top-[1%] xl:left-[24%] xl:w-[24%]"
+                className="relative z-10 w-full min-w-0 xl:col-start-2 xl:row-start-1"
               >
                 <ExternalNode />
               </div>
               <div
                 ref={scanRef}
-                className="relative z-10 w-full xl:absolute xl:top-[17%] xl:left-[24%] xl:w-[24%]"
+                className="relative z-10 w-full min-w-0 xl:col-start-2 xl:row-start-2"
               >
                 <DiagramNode
                   label="Scan"
                   title="Paste a mint"
-                  body="liquidity · top-10 · mint + freeze · honeypot"
+                  body="liquidity · top-10 ex-LP · mint + freeze · dev hold"
                   accent="var(--chart-1)"
                   icon={Coins}
                 />
               </div>
               <div
                 ref={verdictRef}
-                className="relative z-10 w-full xl:absolute xl:top-[17%] xl:left-[58%] xl:w-[24%]"
+                className="relative z-10 w-full min-w-0 xl:col-start-4 xl:row-start-2"
               >
                 <DiagramNode
                   label="Verdict"
@@ -464,7 +481,7 @@ export function SignIn({ onLogin }: { onLogin: () => void }) {
               </div>
               <div
                 ref={ruleRef}
-                className="relative z-10 w-full xl:absolute xl:top-[45%] xl:left-[58%] xl:w-[24%]"
+                className="relative z-10 w-full min-w-0 xl:col-start-4 xl:row-start-3"
               >
                 <DiagramNode
                   label="Watch rule"
@@ -476,7 +493,7 @@ export function SignIn({ onLogin }: { onLogin: () => void }) {
               </div>
               <div
                 ref={monitorRef}
-                className="relative z-10 w-full xl:absolute xl:top-[45%] xl:left-[24%] xl:w-[24%]"
+                className="relative z-10 w-full min-w-0 xl:col-start-2 xl:row-start-3"
               >
                 <DiagramNode
                   label="Monitor"
@@ -488,7 +505,7 @@ export function SignIn({ onLogin }: { onLogin: () => void }) {
               </div>
               <div
                 ref={signalRef}
-                className="relative z-10 w-full xl:absolute xl:top-[75%] xl:left-[24%] xl:w-[24%]"
+                className="relative z-10 w-full min-w-0 xl:col-start-2 xl:row-start-4"
               >
                 <DiagramNode
                   label="Signal"

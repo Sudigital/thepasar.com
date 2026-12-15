@@ -2,19 +2,50 @@
 
 Long Tail hackathon submission. Two products on one monorepo and one Rust API.
 
-- **Pasar Watch** (Consumer) - `apps/web`: Privy sign-in, Solana token scan, a
-  multi-address watchlist, watch rules, saved JSON strategies with backtests,
-  token-scoped Strategy/Prediction tabs in the insight dialog, signals, and
-  Telegram delivery.
+- **Pasar Watch** (Consumer) - `apps/web`: Privy sign-in, a **Deep Dive
+  Explorer** for trending and searched Solana tokens, an **Add token** dialog
+  (AI-ranked + CoinGecko top **Recommended** list and **Custom mint** paste for
+  any Solana mint), Solana token scan, a multi-address watchlist, watch rules,
+  saved JSON strategies with backtests, token-scoped Strategy/Prediction tabs
+  in the evidence dossier, signals, and Telegram delivery.
 - **Pasar Scan** (Seeker) - `apps/mobile`: native Android scan, safety card, and
   an on-chain memo seal through the Mobile Wallet Adapter.
 
 ## Live
 
 - API: https://api.thepasar.com (`/v1/health`, `/v1/scan`, `/v1/monitors`)
-- Web: https://thepasar-web.pages.dev
+- Web: https://watch.thepasar.com
+- Demo: open https://watch.thepasar.com and click **View demo (read-only)**
+  - no Privy login, preloaded watchlist, live CoinGecko chart and insights for
+  Fartcoin, Bonk, and dogwifhat.
+- Explorer: sign in at https://watch.thepasar.com, open **Explorer** in the
+  sidebar, search any Solana token or mint, and open its deep dive.
 - Telegram webhook: `/v1/hooks/telegram` (secret set)
 - APK: EAS project `@sudigital/thepasar`, package `com.thepasar.scanner`
+
+Built 1-15 Dec 2026 for the Long Tail hackathon.
+
+## Screenshots
+
+![Pasar Watch sign-in with read-only demo](docs/screenshots/01-sign-in.png)
+
+![Pasar Watch demo chart and chart brief](docs/screenshots/02-demo-chart.png)
+
+![Pasar Watch token scan with passed checks](docs/screenshots/03-demo-scan.png)
+
+![Pasar Watch token insights](docs/screenshots/04-demo-insights.png)
+
+![Pasar Watch Deep Dive Explorer](docs/screenshots/05-explorer.png)
+
+![Pasar Watch deep dive safety verdict and passed checks](docs/screenshots/06-deep-dive-safety.png)
+
+![Pasar Watch Add token dialog with AI-ranked and CoinGecko top recommendations](docs/screenshots/07-add-token-recommended.png)
+
+![Pasar Watch Add token Custom mint tab for any Solana mint](docs/screenshots/08-add-token-custom-mint.png)
+
+## Demo video
+
+[Watch the current Pasar Watch demo](docs/pasar-watch-demo.mp4) · [demo script](docs/demo-script.md) · [Deep Dive Explorer deep dive](docs/explorer-deep-dive.md)
 
 ## Layout
 
@@ -31,10 +62,13 @@ Long Tail hackathon submission. Two products on one monorepo and one Rust API.
 
 - `GET /v1/health`
 - `POST /v1/scan` - Solana token facts + ThePasar safety card
+- `POST /v1/demo/history`, `GET /v1/demo/insights/:address` - public read-only demo data for the three demo mints
 - `POST /v1/history` - OHLCV closes for up to 6 mints (deepest pool per mint, Privy bearer)
 - `GET /v1/tokens/:address/insights` - one token's market, safety, holders, pools, top traders, trades, tokenized-stock identity, and news (Privy bearer; `timeframe` query)
+- `GET /v1/explorer/trending` - trending Solana pools and their base tokens (Privy bearer)
+- `GET /v1/explorer/search?q=` - search Solana pools by name, symbol, or mint (Privy bearer)
 - `GET|POST /v1/strategy-configs`, `DELETE /v1/strategy-configs/:id`
-- `POST /v1/chart-brief` - AI/JEV chat brief from the visible-token snapshot
+- `POST /v1/chart-brief` - read-only chart brief from the visible-token snapshot
 - `GET|POST /v1/predictions`, `DELETE /v1/predictions/:id`, `POST /v1/decisions`
 - `GET|POST /v1/rules`, `PUT|DELETE /v1/rules/:id`
 - `POST /v1/evaluate`, `POST /v1/price/evaluate`
@@ -45,17 +79,34 @@ The Coingecko key and the internal secret stay in the Worker. See
 
 ## How Coingecko API is used
 
- `POST /v1/scan` fetches `/onchain/networks/solana/tokens/{mint}/info`, the token
- pools, and the simple token price with the Pro `x-cg-pro-api-key` header. The
- facts are normalized in `crates/core`, turned into a `looks_ok | caution | avoid
- | unknown` verdict with reasons, and hashed into the evidence blob.
+`POST /v1/scan` fetches `/onchain/networks/solana/tokens/{mint}/info`, the token
+pools, top holders, and the simple token price with the Pro `x-cg-pro-api-key`
+header. The facts are normalized in `crates/core`, turned into a `looks_ok |
+caution | avoid | unknown` verdict with reasons and passed checks (mint/freeze
+authority, GT score, top-10 excluding LP, developer holding, liquidity, pool
+age), and hashed into the evidence blob. An explicit honeypot `yes` is still
+Avoid; `unknown` or missing honeypot flags are ignored on Solana because
+CoinGecko does not support them there.
 
 `GET /v1/tokens/:address/insights` fans out server-side to token info, pools,
 top holders, top traders, trades, coin details, news, and the RWA issuer list.
 The response carries a per-section `errors` map and a `receipts` map naming the
 CoinGecko endpoint and fetch time behind each block; the watch chart's token
-dialog renders it in five tabs. Every surface shows "Data by Coingecko API";
-verdicts and scores are ThePasar's.
+dialog renders it in a deep-dive dossier with Overview, Strategy, Prediction,
+Safety, Market, Pools, Activity, and (when identified) Tokenized stock tabs.
+Every surface shows "Data by Coingecko API"; verdicts and scores are
+ThePasar's.
+
+The Explorer uses two more Pro endpoints. `GET /v1/explorer/trending` reads
+`/onchain/networks/solana/trending_pools?include=base_token,quote_token,dex`
+and `GET /v1/explorer/search?q=` reads
+`/onchain/search/pools?query={q}&network=solana&include=base_token,quote_token,dex`.
+`crates/core` joins the included token and DEX objects to each pool,
+aggregates liquidity, 24h volume, buys, and sells per base token, and bounds
+the response to 12 tokens and 10 pools. Both responses carry the same receipt
+shape as insights and are cached for 60 seconds (bounded cache; `refresh=1`
+bypasses it). See `docs/explorer-deep-dive.md` for the full section-to-endpoint
+map.
 
 ## Strategy and forecast
 
@@ -78,12 +129,15 @@ The watch chart draws four transparent forecasts for every visible token:
 - **OU mean reversion** - an AR(1) pull back to the 20-candle mean with an
   Ornstein-Uhlenbeck variance band.
 
-Token tabs and the AI chat share one deterministic signal: 35% strategy
+Token tabs and the chart brief share one deterministic signal: 35% strategy
 backtest quality, 30% forecast direction/odds, 20% JEV confidence, and 15%
 price momentum. Buy needs two aligned drivers (one in Aggressive mode) and a
 score of at least 70 in Conservative, 60 in Balanced, or 50 in Aggressive; any
 bearish driver blocks Buy. Below the mode's watch floor (45, 40, 35) or two
-bearish drivers is Avoid; otherwise Watch.
+bearish drivers is Avoid; otherwise Watch. A prior Watch is held while the
+score stays within 5 points below the watch floor; a prior Buy only moves
+straight to Avoid with two bearish drivers and a score at least 5 points below
+the floor.
 The P50 forecast is the dotted line; P10 and P90 are the dashed cone. Manual
 predictions show as a token-colored entry circle, a dashed target segment across
 their horizon, and an outcome circle: filled for Hit, hollow for Missed, ring
@@ -124,14 +178,14 @@ bun install && bunx expo start --dev-client
 bash scripts/gate.sh
 ```
 
-## Status / known gaps
+## Status
 
 - `apps/api` is Rust only; the TS BFF is removed (ADR 0003).
 - The Consumer routes are in the Rust Worker: `/v1/me`, `/v1/addresses`,
-  `/v1/rules`, `/v1/signals`, `/v1/telegram/link`, plus the internal monitor
-  webhook and the Telegram webhook.
-- The Android APK build needs a valid `EXPO_TOKEN`; the current one is rejected.
-- The Cloudflare deploy needs a valid `CLOUDFLARE_API_TOKEN`.
+  `/v1/rules`, `/v1/signals`, `/v1/telegram/link`, `/v1/strategy-configs`,
+  `/v1/predictions`, plus the internal monitor webhook and the Telegram webhook.
+- The judge demo is read-only; saving watchlists, rules, strategies, and
+  predictions requires Privy sign-in.
 
 ## Attribution
 

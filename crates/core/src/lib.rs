@@ -3,6 +3,7 @@
 //! The crate deliberately has no Cloudflare or network dependencies so it can be
 //! compiled and tested on the host as well as to `wasm32-unknown-unknown`.
 
+pub mod explorer;
 pub mod history;
 pub mod insights;
 pub mod market;
@@ -11,6 +12,10 @@ pub mod rules;
 pub mod safety;
 pub mod strategy;
 
+pub use explorer::{
+    parse_explorer, ExplorerBoard, ExplorerFeed, ExplorerPool, ExplorerToken, MAX_EXPLORER_POOLS,
+    MAX_EXPLORER_TOKENS,
+};
 pub use history::{
     parse_ohlcv, parse_token_meta, HistoryError, HistoryPoint, TokenHistory, TokenMeta,
 };
@@ -25,15 +30,17 @@ pub use insights::{
 };
 pub use market::{
     normalize_asset, normalize_currency, normalize_subject, normalize_token_address, parse_iso8601,
-    parse_simple_price, parse_token_facts, IdentifierError, MarketSnapshot, SnapshotError, Subject,
-    TokenFacts,
+    parse_simple_price, parse_token_facts, parse_token_quote, IdentifierError, MarketSnapshot,
+    SnapshotError, Subject, TokenFacts, TokenQuote,
 };
 pub use monitor::{
     MonitorConfig, MonitorError, MonitorSpec, MonitorState, MonitorStatus, DEFAULT_INTERVAL_SECS,
     MAX_INTERVAL_SECS, MIN_INTERVAL_SECS,
 };
 pub use rules::{evaluate, validate, RuleError};
-pub use safety::{check, SafetyCheck, SafetyVerdict};
+pub use safety::{
+    check, MarginBand, MarginBoundary, SafetyCheck, SafetyMargin, SafetyThresholds, SafetyVerdict,
+};
 pub use strategy::{
     evaluate_latest, StrategyConfig, StrategyContext, StrategyError, StrategyEvaluation,
 };

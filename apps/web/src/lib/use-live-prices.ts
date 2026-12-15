@@ -22,6 +22,7 @@ interface StreamMessage {
 export function useLivePrices(
   addresses: string[],
   getToken: () => Promise<string>,
+  enabled = true,
 ) {
   const [prices, setPrices] = useState<Record<string, LivePrice>>({});
   const [connected, setConnected] = useState(false);
@@ -31,7 +32,7 @@ export function useLivePrices(
   const key = addresses.join(",");
 
   useEffect(() => {
-    if (!WS_URL || key === "") {
+    if (!enabled || !WS_URL || key === "") {
       setConnected(false);
       return;
     }
@@ -119,7 +120,7 @@ export function useLivePrices(
       }
       setConnected(false);
     };
-  }, [key, getToken]);
+  }, [key, getToken, enabled]);
 
   return { prices, connected, updatedAt };
 }

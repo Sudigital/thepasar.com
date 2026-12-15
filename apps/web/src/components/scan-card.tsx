@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -20,12 +22,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  buildEvidenceProof,
+  copyText,
+  evidenceProofFilename,
+} from "@/lib/evidence-proof";
+import {
   formatCompactUsd,
   formatPct,
   formatUsd,
   shortAddress,
 } from "@/lib/format";
-import type { ScanResult, SafetyVerdict } from "@/lib/types";
+import type { InsightReceipt, ScanResult, SafetyVerdict } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const VERDICT_STYLE: Record<
@@ -57,11 +64,37 @@ const VERDICT_STYLE: Record<
 export function ScanCard({
   result,
   onWatch,
+  receipts,
 }: {
   result: ScanResult;
   onWatch?: () => void;
+  receipts?: Record<string, InsightReceipt>;
 }) {
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">(
+    "idle",
+  );
   const style = VERDICT_STYLE[result.verdict];
+
+  async function handleCopyProof() {
+    const proof = buildEvidenceProof(result, receipts);
+    const copied = await copyText(JSON.stringify(proof, null, 2));
+    setCopyStatus(copied ? "copied" : "failed");
+  }
+
+  function handleDownloadProof() {
+    const proof = buildEvidenceProof(result, receipts);
+    const blob = new Blob([JSON.stringify(proof, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = evidenceProofFilename(result);
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
   const evidence = result.evidence;
   const title = evidence.name ?? evidence.symbol ?? "This token";
   const top10 =
@@ -131,6 +164,22 @@ export function ScanCard({
           </Alert>
         )}
 
+        {result.passed && result.passed.length > 0 ? (
+          <Alert>
+            <AlertTitle>Passed checks</AlertTitle>
+            <AlertDescription>
+              <ul className="flex flex-col gap-2">
+                {result.passed.map((item) => (
+                  <li key={item} className="flex gap-2 text-sm">
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-verdict-ok" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
         <Table>
           <TableHeader>
             <TableRow>
@@ -171,6 +220,40 @@ export function ScanCard({
             <Button type="button" variant="outline" onClick={onWatch}>
               Watch this token
             </Button>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void handleCopyProof()}
+          >
+            Copy evidence proof
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleDownloadProof}
+          >
+            Download JSON
+          </Button>
+          {copyStatus !== "idle" ? (
+            <span
+              role="status"
+              className={cn(
+                "text-xs",
+                copyStatus === "copied"
+                  ? "text-verdict-ok"
+                  : "text-verdict-avoid",
+              )}
+            >
+              {copyStatus === "copied"
+                ? "Evidence proof copied"
+                : "Copy failed — download the JSON instead."}
+            </span>
           ) : null}
         </div>
       </CardContent>

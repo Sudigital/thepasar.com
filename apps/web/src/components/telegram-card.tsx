@@ -3,12 +3,18 @@ import { Spinner } from "@/components/ui/spinner";
 
 export function TelegramCard({
   onLink,
+  onTest,
   url,
   pending,
+  readOnly = false,
+  testStatus = null,
 }: {
   onLink: () => void;
+  onTest?: () => void;
   url: string | null;
   pending: boolean;
+  readOnly?: boolean;
+  testStatus?: string | null;
 }) {
   return (
     <div className="flex flex-col gap-4">
@@ -16,7 +22,7 @@ export function TelegramCard({
           One link, then every fired rule lands in the chat with its evidence.
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" onClick={onLink} disabled={pending}>
+          <Button type="button" onClick={onLink} disabled={pending || readOnly}>
             {pending ? (
               <>
                 <Spinner data-icon="inline-start" />
@@ -36,6 +42,24 @@ export function TelegramCard({
             </Button>
           ) : null}
         </div>
+        {onTest ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onTest}
+              disabled={pending || readOnly}
+            >
+              Send test alert
+            </Button>
+            {testStatus ? (
+              <p role="status" className="text-xs text-muted-foreground">
+                {testStatus}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
     </div>
   );
 }

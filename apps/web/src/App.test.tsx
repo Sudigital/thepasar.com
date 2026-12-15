@@ -26,6 +26,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 afterEach(() => {
   privy.ready = true;
   vi.useRealTimers();
+  window.history.replaceState({}, "", "/");
 });
 
 describe("App", () => {
@@ -39,6 +40,206 @@ describe("App", () => {
       screen.getByRole("button", { name: /continue with privy/i }),
     );
     expect(login).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the read-only judge demo from the sign-in screen", async () => {
+    const now = Math.floor(Date.now() / 1_000);
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (_input, init) => {
+        const request = JSON.parse(String(init?.body ?? "{}")) as {
+          addresses?: string[];
+        };
+        const addresses = request.addresses ?? [];
+        return new Response(
+          JSON.stringify({
+            series: addresses.map((address) => ({
+              address,
+              pool: "demo-pool",
+              points: [
+                { time: now - 3_600, close: 1 },
+                { time: now, close: 1.01 },
+              ],
+              price_usd: 1.01,
+              change_24h: -1.03,
+            })),
+            errors: [],
+          }),
+          {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          },
+        );
+      });
+    try {
+      render(<App />);
+      fireEvent.click(
+        screen.getByRole("button", { name: /view demo/i }),
+      );
+      expect(await screen.findByText("Demo · read-only")).toBeInTheDocument();
+      expect(await screen.findByText("Watchlist chart")).toBeInTheDocument();
+      expect(await screen.findByText("Fartcoin")).toBeInTheDocument();
+      expect(
+        screen.getAllByRole("button", { name: "Signals" }).length,
+      ).toBeGreaterThan(0);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it("refreshes the chart quote on non-1m timeframes", async () => {
+    vi.useFakeTimers();
+    const now = Math.floor(Date.now() / 1_000);
+    let minuteCalls = 0;
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (_input, init) => {
+        const request = JSON.parse(String(init?.body ?? "{}")) as {
+          addresses?: string[];
+          timeframe?: string;
+        };
+        const addresses = request.addresses ?? [];
+        const watchlistMinute =
+          request.timeframe === "minute" && addresses.length === 3;
+        if (watchlistMinute) minuteCalls += 1;
+        const change = watchlistMinute && minuteCalls >= 3 ? -2.04 : -1.03;
+        return new Response(
+          JSON.stringify({
+            series: addresses.map((address) => ({
+              address,
+              pool: "demo-pool",
+              points: [
+                { time: now - 3_600, close: 1 },
+                { time: now, close: 1.01 },
+              ],
+              price_usd: 1.01,
+              change_24h: change,
+            })),
+            errors: [],
+          }),
+          {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          },
+        );
+      });
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole("button", { name: /view demo/i }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByText("Demo · read-only")).toBeInTheDocument();
+      expect(screen.getAllByText("-1.03%").length).toBeGreaterThan(0);
+
+      const timeframe = screen.getByRole("combobox", { name: "Timeframe" });
+      fireEvent.keyDown(timeframe, { key: "ArrowDown" });
+      fireEvent.click(screen.getByRole("option", { name: "5m" }));
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getAllByText("-1.03%").length).toBeGreaterThan(0);
+      expect(screen.queryByText("-2.04%")).not.toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(screen.getAllByText("-2.04%").length).toBeGreaterThan(0);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it("resumes a deep link onto the Safety tab with the alert evidence hash", async () => {
+    const bonk = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+    const alertHash = "b".repeat(64);
+    const liveHash = "a".repeat(64);
+    window.history.replaceState(
+      {},
+      "",
+      `/?token=${bonk}&view=safety&evidence=${alertHash}`,
+    );
+    const now = Math.floor(Date.now() / 1_000);
+    const respond = (body: unknown) =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input, init) => {
+        if (String(input).includes("/v1/demo/insights/")) {
+          return respond({
+            address: bonk,
+            timeframe: "1m",
+            window: "m1",
+            fetched_at: now,
+            token: null,
+            market: null,
+            safety: {
+              verdict: "caution",
+              reasons: ["Top 10 holder concentration excluding LP is high."],
+              passed: ["Mint authority is renounced."],
+              evidence: {
+                address: bonk,
+                name: "Bonk",
+                symbol: "Bonk",
+                price_usd: 0.0000019,
+                top10_holder_pct: 40.36,
+                security_checked: true,
+                observed_at: now,
+              },
+              evidence_hash: liveHash,
+              computed_by: "ThePasar",
+              data_by: "Coingecko API",
+              margins: [],
+            },
+            holders: null,
+            pools: [],
+            traders: [],
+            trades: [],
+            rwa: null,
+            news: [],
+            market_context: null,
+            errors: {},
+            receipts: {},
+          });
+        }
+        const request = JSON.parse(String(init?.body ?? "{}")) as {
+          addresses?: string[];
+        };
+        const addresses = request.addresses ?? [];
+        return respond({
+          series: addresses.map((address) => ({
+            address,
+            pool: "demo-pool",
+            points: [
+              { time: now - 3_600, close: 1 },
+              { time: now, close: 1.01 },
+            ],
+            price_usd: 1.01,
+            change_24h: -1.03,
+          })),
+          errors: [],
+        });
+      });
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole("button", { name: /view demo/i }));
+      expect(await screen.findByText("Demo · read-only")).toBeInTheDocument();
+      expect(
+        await screen.findByText("Linked alert evidence"),
+      ).toBeInTheDocument();
+      expect(screen.getByText(alertHash)).toBeInTheDocument();
+      expect(screen.getByText(liveHash)).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Safety" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+    } finally {
+      fetchMock.mockRestore();
+    }
   });
 
   it("replaces the endless loader with a recovery panel", () => {
@@ -174,5 +375,90 @@ describe("App", () => {
     );
     fireEvent.click(await screen.findByText("Token"));
     expect(onAddToken).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables Add actions in read-only mode", async () => {
+    const onAddToken = vi.fn();
+    render(
+      <SidebarProvider>
+        <AppSidebar
+          identity="Demo · read-only"
+          activeTab={null}
+          signalCount={0}
+          onOverview={vi.fn()}
+          onNavigate={vi.fn()}
+          onAddToken={onAddToken}
+          onAddStrategy={vi.fn()}
+          onAddPrediction={vi.fn()}
+          onTelegram={vi.fn()}
+          onLogout={vi.fn()}
+          readOnly
+        />
+      </SidebarProvider>,
+    );
+
+    expect(screen.getByText("Read-only demo")).toBeInTheDocument();
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: /pasar watch/i }),
+      { button: 0, pointerType: "mouse" },
+    );
+    fireEvent.click(await screen.findByText("Token"));
+    expect(onAddToken).not.toHaveBeenCalled();
+  });
+
+  it("opens the Explorer from the sidebar and marks it active", () => {
+    const onExplorer = vi.fn();
+    const { unmount } = render(
+      <SidebarProvider>
+        <AppSidebar
+          identity="trader@example.com"
+          activeTab={null}
+          explorerOpen
+          signalCount={0}
+          onOverview={vi.fn()}
+          onExplorer={onExplorer}
+          onNavigate={vi.fn()}
+          onAddToken={vi.fn()}
+          onAddStrategy={vi.fn()}
+          onAddPrediction={vi.fn()}
+          onTelegram={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      </SidebarProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: "Explorer" })).toHaveAttribute(
+      "data-active",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Chart" })).toHaveAttribute(
+      "data-active",
+      "false",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Explorer" }));
+    expect(onExplorer).toHaveBeenCalledTimes(1);
+    unmount();
+
+    render(
+      <SidebarProvider>
+        <AppSidebar
+          identity="Demo · read-only"
+          activeTab={null}
+          signalCount={0}
+          onOverview={vi.fn()}
+          onExplorer={onExplorer}
+          onNavigate={vi.fn()}
+          onAddToken={vi.fn()}
+          onAddStrategy={vi.fn()}
+          onAddPrediction={vi.fn()}
+          onTelegram={vi.fn()}
+          onLogout={vi.fn()}
+          readOnly
+        />
+      </SidebarProvider>,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Explorer" }),
+    ).not.toBeInTheDocument();
   });
 });

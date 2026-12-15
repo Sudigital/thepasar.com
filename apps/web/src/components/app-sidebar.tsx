@@ -1,5 +1,6 @@
 import {
   Bell,
+  Compass,
   LayoutList,
   LineChart,
   ListChecks,
@@ -36,25 +37,31 @@ const NAV: Array<{ tab: ManageTab; label: string; icon: LucideIcon }> = [
 export function AppSidebar({
   identity,
   activeTab,
+  explorerOpen = false,
   signalCount,
   onOverview,
+  onExplorer,
   onNavigate,
   onAddToken,
   onAddStrategy,
   onAddPrediction,
   onTelegram,
   onLogout,
+  readOnly = false,
 }: {
   identity: string;
   activeTab: ManageTab | null;
+  explorerOpen?: boolean;
   signalCount: number;
   onOverview: () => void;
+  onExplorer?: () => void;
   onNavigate: (tab: ManageTab) => void;
   onAddToken: () => void;
   onAddStrategy: () => void;
   onAddPrediction: () => void;
   onTelegram: () => void;
   onLogout: () => void;
+  readOnly?: boolean;
 }) {
   const { setOpenMobile } = useSidebar();
 
@@ -71,6 +78,7 @@ export function AppSidebar({
           onAddToken={() => visit(onAddToken)}
           onAddStrategy={() => visit(onAddStrategy)}
           onAddPrediction={() => visit(onAddPrediction)}
+          readOnly={readOnly}
         />
       </SidebarHeader>
       <SidebarContent>
@@ -81,13 +89,25 @@ export function AppSidebar({
               <SidebarMenuItem>
                 <SidebarMenuButton
                   tooltip="Chart"
-                  isActive={activeTab === null}
+                  isActive={activeTab === null && !explorerOpen}
                   onClick={() => visit(onOverview)}
                 >
                   <LineChart />
                   <span>Chart</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              {onExplorer && !readOnly ? (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    tooltip="Explorer"
+                    isActive={explorerOpen}
+                    onClick={() => visit(onExplorer)}
+                  >
+                    <Compass />
+                    <span>Explorer</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ) : null}
               {NAV.map(({ tab, label, icon: Icon }) => (
                 <SidebarMenuItem key={tab}>
                   <SidebarMenuButton
@@ -112,6 +132,7 @@ export function AppSidebar({
           identity={identity}
           onTelegram={() => visit(onTelegram)}
           onLogout={onLogout}
+          readOnly={readOnly}
         />
       </SidebarFooter>
       <SidebarRail />

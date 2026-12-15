@@ -1,5 +1,9 @@
 const BASE58_MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
+export function isValidMint(value: string): boolean {
+  return BASE58_MINT.test(value);
+}
+
 export function parseMints(input: string): {
   valid: string[];
   invalid: string[];

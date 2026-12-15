@@ -100,6 +100,25 @@ describe("TokenStrategyTab", () => {
     expect(screen.queryByText("rule-other")).not.toBeInTheDocument();
   });
 
+  it("hides mutation controls when callbacks are omitted", () => {
+    render(
+      <TokenStrategyTab
+        address={ADDRESS}
+        rules={[RULE]}
+        strategies={[STRATEGY]}
+        prices={{}}
+        pending={false}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Add strategy" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  });
+
   it("wires add, edit, stop, and delete", () => {
     const onAdd = vi.fn();
     const onEdit = vi.fn();
@@ -172,6 +191,27 @@ describe("TokenPredictionTab", () => {
     expect(screen.getByText(/next candle/)).toBeInTheDocument();
     expect(screen.getByText("Hit")).toBeInTheDocument();
     expect(screen.getByText("Breakout")).toBeInTheDocument();
+  });
+
+  it("hides mutation controls when callbacks are omitted", () => {
+    render(
+      <TokenPredictionTab
+        address={ADDRESS}
+        predictions={[PREDICTION]}
+        prices={{ [ADDRESS]: 0.6 }}
+        points={points()}
+        intervalSecs={3_600}
+        forecastOn={false}
+        forecastModel="monte_carlo_gbm"
+        forecastHorizon={12}
+        pending={false}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Add prediction" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });
 
   it("marks a wick hit in the token prediction list after price falls back", () => {

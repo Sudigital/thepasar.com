@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { TokenInsightsDialog } from "@/components/token-insights-dialog";
@@ -17,6 +17,14 @@ type LoadInsights = (
 ) => Promise<TokenInsight>;
 
 const FETCHED_AT = 1_766_000_000;
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
 
 function insight(overrides: Partial<TokenInsight> = {}): TokenInsight {
   return {
@@ -248,17 +256,6 @@ function insight(overrides: Partial<TokenInsight> = {}): TokenInsight {
         related_coin_ids: ["alphabet-xstock"],
       },
     ],
-    news_latest: [
-      {
-        title: "Alphabet xStock adjustment",
-        url: "https://news.test/1",
-        image: null,
-        author: "kucoin",
-        source: "Tree News",
-        posted_at: FETCHED_AT,
-        related_coin_ids: ["alphabet-xstock"],
-      },
-    ],
     market_context: {
       global: {
         total_market_cap_usd: 2_400_000_000_000,
@@ -323,20 +320,24 @@ function insight(overrides: Partial<TokenInsight> = {}): TokenInsight {
 
 function renderDialog(
   loadInsights: LoadInsights,
-  options: {
-    address?: string;
-    tokenOrder?: string[];
-    onNavigate?: (address: string) => void;
-    rules?: WatchRule[];
-    predictions?: Prediction[];
-    history?: HistorySeries[];
-  } = {},
+    options: {
+      address?: string;
+      initialTab?: string;
+      alertEvidenceHash?: string | null;
+      tokenOrder?: string[];
+      onNavigate?: (address: string) => void;
+      rules?: WatchRule[];
+      predictions?: Prediction[];
+      history?: HistorySeries[];
+    } = {},
 ) {
   return render(
     <TokenInsightsDialog
       open
       address={options.address ?? "mint"}
       timeframe="1h"
+      initialTab={options.initialTab}
+      alertEvidenceHash={options.alertEvidenceHash}
       tokenOrder={options.tokenOrder ?? ["mint"]}
       onOpenChange={vi.fn()}
       onNavigate={options.onNavigate}
@@ -349,6 +350,51 @@ function renderDialog(
 }
 
 describe("TokenInsightsDialog", () => {
+  it("opens the Safety tab when initialTab is safety", async () => {
+    renderDialog(vi.fn().mockResolvedValue(insight()), { initialTab: "safety" });
+
+    const safety = await screen.findByRole("tab", { name: "Safety" });
+    expect(safety).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByText("GT score detail")).toBeVisible();
+    expect(await screen.findByText("34.3 / 100")).toBeVisible();
+  });
+
+  it("shows a loading state while a deep-linked Safety tab loads", async () => {
+    const { promise, resolve: resolveInsight } = deferred<TokenInsight>();
+    const loadInsights = vi.fn(() => promise);
+    renderDialog(loadInsights, { initialTab: "safety" });
+
+    expect(
+      screen.getByRole("status", { name: /loading token insights/i }),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      resolveInsight(insight());
+    });
+
+    const safety = await screen.findByRole("tab", { name: "Safety" });
+    expect(safety).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("shows the linked alert evidence hash on the Safety tab", async () => {
+    const hash = "b".repeat(64);
+    renderDialog(vi.fn().mockResolvedValue(insight()), {
+      initialTab: "safety",
+      alertEvidenceHash: hash,
+    });
+
+    expect(await screen.findByText("Linked alert evidence")).toBeInTheDocument();
+    expect(await screen.findByText(hash)).toBeInTheDocument();
+  });
+
+  it("shows a retry error when an initial Safety deep link fails to load", async () => {
+    const loadInsights = vi.fn().mockRejectedValue(new Error("insights failed"));
+    renderDialog(loadInsights, { initialTab: "safety" });
+
+    expect(await screen.findByText("insights failed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
   it("renders the summary, tabs, receipts, and attribution", async () => {
     renderDialog(vi.fn().mockResolvedValue(insight()));
 
@@ -490,36 +536,6 @@ describe("TokenInsightsDialog", () => {
 
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(onNavigate).toHaveBeenCalledWith("second");
-  });
-
-  it("offers the latest headlines when the window has none", async () => {
-    renderDialog(
-      vi.fn().mockResolvedValue(
-        insight({
-          news: [],
-          news_latest: [
-            {
-              title: "Latest headline",
-              url: "https://news.test/latest",
-              image: null,
-              author: null,
-              source: "Tree News",
-              posted_at: FETCHED_AT,
-              related_coin_ids: [],
-            },
-          ],
-        }),
-      ),
-    );
-
-    expect(
-      await screen.findByText(/No headlines in this window/i),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Latest headline")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Show latest" }));
-
-    expect(await screen.findByText("Latest headline")).toBeInTheDocument();
   });
 
   it("shows token-scoped strategy and prediction tabs", async () => {

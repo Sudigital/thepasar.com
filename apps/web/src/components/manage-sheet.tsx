@@ -64,6 +64,7 @@ export function ManageSheet({
   onDeleteJsonStrategy,
   onAddStrategy,
   onAddPrediction,
+  readOnly = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -91,12 +92,13 @@ export function ManageSheet({
   onDeleteJsonStrategy: (id: string) => void;
   onAddStrategy: () => void;
   onAddPrediction: () => void;
+  readOnly?: boolean;
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full overflow-y-auto sm:max-w-xl"
+        className="w-full overflow-x-hidden overflow-y-auto sm:max-w-3xl"
       >
         <SheetHeader>
           <SheetTitle>Manage</SheetTitle>
@@ -107,9 +109,9 @@ export function ManageSheet({
         <Tabs
           value={tab}
           onValueChange={(value) => onTabChange(value as ManageTab)}
-          className="px-4 pb-8"
+          className="min-w-0 px-4 pb-8"
         >
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-2 gap-1 sm:grid-cols-4">
             <TabsTrigger value="watchlist">Watchlist</TabsTrigger>
             <TabsTrigger value="signals">Signals</TabsTrigger>
             <TabsTrigger value="strategies">Strategies</TabsTrigger>
@@ -147,7 +149,10 @@ export function ManageSheet({
                   </Button>
                 </form>
                 {scanResult ? (
-                  <ScanCard result={scanResult} onWatch={onWatch} />
+                  <ScanCard
+                    result={scanResult}
+                    onWatch={readOnly ? undefined : onWatch}
+                  />
                 ) : null}
               </CardContent>
             </Card>
@@ -163,9 +168,11 @@ export function ManageSheet({
                 ) : (
                   <Watchlist
                     addresses={addresses}
+                    meta={meta}
                     onScan={(address) => void onScan(address)}
                     onDelete={onDeleteAddress}
                     pending={pending}
+                    readOnly={readOnly}
                   />
                 )}
               </CardContent>
@@ -188,7 +195,13 @@ export function ManageSheet({
             <Card>
               <CardHeader className="flex flex-row items-center justify-between gap-3">
                 <CardTitle>Strategies</CardTitle>
-                <Button type="button" variant="outline" size="sm" onClick={onAddStrategy}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onAddStrategy}
+                  disabled={readOnly}
+                >
                   Add strategy
                 </Button>
               </CardHeader>
@@ -199,6 +212,7 @@ export function ManageSheet({
                   meta={meta}
                   onDelete={onDeleteRule}
                   pending={pending}
+                  readOnly={readOnly}
                 />
                 {jsonStrategies.length > 0 ? (
                   <div className="mt-4 grid gap-2">
@@ -223,6 +237,7 @@ export function ManageSheet({
                           variant="ghost"
                           size="sm"
                           onClick={() => onDeleteJsonStrategy(saved.id)}
+                          disabled={readOnly}
                         >
                           Delete
                         </Button>
@@ -243,6 +258,7 @@ export function ManageSheet({
                   variant="outline"
                   size="sm"
                   onClick={onAddPrediction}
+                  disabled={readOnly}
                 >
                   Add prediction
                 </Button>

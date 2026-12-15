@@ -21,9 +21,16 @@ term is resolved, add it here; keep this page vocabulary only.
 - **Verdict** - ThePasar's own judgement about a token. Never a CoinGecko field.
 - **Evidence hash** - the SHA-256 of the canonical token facts. The card and the
   on-chain memo share it.
-- **Token insight** - the on-demand CoinGecko dossier for one watchlist mint,
-  opened from its chip below the chart: market summary, safety card, pools,
-  holders, top traders, trades, tokenized-stock identity, and headlines.
+- **Token insight** - the on-demand CoinGecko dossier for one Solana mint,
+  opened from its chip below the chart or from Explorer: market summary, safety
+  card, pools, holders, top traders, trades, tokenized-stock identity, and
+  headlines.
+- **Explorer** - Pasar Watch's discovery surface (`apps/web`): trending Solana
+  pools and base tokens from CoinGecko, plus token/pool search by name, symbol,
+  or mint. Opens the deep dive for any Solana mint.
+- **Deep dive** - ThePasar's dossier viewed in the token insight dialog:
+  Overview, Strategy, Prediction, Safety, Market, Pools, Activity, and
+  Tokenized stock tabs, with per-section data receipts.
 - **Data receipt** - the endpoint and fetch time shown beside a token-insight
   section, so the source of every block is visible.
 - **Tokenized stock** - a token issued against a stock, ETF, or commodity;
@@ -41,6 +48,9 @@ term is resolved, add it here; keep this page vocabulary only.
   reporting raw and liquidity-adjusted return.
 - **Prediction** - a user-authored directional price call with a target and
   horizon, reviewed by JEV.
+- **JEV** - ThePasar's pre-save review model: it returns add / wait / skip
+  probabilities for a strategy or a 0-100% probability (noul) that a price call
+  lands. Never a CoinGecko field.
 - **Forecast** - a model-computed forward view over the next N candles; a
   range, never a verdict.
 - **Forecast cone** - the P10/P50/P90 percentiles of a forecast.
@@ -57,9 +67,9 @@ term is resolved, add it here; keep this page vocabulary only.
 - **Signal mode** - the Conservative, Balanced, or Aggressive preset that sets
   the token signal's buy and watch thresholds.
 - **Signal board** - the deterministic numeric summary of the visible chart
-  tokens in the chart chat.
-- **Chart brief** - the chat-style summary of the visible chart tokens; its
-  numeric facts come from the Signal board.
+  tokens in the chart brief.
+- **Chart brief** - the read-only snapshot summary of the visible chart tokens;
+  its numeric facts come from the Signal board.
 - **API** - the Rust Cloudflare Worker at `apps/api`; the only backend.
 
 ## Product invariants

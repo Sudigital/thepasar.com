@@ -38,8 +38,9 @@ export function PredictionDialog({
         <DialogHeader>
           <DialogTitle>Add prediction</DialogTitle>
           <DialogDescription>
-            Save a price call to your account with a target and horizon. JEV scores
-            the call when you save.
+            Save a price call to your account with a target and horizon. JEV
+            (ThePasar&apos;s pre-save review) scores the probability the call
+            lands when you save.
           </DialogDescription>
         </DialogHeader>
         <PredictionForm

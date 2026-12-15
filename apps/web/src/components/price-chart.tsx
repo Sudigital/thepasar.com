@@ -90,7 +90,11 @@ import {
 } from "@/lib/prediction";
 import { buildChartBriefToken } from "@/lib/chart-brief";
 import { buildPredictionMarker } from "@/lib/prediction-markers";
-import { SIGNAL_MODE_LABELS, type SignalMode } from "@/lib/token-signal";
+import {
+  SIGNAL_MODE_LABELS,
+  type SignalMode,
+  type SignalResolver,
+} from "@/lib/token-signal";
 import { TIMEFRAMES, TIMEFRAME_CONFIG, type Timeframe } from "@/lib/timeframes";
 import { useChartBrief } from "@/lib/use-chart-brief";
 import type { LivePrice } from "@/lib/use-live-prices";
@@ -179,6 +183,8 @@ function PriceChartComponent({
   onAddPrediction,
   signalMode = "conservative",
   onSignalModeChange = () => {},
+  resolveSignal,
+  readOnly = false,
 }: {
   series: HistorySeries[];
   labels: Record<string, string>;
@@ -209,6 +215,8 @@ function PriceChartComponent({
   onAddPrediction?: (address: string) => void;
   signalMode?: SignalMode;
   onSignalModeChange?: (mode: SignalMode) => void;
+  resolveSignal?: SignalResolver;
+  readOnly?: boolean;
 }) {
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [viewDomain, setViewDomain] = useState<[number, number] | null>(null);
@@ -765,6 +773,7 @@ function PriceChartComponent({
           forecastModel: forecast ? forecastModel : null,
           forecastHorizon,
           signalMode,
+          resolveSignal,
           now: liveTime,
         });
       }),
@@ -782,42 +791,20 @@ function PriceChartComponent({
       forecastModel,
       forecastHorizon,
       signalMode,
+      resolveSignal,
       liveTime,
     ],
-  );
-
-  const liveDigest = useMemo(
-    () =>
-      prepared
-        .map((item) => {
-          const live = livePrices[item.address];
-          const price =
-            typeof live?.price === "number" && live.price > 0
-              ? live.price
-              : item.lastPrice;
-          const change = live?.change24h;
-          return `${item.symbol?.replace(/^\$/, "") ?? item.label} ${formatUsd(price)}${
-            typeof change === "number"
-              ? ` ${change >= 0 ? "+" : ""}${change.toFixed(2)}%`
-              : ""
-          }`;
-        })
-        .join(" · "),
-    [prepared, livePrices],
   );
 
   const {
     brief,
     loading: briefLoading,
     error: briefError,
-    liveMessages,
     refreshBrief,
   } = useChartBrief({
     infoOpen,
     loadBrief,
     cacheKey: briefKey,
-    timeframe,
-    liveDigest,
     buildInput: buildBriefInput,
   });
 
@@ -862,14 +849,19 @@ function PriceChartComponent({
       actions: [],
     };
   }, [signalInput, signalMode]);
-  const briefMessages = useMemo(
-    () => [
+  const briefMessages = useMemo(() => {
+    const messages = [
       ...(brief?.messages ?? []),
       ...(signalBoard ? [signalBoard] : []),
-      ...liveMessages,
-    ],
-    [brief, signalBoard, liveMessages],
-  );
+    ];
+    if (!readOnly) {
+      return messages;
+    }
+    return messages.map((message) => ({
+      ...message,
+      actions: message.actions.filter((action) => action.kind === "open_token"),
+    }));
+  }, [brief, signalBoard, readOnly]);
 
   const formatTime = (time: number) => {
     const date = new Date(time * 1000);
@@ -1061,7 +1053,7 @@ function PriceChartComponent({
           <SheetHeader>
             <SheetTitle>Chart brief</SheetTitle>
             <SheetDescription>
-              Live AI/JEV chat from {prepared.length} visible token
+              Read-only snapshot brief from {prepared.length} visible token
               {prepared.length === 1 ? "" : "s"}; newest message at the
               bottom.
             </SheetDescription>
@@ -1617,6 +1609,13 @@ function PriceChartComponent({
               {preparedAll.map((item) => {
                 const visible = !hidden[item.address];
                 const color = colorFor(item);
+                const quote = series.find(
+                  (candidate) => candidate.address === item.address,
+                );
+                const live = livePrices[item.address];
+                const quotePrice = quote?.price_usd ?? live?.price ?? null;
+                const quoteChange =
+                  quote?.change_24h ?? live?.change24h ?? null;
                 return (
                   <div
                     key={item.address}
@@ -1653,21 +1652,19 @@ function PriceChartComponent({
                         fallbackLabel={item.label}
                         className="max-w-48"
                       />
-                      {livePrices[item.address] ? (
+                      {quotePrice !== null ? (
                         <span className="flex items-center gap-1 font-mono text-[10px] text-muted-foreground">
-                          {formatUsd(livePrices[item.address]!.price)}
-                          {livePrices[item.address]!.change24h !== null ? (
+                          {formatUsd(quotePrice)}
+                          {quoteChange !== null ? (
                             <span
                               className={
-                                (livePrices[item.address]!.change24h ?? 0) >= 0
+                                quoteChange >= 0
                                   ? "text-emerald-500"
                                   : "text-destructive"
                               }
                             >
-                              {(livePrices[item.address]!.change24h ?? 0) >= 0
-                                ? "+"
-                                : ""}
-                              {(livePrices[item.address]!.change24h ?? 0).toFixed(2)}%
+                              {quoteChange >= 0 ? "+" : ""}
+                              {quoteChange.toFixed(2)}%
                             </span>
                           ) : null}
                         </span>

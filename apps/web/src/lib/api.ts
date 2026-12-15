@@ -5,6 +5,7 @@ import type {
 import type {
   ChartBrief,
   ChartBriefInput,
+  ExplorerFeed,
   HistoryResponse,
   JevDecision,
   Prediction,
@@ -98,6 +99,24 @@ export const api = {
       body: JSON.stringify({ addresses, timeframe, limit }),
     }),
 
+  demoHistory: (
+    addresses: string[],
+    timeframe: "minute" | "hour" | "day",
+    limit: number,
+  ) =>
+    request<HistoryResponse>("/v1/demo/history", null, {
+      method: "POST",
+      body: JSON.stringify({ addresses, timeframe, limit }),
+    }),
+
+  demoInsights: (address: string, timeframe: string, refresh = false) =>
+    request<TokenInsight>(
+      `/v1/demo/insights/${encodeURIComponent(address)}?timeframe=${encodeURIComponent(
+        timeframe,
+      )}${refresh ? "&refresh=1" : ""}`,
+      null,
+    ),
+
   tokenInsights: (
     token: string | null,
     address: string,
@@ -108,6 +127,18 @@ export const api = {
       `/v1/tokens/${encodeURIComponent(address)}/insights?timeframe=${encodeURIComponent(
         timeframe,
       )}${refresh ? "&refresh=1" : ""}`,
+      token,
+    ),
+
+  explorerTrending: (token: string | null, refresh = false) =>
+    request<ExplorerFeed>(
+      `/v1/explorer/trending${refresh ? "?refresh=1" : ""}`,
+      token,
+    ),
+
+  explorerSearch: (token: string | null, query: string) =>
+    request<ExplorerFeed>(
+      `/v1/explorer/search?q=${encodeURIComponent(query)}`,
       token,
     ),
 
@@ -208,4 +239,7 @@ export const api = {
 
   telegramLink: (token: string | null) =>
     request<TelegramLink>("/v1/telegram/link", token, { method: "POST" }),
+
+  telegramTest: (token: string | null) =>
+    request<{ ok: boolean }>("/v1/telegram/test", token, { method: "POST" }),
 };
