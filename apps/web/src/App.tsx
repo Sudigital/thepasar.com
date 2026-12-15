@@ -984,12 +984,16 @@ function Dashboard({
         }
         tokenOrder={insightTokenOrder}
         tokenColors={tokenColors}
-        onRemove={(address) => {
-          const item = addresses.find(
-            (candidate) => candidate.address === address,
-          );
-          if (item) void handleDeleteAddress(item.id);
-        }}
+        onRemove={
+          insightAddress && watchedAddresses.has(insightAddress)
+            ? (address) => {
+                const item = addresses.find(
+                  (candidate) => candidate.address === address,
+                );
+                if (item) void handleDeleteAddress(item.id);
+              }
+            : undefined
+        }
         onOpenChange={(open) => {
           if (!open) {
             setInsightAddress(null);

@@ -422,17 +422,19 @@ export function TokenInsightsDialog({
                 />
                 Refresh
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-destructive hover:text-destructive"
-                onClick={() => setConfirmOpen(true)}
-                disabled={!onRemove || !address}
-              >
-                <Trash2 data-icon="inline-start" />
-                Remove
-              </Button>
+              {onRemove ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() => setConfirmOpen(true)}
+                  disabled={!address}
+                >
+                  <Trash2 data-icon="inline-start" />
+                  Remove
+                </Button>
+              ) : null}
             </div>
           </div>
         </DialogHeader>

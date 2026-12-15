@@ -506,6 +506,17 @@ describe("TokenInsightsDialog", () => {
     );
   });
 
+  it("hides Remove for a token outside the watchlist", async () => {
+    renderDialog(vi.fn().mockResolvedValue(insight()));
+
+    expect(
+      (await screen.findAllByText(/Alphabet xStock/)).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole("button", { name: /^remove$/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it("confirms removal from the watchlist", async () => {
     const onRemove = vi.fn();
     renderDialog(vi.fn().mockResolvedValue(insight()), { onRemove });
