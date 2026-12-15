@@ -28,9 +28,9 @@ Measured on `docs/pasar-watch-demo.mp4` (175 s, 1440×900, 30 fps, 11.6 MB):
   with `&evidence=<64 hex>` renders **Linked alert evidence**, the pinned hash,
   and **Live scan evidence:** for the differing live scan.
 - **The Solana seal is a still.** 2:33–2:45 is a marketing card around the
-  safety screen: no Seal tap, no transaction signature, no Explorer link, while
-  the VO claims it seals onchain. Without a device there is no honest way to
-  show it, so the retake drops the claim rather than staging it.
+  safety screen: no Seal tap, no transaction signature, no Solana Explorer
+  link, while the VO claims it seals onchain. Without a device there is no
+  honest way to show it, so the retake drops the claim rather than staging it.
 - **Desktop Telegram shows a confirm dialog.** At 2:22 tapping the link raises
   the desktop **Open Link** dialog (CANCEL / OPEN) instead of landing on the
   dossier, so the "tap it" moment is a dialog, not a handoff.
@@ -100,7 +100,7 @@ Measured on `docs/pasar-watch-demo.mp4` (175 s, 1440×900, 30 fps, 11.6 MB):
 | 0:00–0:07 | Signed-out **landing**: `Know what you're buying.`, evidence-map schematic, Privy card. Slow scroll/hover across the evidence map. | Everyone can buy a token in two seconds. Almost nobody can tell you what's inside it. | **The long tail of Solana, read before you buy.** |
 | 0:07–0:17 | Click **Continue with Privy**. Enter `test-3982@privy.io`, submit, type the six-digit code `499229`, and land on the signed-in workspace. | This is ThePasar. Sign in with Privy, email or wallet, and your watchlist, rules, and signals follow your account. | **Privy sign-in → your evidence workspace** |
 | 0:17–0:26 | Click **Radar** in the sidebar. Trending Solana tokens and pools; highlight the eyebrow, search bar, quick-search chips. | Live CoinGecko data flows through one Rust Cloudflare Worker, and ThePasar's safety core turns it into a verdict. | **Pasar Watch + Pasar Scan — one safety core** |
-| 0:26–0:36 | Click **BONK** quick search. Results show matching tokens and pools. Click **More info** on Bonk. | Search any token by symbol or mint. Here's Bonk. Open the Deep Dive: one dossier, a receipt under every section. | **Deep Dive: any Solana token, one evidence trail** |
+| 0:26–0:36 | Click **BONK** quick search. Results show matching tokens and pools. Click **More info** on Bonk. | Search any token by symbol or mint. Here's Bonk. Open the Radar dossier: one file, a receipt under every section. | **Radar: any Solana token, one evidence trail** |
 | 0:36–0:45 | **Overview** tab: summary stats, GT verified, Caution badge, evidence prefix, context, headlines. Scroll to the CoinGecko receipt at the bottom. | Market cap, volume, liquidity, holders, headlines — and under each, the exact CoinGecko endpoint and fetch time. | **Every section shows its CoinGecko receipt** |
 | 0:45–1:05 | **Safety** tab: verdict reasons, evidence hash, then scroll to the **What flips this verdict** card. Show BONK's Top 10 at 40.3%: Caution, “Top 10 needs to fall 0.3 pts to 40.0% or below to clear Caution”, liquidity headroom, GT score/developer holding/pool age/sell pressure rows. | The Safety tab is ThePasar's own verdict: mint and freeze, liquidity, top ten concentration, developer holding, GT score, pool age, sell pressure — one evidence hash. The margin card says what flips it: Bonk is 0.3 points from clearing Caution. | **Verdict + evidence hash + what flips this verdict** |
 | 1:05–1:16 | Scroll back to the evidence card; click **Copy evidence proof** (show “Evidence proof copied”), then **Download JSON**. Flash the downloaded `thepasar-evidence-<mint>.json` with verdict, reasons, thresholds, margins, evidence hash, and receipts. Off camera, read `evidence_hash` from the file. | Copy or download the proof: thresholds, margins, every CoinGecko receipt. No account data — just evidence anyone can verify. | **Exportable evidence proof JSON** |
@@ -127,8 +127,8 @@ trim words, do not raise the rate; never let the cut pass 2:55.
 > Live CoinGecko data flows through one Rust Cloudflare Worker, and ThePasar's
 > safety core turns it into a verdict.
 >
-> Search any token by symbol or mint. Here's Bonk. Open the Deep Dive: one
-> dossier, a receipt under every section.
+> Search any token by symbol or mint. Here's Bonk. Open the Radar dossier: one
+> file, a receipt under every section.
 >
 > Market cap, volume, liquidity, holders, headlines — and under each, the exact
 > CoinGecko endpoint and fetch time.
@@ -171,7 +171,7 @@ trim words, do not raise the rate; never let the cut pass 2:55.
 
 **Decision: female, `edge-tts` `en-US-AriaNeural` at rate −4%.** Free, no key,
 deterministic, and it renders the brand correctly with the respelling below.
-Measured on the 15 lines: 149.4 s of speech → 2:37 with 0.5 s gaps.
+Measured on the 15 lines: 149.5 s of speech → 2:37 with 0.5 s gaps.
 
 Respell only in the TTS input; captions keep the real spelling:
 

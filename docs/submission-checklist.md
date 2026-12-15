@@ -12,7 +12,7 @@ Deadline: **15 Dec 2026, 23:59 UTC** — submit on [Superteam Earn](https://supe
 - [x] Data attributed wherever data is shown (`Data by Coingecko API`).
 - [x] Four screenshots linked from README (`docs/screenshots/`).
 - [x] X post draft with both tags in `docs/x-post.md`.
-- [x] Radar + dossier feature, judge-facing deep dive (`docs/explorer-deep-dive.md`), and 2:37 agent-produced demo script including the workspace Add token (Recommended + Custom mint) beat (`docs/demo-script.md`).
+- [x] Radar + dossier feature, judge-facing write-up (`docs/explorer-deep-dive.md`), and 2:37 agent-produced demo script including the workspace Add token (Recommended + Custom mint) beat (`docs/demo-script.md`).
 
 ## Remaining
 
@@ -30,8 +30,8 @@ Paste-ready values; fill the two `<…>` placeholders once the video is public a
 - **Live app:** https://watch.thepasar.com
 - **Demo video:** `<public video URL>`
 - **X post:** `<posted tweet URL>`
-- **Track:** pick one — **Analytics** if the entry leans on the Deep Dive dossier, verdict margin and receipt trail; **Trading** if it leans on threshold rules, Telegram alerts and the chart. Do not spread the entry across both.
-- **Description:** ThePasar turns any Solana long-tail token into an evidence file you can read before you buy. Every Deep Dive section carries the exact CoinGecko endpoint and fetch time behind it; ThePasar's safety core derives a verdict, the distance to the next verdict band, and one evidence hash, all exportable as proof JSON. Threshold rules run on the edge and fire in Telegram with a deep link back to the pinned evidence hash, and Pasar Scan on Seeker seals the verdict onchain through Mobile Wallet Adapter. Data by CoinGecko API; verdicts and scores are ThePasar's.
+- **Track:** pick one — **Analytics** if the entry leans on the Radar dossier, verdict margin and receipt trail; **Trading** if it leans on threshold rules, Telegram alerts and the chart. Do not spread the entry across both.
+- **Description:** ThePasar turns any Solana long-tail token into an evidence file you can read before you buy. Every Radar section carries the exact CoinGecko endpoint and fetch time behind it; ThePasar's safety core derives a verdict, the distance to the next verdict band, and one evidence hash, all exportable as proof JSON. Threshold rules run on the edge and fire in Telegram with a deep link back to the pinned evidence hash, and Pasar Scan on Seeker seals the verdict onchain through Mobile Wallet Adapter. Data by CoinGecko API; verdicts and scores are ThePasar's.
 
 ## Deploy commands
 
