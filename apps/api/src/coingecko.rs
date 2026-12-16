@@ -469,7 +469,7 @@ impl PriceClient {
 
             let body = response.text().await.unwrap_or_default();
 
-            if (status == 429 || status >= 500) && attempt + 1 < MAX_ATTEMPTS {
+            if is_transient_status(status) && attempt + 1 < MAX_ATTEMPTS {
                 console_warn!(
                     "CoinGecko returned {status}; retrying ({}): {}",
                     attempt + 1,
@@ -489,40 +489,59 @@ impl PriceClient {
     }
 
     /// POST one Solana JSON-RPC call and return the parsed JSON response.
+    /// 429 and 5xx retry with the same backoff as the CoinGecko client; the
+    /// public RPC rate-limits shared traffic.
     async fn rpc_call(&self, method: &str, params: Value) -> Result<Value> {
         let url = self
             .rpc_url
             .clone()
             .ok_or_else(|| Error::RustError("SOLANA_RPC_URL is not configured".to_owned()))?;
         let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
-        let mut init = RequestInit::new();
-        init.with_method(Method::Post);
-        init.with_body(Some(JsValue::from_str(&body.to_string())));
-        let mut request = Request::new_with_init(&url, &init)?;
-        request
-            .headers_mut()?
-            .set("content-type", "application/json")?;
 
-        let mut response = Fetch::Request(request).send().await?;
-        let status = response.status_code();
-        if !(200..300).contains(&status) {
+        for attempt in 0..MAX_ATTEMPTS {
+            let mut init = RequestInit::new();
+            init.with_method(Method::Post);
+            init.with_body(Some(JsValue::from_str(&body.to_string())));
+            let mut request = Request::new_with_init(&url, &init)?;
+            request
+                .headers_mut()?
+                .set("content-type", "application/json")?;
+
+            let mut response = Fetch::Request(request).send().await?;
+            let status = response.status_code();
+            if (200..300).contains(&status) {
+                return response.json().await;
+            }
+
             let text = response.text().await.unwrap_or_default();
+            if is_transient_status(status) && attempt + 1 < MAX_ATTEMPTS {
+                console_warn!(
+                    "Solana RPC returned {status}; retrying ({}): {}",
+                    attempt + 1,
+                    truncate(&text, 160)
+                );
+                Delay::from(Duration::from_millis(250 * (attempt as u64 + 1))).await;
+                continue;
+            }
+
             return Err(Error::RustError(format!(
                 "Solana RPC returned HTTP {status}: {}",
                 truncate(&text, 200)
             )));
         }
-        response.json().await
+
+        Err(Error::RustError("Solana RPC retries exhausted".to_owned()))
     }
 
     /// Top holders for the free profile: GeckoTerminal has no `top_holders`,
-    /// so the largest token accounts come from Solana RPC.
+    /// so the largest token accounts come from Solana RPC. The two calls are
+    /// independent and run together to keep a scan to one round trip.
     async fn fetch_top_holders_free(&self, address: &str) -> Result<Value> {
-        let largest = self
-            .rpc_call("getTokenLargestAccounts", json!([address]))
-            .await?;
-        let supply = self.rpc_call("getTokenSupply", json!([address])).await?;
-        top_holders_from_rpc(&largest, &supply)
+        let (largest, supply) = futures::join!(
+            self.rpc_call("getTokenLargestAccounts", json!([address])),
+            self.rpc_call("getTokenSupply", json!([address])),
+        );
+        top_holders_from_rpc(&largest?, &supply?)
             .ok_or_else(|| Error::RustError(format!("RPC returned no holders for {address}")))
     }
 
@@ -959,6 +978,12 @@ fn top_holders_from_rpc(largest: &Value, supply: &Value) -> Option<Value> {
     Some(json!({ "data": { "attributes": { "holders": holders } } }))
 }
 
+/// 429 and 5xx are worth another attempt; a 4xx such as 401/404 is a
+/// configuration or coverage gap and must surface immediately.
+fn is_transient_status(status: u16) -> bool {
+    status == 429 || status >= 500
+}
+
 fn now_unix() -> u64 {
     Date::now().as_millis() / 1_000
 }
@@ -1111,6 +1136,19 @@ mod tests {
         // missing or empty RPC results yield None rather than a zero percentage
         assert!(top_holders_from_rpc(&json!({}), &supply).is_none());
         assert!(top_holders_from_rpc(&largest, &json!({})).is_none());
+    }
+
+    #[test]
+    fn transient_upstream_statuses_retry_and_client_errors_do_not() {
+        assert!(is_transient_status(429));
+        assert!(is_transient_status(500));
+        assert!(is_transient_status(502));
+        assert!(is_transient_status(503));
+        assert!(is_transient_status(504));
+        assert!(!is_transient_status(400));
+        assert!(!is_transient_status(401));
+        assert!(!is_transient_status(404));
+        assert!(!is_transient_status(200));
     }
 
     #[test]

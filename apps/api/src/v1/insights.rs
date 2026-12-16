@@ -169,14 +169,15 @@ fn insight_cache_key(receipt_host: Option<&str>, address: &str, timeframe: &str)
     }
 }
 
-/// Rewrites a receipt endpoint for the active profile: the free profile serves
-/// the same paths from GeckoTerminal without the `/onchain` prefix, and the
-/// receipt names the host that actually answered.
+/// Rewrites a receipt endpoint for the active profile. Only the onchain paths
+/// the free profile serves get the GeckoTerminal host (and lose the `/onchain`
+/// prefix); CoinGecko-only paths such as `/global` or `/coins/...` stay as they
+/// are, because GeckoTerminal does not answer them and the receipt must not
+/// claim a URL that 404s.
 fn host_prefixed_receipt(receipt_host: Option<&str>, endpoint: &str) -> String {
-    let Some(host) = receipt_host else {
+    let (Some(host), Some(path)) = (receipt_host, endpoint.strip_prefix("/onchain/")) else {
         return endpoint.to_owned();
     };
-    let path = endpoint.strip_prefix("/onchain/").unwrap_or(endpoint);
     format!("{host}/{path}")
 }
 
@@ -634,6 +635,36 @@ async fn fetch_rwa(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn free_receipts_are_prefixed_only_for_paths_the_profile_serves() {
+        let host = Some("https://api.geckoterminal.com/api/v2");
+        // Paths the free profile actually fetches get the host and lose /onchain.
+        assert_eq!(
+            host_prefixed_receipt(host, "/onchain/networks/solana/tokens/x/info"),
+            "https://api.geckoterminal.com/api/v2/networks/solana/tokens/x/info"
+        );
+        assert_eq!(
+            host_prefixed_receipt(host, "/onchain/simple/networks/solana/token_price/x"),
+            "https://api.geckoterminal.com/api/v2/simple/networks/solana/token_price/x"
+        );
+        // CoinGecko-only receipts must not claim a GeckoTerminal URL that 404s.
+        assert_eq!(
+            host_prefixed_receipt(
+                host,
+                "/global + /coins/top_gainers_losers + /search/trending"
+            ),
+            "/global + /coins/top_gainers_losers + /search/trending"
+        );
+        assert_eq!(
+            host_prefixed_receipt(host, "/news?coin_id=x&per_page=20"),
+            "/news?coin_id=x&per_page=20"
+        );
+        assert_eq!(
+            host_prefixed_receipt(host, "/rwas/list + /rwas/x?tokens=true"),
+            "/rwas/list + /rwas/x?tokens=true"
+        );
+    }
 
     #[test]
     fn cache_key_separates_profiles_and_receipts_name_the_free_host() {

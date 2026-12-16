@@ -187,7 +187,10 @@ bun install && bunx expo start --dev-client
 API (`api.geckoterminal.com/api/v2`) instead of the CoinGecko Pro onchain API.
 The schema is the same, so scans, safety verdicts, charts, alerts and the
 dossier keep working; the free profile is Solana-only and rate-limited
-(~30 req/min).
+(~30 req/min). The free profile has no top traders, live trades, news, market
+context or RWA feed (those endpoints are CoinGecko-only and return empty
+sections on the dossier), and Radar's AI-ranked recommendations list needs the
+default profile.
 
 ```bash
 # apps/api/.dev.vars
