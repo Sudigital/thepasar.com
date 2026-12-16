@@ -18,6 +18,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="index" options={{ title: 'Settings' }} />
       <Stack.Screen name="cluster" options={{ title: 'Cluster' }} />
       <Stack.Screen name="wallet" options={{ title: 'Wallet' }} />
+      <Stack.Screen name="activity" options={{ title: 'Activity' }} />
       <Stack.Screen name="wallet-lab/index" options={{ title: 'Wallet lab' }} />
       <Stack.Screen name="wallet-lab/wallet-actions" options={{ title: 'Wallet actions' }} />
     </Stack>

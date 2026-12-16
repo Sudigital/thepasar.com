@@ -65,6 +65,13 @@ export function SettingsFeatureEntry() {
           />
           <Separator />
           <SettingsRow
+            description="Wallet transactions and sealed checks"
+            icon="time-outline"
+            onPress={() => router.push('/settings/activity')}
+            title="Activity"
+          />
+          <Separator />
+          <SettingsRow
             description="Sign in, sign messages, and send transactions"
             icon="flask-outline"
             onPress={() => router.push('/settings/wallet-lab')}
