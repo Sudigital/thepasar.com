@@ -9,7 +9,7 @@ use thepasar_core::{
     parse_traders, parse_trades, parse_trending, rwa_candidate_ids, InsightMarketContext,
     InsightReceipt, TokenInsight,
 };
-use worker::{Date, Request, Response, Result, RouteContext};
+use worker::{Date, Error, Request, Response, Result, RouteContext};
 
 use super::auth;
 use super::error::{ok, ApiError};
@@ -160,6 +160,26 @@ fn receipt(endpoint: impl Into<String>, fetched_at: u64) -> InsightReceipt {
     }
 }
 
+/// Cache key for a dossier; the free profile is a different data source than
+/// CoinGecko, so the two must not share a cached payload or its receipts.
+fn insight_cache_key(receipt_host: Option<&str>, address: &str, timeframe: &str) -> String {
+    match receipt_host {
+        Some(host) => format!("{host}|{address}|{timeframe}"),
+        None => format!("{address}|{timeframe}"),
+    }
+}
+
+/// Rewrites a receipt endpoint for the active profile: the free profile serves
+/// the same paths from GeckoTerminal without the `/onchain` prefix, and the
+/// receipt names the host that actually answered.
+fn host_prefixed_receipt(receipt_host: Option<&str>, endpoint: &str) -> String {
+    let Some(host) = receipt_host else {
+        return endpoint.to_owned();
+    };
+    let path = endpoint.strip_prefix("/onchain/").unwrap_or(endpoint);
+    format!("{host}/{path}")
+}
+
 fn safety_receipt_endpoint(address: &str) -> String {
     format!(
         "/onchain/networks/solana/tokens/{address}/info + \
@@ -202,14 +222,15 @@ async fn handle_insights(req: Request, ctx: RouteContext<()>, demo: bool) -> Res
     }
 
     let now = now_unix();
-    let cache_key = format!("{address}|{}", spec.timeframe);
+    let client = PriceClient::from_env(&ctx.env);
+    let receipt_host = client.receipt_host().map(str::to_owned);
+    let cache_key = insight_cache_key(receipt_host.as_deref(), &address, spec.timeframe);
     if !refresh {
         if let Some(value) = cached_insight(&cache_key, now) {
             return ok(&value);
         }
     }
 
-    let client = PriceClient::from_env(&ctx.env);
     let info_path = format!("/onchain/networks/solana/tokens/{address}/info");
     let pools_path = format!("/onchain/networks/solana/tokens/{address}/pools?page=1&include=dex");
     let holders_path = format!("/onchain/networks/solana/tokens/{address}/top_holders?holders=20");
@@ -218,13 +239,36 @@ async fn handle_insights(req: Request, ctx: RouteContext<()>, demo: bool) -> Res
     );
     let trades_path = format!("/onchain/networks/solana/tokens/{address}/trades?per_page=50");
 
+    let free = client.is_free();
     let (info_result, pools_result, price_result, holders_result, traders_result, trades_result) = futures::join!(
         client.fetch_json(&info_path),
         client.fetch_json(&pools_path),
         client.fetch_token_price_body(&address),
-        client.fetch_json(&holders_path),
-        client.fetch_json(&traders_path),
-        client.fetch_json(&trades_path),
+        async {
+            if free {
+                client.fetch_top_holders_rpc(&address).await
+            } else {
+                client.fetch_json(&holders_path).await
+            }
+        },
+        async {
+            if free {
+                Err(Error::RustError(
+                    "top traders are not available on the free data profile".to_owned(),
+                ))
+            } else {
+                client.fetch_json(&traders_path).await
+            }
+        },
+        async {
+            if free {
+                Err(Error::RustError(
+                    "live trades are not available on the free data profile".to_owned(),
+                ))
+            } else {
+                client.fetch_json(&trades_path).await
+            }
+        },
     );
 
     let info = match info_result {
@@ -478,6 +522,12 @@ async fn handle_insights(req: Request, ctx: RouteContext<()>, demo: bool) -> Res
         fetched_at: now,
     };
 
+    let mut payload = payload;
+    if let Some(host) = receipt_host.as_deref() {
+        for entry in payload.receipts.values_mut() {
+            entry.endpoint = host_prefixed_receipt(Some(host), &entry.endpoint);
+        }
+    }
     let value = serde_json::to_value(&payload)?;
     remember_insight(&cache_key, &value, now);
     ok(&value)
@@ -584,6 +634,33 @@ async fn fetch_rwa(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cache_key_separates_profiles_and_receipts_name_the_free_host() {
+        assert_eq!(insight_cache_key(None, "mint", "1h"), "mint|1h");
+        assert_eq!(
+            insight_cache_key(Some("https://api.geckoterminal.com/api/v2"), "mint", "1h"),
+            "https://api.geckoterminal.com/api/v2|mint|1h"
+        );
+        assert_eq!(
+            host_prefixed_receipt(None, "/onchain/networks/x"),
+            "/onchain/networks/x"
+        );
+        assert_eq!(
+            host_prefixed_receipt(
+                Some("https://api.geckoterminal.com/api/v2"),
+                "/onchain/networks/x"
+            ),
+            "https://api.geckoterminal.com/api/v2/networks/x"
+        );
+        assert_eq!(
+            host_prefixed_receipt(
+                Some("https://api.geckoterminal.com/api/v2"),
+                "/onchain/simple/networks/x"
+            ),
+            "https://api.geckoterminal.com/api/v2/simple/networks/x"
+        );
+    }
 
     #[test]
     fn demo_requests_cannot_bypass_the_insight_cache() {

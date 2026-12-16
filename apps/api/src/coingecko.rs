@@ -14,6 +14,8 @@ use worker::wasm_bindgen::JsValue;
 use worker::{console_warn, Date, Delay, Env, Error, Fetch, Method, Request, RequestInit, Result};
 
 const DEFAULT_BASE_URL: &str = "https://pro-api.coingecko.com/api/v3";
+const FREE_BASE_URL: &str = "https://api.geckoterminal.com/api/v2";
+const DEFAULT_SOLANA_RPC_URL: &str = "https://api.mainnet-beta.solana.com";
 const MAX_ATTEMPTS: usize = 3;
 const CACHE_TTL_SECS: u64 = 300;
 const CACHE_LIMIT: usize = 256;
@@ -150,26 +152,129 @@ fn remember_meta(address: &str, meta: &TokenMeta, now: u64) {
     });
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Profile {
+    CoinGecko,
+    Free,
+}
+
 pub struct PriceClient {
     base_url: String,
     api_key: Option<String>,
+    profile: Profile,
+    rpc_url: Option<String>,
 }
 
 impl PriceClient {
     pub fn from_env(env: &Env) -> Self {
+        let data_source = env
+            .var("THEPASAR_DATA_SOURCE")
+            .map(|value| value.to_string())
+            .ok();
         let base_url = env
             .var("COINGECKO_BASE_URL")
             .map(|value| value.to_string())
-            .unwrap_or_else(|_| DEFAULT_BASE_URL.to_owned());
+            .ok();
         let api_key = env
             .secret("COINGECKO_API_KEY")
             .ok()
             .map(|value| value.to_string())
             .filter(|value| !value.is_empty());
+        let rpc_url = env
+            .secret("SOLANA_RPC_URL")
+            .ok()
+            .map(|value| value.to_string())
+            .filter(|value| !value.is_empty());
+
+        Self::from_settings(
+            data_source.as_deref(),
+            base_url.as_deref(),
+            api_key.as_deref(),
+            rpc_url.as_deref(),
+        )
+    }
+
+    pub fn from_settings(
+        data_source: Option<&str>,
+        base_url: Option<&str>,
+        api_key: Option<&str>,
+        rpc_url: Option<&str>,
+    ) -> Self {
+        let profile = match data_source
+            .map(str::trim)
+            .map(str::to_ascii_lowercase)
+            .as_deref()
+        {
+            Some("free") => Profile::Free,
+            _ => Profile::CoinGecko,
+        };
+        let base_url = match profile {
+            // The free profile never reuses the CoinGecko host var: a
+            // deployment that keeps COINGECKO_BASE_URL pointed at the paid
+            // API must not send keyless requests there.
+            Profile::Free => base_url
+                .filter(|url| !url.trim_start().starts_with(DEFAULT_BASE_URL))
+                .map(str::to_owned)
+                .unwrap_or_else(|| FREE_BASE_URL.to_owned()),
+            Profile::CoinGecko => base_url
+                .map(str::to_owned)
+                .unwrap_or_else(|| DEFAULT_BASE_URL.to_owned()),
+        };
+        let api_key = match profile {
+            Profile::Free => None,
+            Profile::CoinGecko => api_key.filter(|value| !value.is_empty()).map(str::to_owned),
+        };
+
+        let rpc_url = match profile {
+            Profile::Free => Some(
+                rpc_url
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| DEFAULT_SOLANA_RPC_URL.to_owned()),
+            ),
+            Profile::CoinGecko => rpc_url.map(str::to_owned),
+        };
 
         Self {
             base_url: base_url.trim_end_matches('/').to_owned(),
             api_key,
+            profile,
+            rpc_url,
+        }
+    }
+
+    /// Receipt host for the active profile: `None` on CoinGecko keeps the
+    /// existing relative CoinGecko paths; the free profile names the host that
+    /// actually answered.
+    pub fn receipt_host(&self) -> Option<&str> {
+        match self.profile {
+            Profile::CoinGecko => None,
+            Profile::Free => Some(self.base_url.as_str()),
+        }
+    }
+
+    pub fn is_free(&self) -> bool {
+        self.profile == Profile::Free
+    }
+
+    /// Top holders for the free profile (RPC); CoinGecko callers keep their own
+    /// `/top_holders` fetch.
+    pub(crate) async fn fetch_top_holders_rpc(&self, address: &str) -> Result<Value> {
+        self.fetch_top_holders_free(address).await
+    }
+
+    /// Rewrites a CoinGecko onchain path for the active profile. GeckoTerminal
+    /// serves the same resources without the `/onchain` prefix.
+    fn endpoint(&self, path: &str) -> String {
+        match self.profile {
+            Profile::CoinGecko => path.to_owned(),
+            Profile::Free => path
+                .strip_prefix("/onchain/networks")
+                .map(|rest| format!("/networks{rest}"))
+                .or_else(|| {
+                    path.strip_prefix("/onchain/simple")
+                        .map(|rest| format!("/simple{rest}"))
+                })
+                .unwrap_or_else(|| path.to_owned()),
         }
     }
 
@@ -187,6 +292,11 @@ impl PriceClient {
                 let path = format!(
                     "/simple/price?ids={asset}&vs_currencies={currency}&include_24hr_change=true&include_market_cap=true&include_24hr_vol=true&include_last_updated_at=true"
                 );
+                if self.profile == Profile::Free {
+                    return Err(Error::RustError(format!(
+                        "asset `{asset}` is not a Solana token; the free data profile only serves Solana addresses"
+                    )));
+                }
                 let body = self.fetch_json(&path).await?;
                 parse_simple_price(&asset, &currency, &body)
                     .map_err(|err| Error::RustError(err.to_string()))
@@ -232,17 +342,26 @@ impl PriceClient {
                 console_warn!("price unavailable for {address}: {err}");
                 json!({})
             });
-        let top_holders = match self
-            .fetch_json(&format!(
-                "/onchain/networks/solana/tokens/{address}/top_holders?holders=20"
-            ))
-            .await
-        {
-            Ok(body) => Some(body),
-            Err(err) => {
-                console_warn!("top holders unavailable for {address}: {err}");
-                None
-            }
+        let top_holders = match self.profile {
+            Profile::Free => match self.fetch_top_holders_free(&address).await {
+                Ok(body) => Some(body),
+                Err(err) => {
+                    console_warn!("RPC top holders unavailable for {address}: {err}");
+                    None
+                }
+            },
+            Profile::CoinGecko => match self
+                .fetch_json(&format!(
+                    "/onchain/networks/solana/tokens/{address}/top_holders?holders=20"
+                ))
+                .await
+            {
+                Ok(body) => Some(body),
+                Err(err) => {
+                    console_warn!("top holders unavailable for {address}: {err}");
+                    None
+                }
+            },
         };
 
         parse_token_facts(
@@ -331,7 +450,7 @@ impl PriceClient {
     }
 
     pub(crate) async fn fetch_json(&self, path: &str) -> Result<Value> {
-        let url = format!("{}{path}", self.base_url);
+        let url = format!("{}{}", self.base_url, self.endpoint(path));
 
         for attempt in 0..MAX_ATTEMPTS {
             let mut request = Request::new(&url, Method::Get)?;
@@ -367,6 +486,44 @@ impl PriceClient {
         }
 
         Err(Error::RustError("CoinGecko retries exhausted".to_owned()))
+    }
+
+    /// POST one Solana JSON-RPC call and return the parsed JSON response.
+    async fn rpc_call(&self, method: &str, params: Value) -> Result<Value> {
+        let url = self
+            .rpc_url
+            .clone()
+            .ok_or_else(|| Error::RustError("SOLANA_RPC_URL is not configured".to_owned()))?;
+        let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
+        let mut init = RequestInit::new();
+        init.with_method(Method::Post);
+        init.with_body(Some(JsValue::from_str(&body.to_string())));
+        let mut request = Request::new_with_init(&url, &init)?;
+        request
+            .headers_mut()?
+            .set("content-type", "application/json")?;
+
+        let mut response = Fetch::Request(request).send().await?;
+        let status = response.status_code();
+        if !(200..300).contains(&status) {
+            let text = response.text().await.unwrap_or_default();
+            return Err(Error::RustError(format!(
+                "Solana RPC returned HTTP {status}: {}",
+                truncate(&text, 200)
+            )));
+        }
+        response.json().await
+    }
+
+    /// Top holders for the free profile: GeckoTerminal has no `top_holders`,
+    /// so the largest token accounts come from Solana RPC.
+    async fn fetch_top_holders_free(&self, address: &str) -> Result<Value> {
+        let largest = self
+            .rpc_call("getTokenLargestAccounts", json!([address]))
+            .await?;
+        let supply = self.rpc_call("getTokenSupply", json!([address])).await?;
+        top_holders_from_rpc(&largest, &supply)
+            .ok_or_else(|| Error::RustError(format!("RPC returned no holders for {address}")))
     }
 
     /// Build a recommended watchlist from JEV scores, CoinGecko Solana top
@@ -769,6 +926,39 @@ fn best_pool(pools: &Value) -> Option<PoolPick> {
         .max_by(|left, right| left.reserve.total_cmp(&right.reserve))
 }
 
+/// Builds the CoinGecko `top_holders` body from Solana JSON-RPC
+/// `getTokenLargestAccounts` and `getTokenSupply` results, so the existing
+/// `parse_token_facts` / `top10_excluding_lp` path consumes it unchanged. The
+/// percentages are raw account shares: the free profile cannot label LP vaults
+/// the way CoinGecko's holder feed does, so this is an underestimate of
+/// non-LP concentration and never a fabricated LP-excluded number.
+fn top_holders_from_rpc(largest: &Value, supply: &Value) -> Option<Value> {
+    let accounts = largest.pointer("/result/value")?.as_array()?;
+    let total = supply.pointer("/result/value/uiAmount")?.as_f64()?;
+    if total <= 0.0 || accounts.is_empty() {
+        return None;
+    }
+    let mut holders = Vec::new();
+    for (rank, entry) in accounts.iter().take(20).enumerate() {
+        let Some(address) = entry.get("address").and_then(Value::as_str) else {
+            continue;
+        };
+        let Some(amount) = entry.get("uiAmount").and_then(Value::as_f64) else {
+            continue;
+        };
+        holders.push(json!({
+            "rank": rank + 1,
+            "address": address,
+            "amount": amount,
+            "percentage": (amount / total) * 100.0,
+        }));
+    }
+    if holders.is_empty() {
+        return None;
+    }
+    Some(json!({ "data": { "attributes": { "holders": holders } } }))
+}
+
 fn now_unix() -> u64 {
     Date::now().as_millis() / 1_000
 }
@@ -895,6 +1085,82 @@ fn normalize_brief_messages(raw: Option<&Value>, snapshot: &Value) -> Vec<Value>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rpc_top_holders_builds_the_coingecko_holders_shape() {
+        let largest = json!({
+            "jsonrpc": "2.0", "id": 1,
+            "result": { "context": { "slot": 1 }, "value": [
+                { "address": "A1", "amount": "30000", "decimals": 5, "uiAmount": 30000.0, "uiAmountString": "30000.0" },
+                { "address": "A2", "amount": "20000", "decimals": 5, "uiAmount": 20000.0, "uiAmountString": "20000.0" }
+            ] }
+        });
+        let supply = json!({
+            "jsonrpc": "2.0", "id": 2,
+            "result": { "context": { "slot": 1 }, "value": { "amount": "100000", "decimals": 5, "uiAmount": 100000.0, "uiAmountString": "100000.0" } }
+        });
+        let body = top_holders_from_rpc(&largest, &supply).unwrap();
+        let holders = body
+            .pointer("/data/attributes/holders")
+            .unwrap()
+            .as_array()
+            .unwrap();
+        assert_eq!(holders.len(), 2);
+        assert_eq!(holders[0]["percentage"].as_f64(), Some(30.0));
+        assert_eq!(holders[1]["percentage"].as_f64(), Some(20.0));
+        // missing or empty RPC results yield None rather than a zero percentage
+        assert!(top_holders_from_rpc(&json!({}), &supply).is_none());
+        assert!(top_holders_from_rpc(&largest, &json!({})).is_none());
+    }
+
+    #[test]
+    fn free_profile_ignores_the_coingecko_base_url_var() {
+        // A deployment keeping COINGECKO_BASE_URL must not send the free profile
+        // to the paid CoinGecko host without a key.
+        let client = PriceClient::from_settings(
+            Some("free"),
+            Some("https://pro-api.coingecko.com/api/v3"),
+            None,
+            None,
+        );
+        assert_eq!(client.base_url, "https://api.geckoterminal.com/api/v2");
+    }
+
+    #[test]
+    fn free_profile_points_at_geckoterminal_without_a_key() {
+        let client =
+            PriceClient::from_settings(Some("free"), None, Some("should-not-be-sent"), None);
+        assert_eq!(client.base_url, "https://api.geckoterminal.com/api/v2");
+        assert_eq!(client.api_key, None);
+        assert_eq!(client.profile, Profile::Free);
+    }
+
+    #[test]
+    fn default_profile_stays_coingecko_with_key() {
+        let client = PriceClient::from_settings(None, None, Some("k"), None);
+        assert_eq!(client.base_url, DEFAULT_BASE_URL);
+        assert_eq!(client.api_key.as_deref(), Some("k"));
+        assert_eq!(client.profile, Profile::CoinGecko);
+    }
+
+    #[test]
+    fn free_profile_rewrites_onchain_paths() {
+        let client = PriceClient::from_settings(Some("free"), None, None, None);
+        let path = client.endpoint("/onchain/networks/solana/tokens/abc/info");
+        assert_eq!(path, "/networks/solana/tokens/abc/info");
+        let price = client.endpoint(
+            "/onchain/simple/networks/solana/token_price/abc?include_24hr_price_change=true",
+        );
+        assert_eq!(
+            price,
+            "/simple/networks/solana/token_price/abc?include_24hr_price_change=true"
+        );
+        let coingecko = PriceClient::from_settings(None, None, None, None);
+        assert_eq!(
+            coingecko.endpoint("/onchain/networks/solana/tokens/abc/info"),
+            "/onchain/networks/solana/tokens/abc/info"
+        );
+    }
 
     #[test]
     fn rejects_ai_messages_that_contain_digits() {

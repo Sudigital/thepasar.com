@@ -181,6 +181,27 @@ cd apps/mobile && cp .env.example .env          # EXPO_PUBLIC_API_URL
 bun install && bunx expo start --dev-client
 ```
 
+### Run without a CoinGecko key
+
+`THEPASAR_DATA_SOURCE=free` points the API at the keyless GeckoTerminal public
+API (`api.geckoterminal.com/api/v2`) instead of the CoinGecko Pro onchain API.
+The schema is the same, so scans, safety verdicts, charts, alerts and the
+dossier keep working; the free profile is Solana-only and rate-limited
+(~30 req/min).
+
+```bash
+# apps/api/.dev.vars
+THEPASAR_DATA_SOURCE=free
+SOLANA_RPC_URL=https://api.mainnet-beta.solana.com   # optional, for top holders
+```
+
+CoinGecko ids (`bitcoin`, `ethereum`) only work on the default profile
+(`THEPASAR_DATA_SOURCE=coingecko`, requires `COINGECKO_API_KEY`). Top holders
+come from Solana RPC on the free profile and are raw account shares (LP vaults
+are not labelled), so treat the concentration as an estimate. Receipts name the
+host that actually answered. The decision and the probed endpoint matrix are
+in ADR 0007.
+
 ## Checks
 
 ```bash
