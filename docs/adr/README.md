@@ -8,3 +8,4 @@
 | [0004](0004-mobile-visual-language.md)           | Mobile visual language: hazard placard on the Pasar palette | Superseded by 0005 |
 | [0005](0005-tamagui-default-mobile-ui.md)        | Tamagui default UI for Pasar Scan        | Accepted |
 | [0006](0006-client-side-deterministic-forecasts.md) | Client-side deterministic forecasts | Accepted |
+| [0007](0007-keyless-data-source-profile.md)      | Keyless data-source profile for the API  | Accepted |
