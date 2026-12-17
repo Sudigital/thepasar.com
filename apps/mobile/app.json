@@ -51,7 +51,7 @@
       ],
       "expo-web-browser"
     ],
-    "scheme": "pasarsan",
+    "scheme": ["thepasar", "pasarsan"],
     "slug": "thepasar",
     "userInterfaceStyle": "dark",
     "web": {

@@ -49,6 +49,9 @@ with the same wallet keeps one set of rows.
 - The app needs a Privy app client id (`EXPO_PUBLIC_PRIVY_CLIENT_ID`) with
   wallet login enabled, plus `@privy-io/expo` and its native peers, so the APK
   is rebuilt.
+- The dashboard registers `com.thepasar.scanner` as an allowed app identifier
+  and `thepasar` as an allowed app URL scheme, so `app.json` exposes both
+  `thepasar` and the existing `pasarsan` scheme.
 - Sign-in needs a wallet that can sign messages; Phantom and the Fake Wallet
   both do. A device without one can still scan, but Radar and the dossier show
   a sign-in gate.
