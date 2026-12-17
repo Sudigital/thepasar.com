@@ -42,9 +42,16 @@
         }
       ],
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Pasar Scan reads a token QR code with the camera."
+        }
+      ],
+      "expo-web-browser"
     ],
-    "scheme": "pasarsan",
+    "scheme": ["thepasar", "pasarsan"],
     "slug": "thepasar",
     "userInterfaceStyle": "dark",
     "web": {

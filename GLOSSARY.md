@@ -37,6 +37,10 @@ term is resolved, add it here; keep this page vocabulary only.
   CoinGecko groups every issuer's token for one underlying as one RWA asset.
 - **Watchlist** - the user's saved Solana mints.
 - **Watch rule** - one metric/operator/threshold the API checks on an interval.
+- **Wallet sign-in** - Pasar Scan's session: the Solana wallet signs a Privy SIWS
+  message through Mobile Wallet Adapter and Privy issues the token the API
+  verifies. The wallet address is a linked account; the Privy subject keys the
+  user's rows.
 - **Strategy** - a saved combination of signal modules and guardrail filters,
   backtested in the browser and evaluated by the live monitor.
 - **Signal module** - one selectable entry/exit rule computed from OHLCV, such

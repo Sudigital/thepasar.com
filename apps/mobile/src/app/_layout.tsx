@@ -1,11 +1,11 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
-import { Tabs } from 'expo-router/js-tabs'
+import { PrivyProvider } from '@privy-io/expo'
+import { Stack } from 'expo-router'
+import { useEffect } from 'react'
 import * as SplashScreen from 'expo-splash-screen'
-import { useEffect, type ComponentProps } from 'react'
-import { type ColorValue } from 'react-native'
 import { TamaguiProvider, useTheme } from 'tamagui'
 
 import { AppProviders } from '@/features/core/data-access/app-providers'
+import { PRIVY_APP_ID, PRIVY_CLIENT_ID } from '@/lib/privy'
 import { tamaguiConfig } from '../../tamagui.config'
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined)
@@ -17,72 +17,29 @@ export default function Layout() {
 
   return (
     <TamaguiProvider config={tamaguiConfig} defaultTheme="dark">
-      <AppProviders>
-        <AppTabs />
-      </AppProviders>
+      <PrivyProvider appId={PRIVY_APP_ID} clientId={PRIVY_CLIENT_ID || undefined}>
+        <AppProviders>
+          <AppStack />
+        </AppProviders>
+      </PrivyProvider>
     </TamaguiProvider>
   )
 }
 
-type TabIconName = ComponentProps<typeof Ionicons>['name']
-
-function TabIcon({ color, icon, size }: { color: ColorValue; icon: TabIconName; size: number }) {
-  return <Ionicons color={color as string} name={icon} size={size} />
-}
-
-function AppTabs() {
+function AppStack() {
   const theme = useTheme()
-  const backgroundColor = theme.background.val
-  const borderColor = theme['border-color']?.val ?? backgroundColor
-  const color = theme.color.val
-  const mutedColor = theme['color-10']?.val ?? color
-  const activeColor = theme['accent-background']?.val ?? color
 
   return (
-    <Tabs
+    <Stack
       screenOptions={{
-        headerShown: false,
-        sceneStyle: { backgroundColor },
-        tabBarActiveTintColor: activeColor,
-        tabBarHideOnKeyboard: true,
-        tabBarInactiveTintColor: mutedColor,
-        tabBarStyle: {
-          backgroundColor,
-          borderTopColor: borderColor,
-          borderTopWidth: 1,
-          height: 64,
-          paddingBottom: 8,
-          paddingTop: 8,
-        },
+        contentStyle: { backgroundColor: theme.background.val },
+        headerStyle: { backgroundColor: theme.background.val },
+        headerTintColor: theme.color.val,
+        headerTitleStyle: { color: theme.color.val },
       }}
     >
-      <Tabs.Screen
-        name="(scan)"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <TabIcon color={color} icon={focused ? 'scan' : 'scan-outline'} size={size} />
-          ),
-          title: 'Scan',
-        }}
-      />
-      <Tabs.Screen
-        name="activity"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <TabIcon color={color} icon={focused ? 'time' : 'time-outline'} size={size} />
-          ),
-          title: 'Activity',
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <TabIcon color={color} icon={focused ? 'settings' : 'settings-outline'} size={size} />
-          ),
-          title: 'Settings',
-        }}
-      />
-    </Tabs>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="token/[address]" options={{ title: 'Token insight' }} />
+    </Stack>
   )
 }
