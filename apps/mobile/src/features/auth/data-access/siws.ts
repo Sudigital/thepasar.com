@@ -1,5 +1,3 @@
-import { getBase58Decoder } from '@solana/kit'
-
 export type SiwsChain = 'solana:mainnet' | 'solana:devnet' | 'solana:testnet'
 
 /**
@@ -13,11 +11,11 @@ export function siwsChainForCluster(clusterId: string): SiwsChain {
   return 'solana:devnet'
 }
 
-/** Privy expects the wallet signature as base58, not the raw bytes or base64. */
+/** Privy expects the wallet signature as base64 (`Buffer.from(bytes).toString('base64')`). */
 export function encodeSiwsSignature(signature: Uint8Array | null | undefined): string {
   if (!signature || signature.length === 0) {
     throw new Error('The wallet returned no signature. Try signing in again.')
   }
 
-  return getBase58Decoder().decode(signature)
+  return Buffer.from(signature).toString('base64')
 }
