@@ -175,18 +175,30 @@ fn insight_cache_key(receipt_host: Option<&str>, address: &str, timeframe: &str)
 /// are, because GeckoTerminal does not answer them and the receipt must not
 /// claim a URL that 404s.
 fn host_prefixed_receipt(receipt_host: Option<&str>, endpoint: &str) -> String {
-    let (Some(host), Some(path)) = (receipt_host, endpoint.strip_prefix("/onchain/")) else {
+    let Some(host) = receipt_host else {
         return endpoint.to_owned();
     };
-    format!("{host}/{path}")
+    endpoint
+        .split(" + ")
+        .map(|segment| match segment.strip_prefix("/onchain/") {
+            Some(path) => format!("{host}/{path}"),
+            None => segment.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join(" + ")
 }
 
-fn safety_receipt_endpoint(address: &str) -> String {
+fn safety_receipt_endpoint(address: &str, free: bool) -> String {
+    let holders = if free {
+        "Solana RPC getTokenLargestAccounts + getTokenSupply".to_owned()
+    } else {
+        format!("/onchain/networks/solana/tokens/{address}/top_holders?holders=20")
+    };
     format!(
         "/onchain/networks/solana/tokens/{address}/info + \
          /onchain/networks/solana/tokens/{address}/pools?page=1&include=dex + \
          /onchain/simple/networks/solana/token_price/{address}?include_24hr_price_change=true + \
-         /onchain/networks/solana/tokens/{address}/top_holders?holders=20"
+         {holders}"
     )
 }
 
@@ -313,7 +325,7 @@ async fn handle_insights(req: Request, ctx: RouteContext<()>, demo: bool) -> Res
     );
     receipts.insert(
         "safety".to_owned(),
-        receipt(safety_receipt_endpoint(&address), now),
+        receipt(safety_receipt_endpoint(&address, free), now),
     );
     if let Some(err) = pools_error {
         errors.insert("pools".to_owned(), err);
@@ -350,13 +362,14 @@ async fn handle_insights(req: Request, ctx: RouteContext<()>, demo: bool) -> Res
         if let Err(err) = &holders_result {
             errors.insert("holders".to_owned(), err.to_string());
         }
-        receipts.insert(
-            "holders".to_owned(),
-            receipt(
-                format!("/onchain/networks/solana/tokens/{address}/top_holders?holders=20"),
-                now,
-            ),
-        );
+        if holders_result.is_ok() {
+            let endpoint = if free {
+                "Solana RPC getTokenLargestAccounts + getTokenSupply".to_owned()
+            } else {
+                format!("/onchain/networks/solana/tokens/{address}/top_holders?holders=20")
+            };
+            receipts.insert("holders".to_owned(), receipt(endpoint, now));
+        }
         holders
     };
 
@@ -379,15 +392,17 @@ async fn handle_insights(req: Request, ctx: RouteContext<()>, demo: bool) -> Res
             }
         };
         traders.truncate(MAX_TRADERS);
-        receipts.insert(
-            "traders".to_owned(),
-            receipt(
-                format!(
-                    "/onchain/networks/solana/tokens/{address}/top_traders?traders=20&sort=realized_pnl_usd_desc"
+        if traders_result.is_ok() {
+            receipts.insert(
+                "traders".to_owned(),
+                receipt(
+                    format!(
+                        "/onchain/networks/solana/tokens/{address}/top_traders?traders=20&sort=realized_pnl_usd_desc"
+                    ),
+                    now,
                 ),
-                now,
-            ),
-        );
+            );
+        }
         traders
     };
 
@@ -400,13 +415,15 @@ async fn handle_insights(req: Request, ctx: RouteContext<()>, demo: bool) -> Res
             }
         };
         trades.truncate(MAX_TRADES);
-        receipts.insert(
-            "trades".to_owned(),
-            receipt(
-                format!("/onchain/networks/solana/tokens/{address}/trades?per_page=50"),
-                now,
-            ),
-        );
+        if trades_result.is_ok() {
+            receipts.insert(
+                "trades".to_owned(),
+                receipt(
+                    format!("/onchain/networks/solana/tokens/{address}/trades?per_page=50"),
+                    now,
+                ),
+            );
+        }
         trades
     };
 
@@ -431,77 +448,93 @@ async fn handle_insights(req: Request, ctx: RouteContext<()>, demo: bool) -> Res
         None => Vec::new(),
     };
 
-    let market_context = match cached_market_context(now) {
-        Some((context, fetched_at)) => {
-            receipts.insert(
-                "market_context".to_owned(),
-                receipt(
-                    "/global + /coins/top_gainers_losers + /search/trending",
-                    fetched_at,
-                ),
-            );
-            Some(context)
-        }
-        None => {
-            let (global, movers, trending) = futures::join!(
-                client.fetch_json("/global"),
-                client.fetch_json(
-                    "/coins/top_gainers_losers?vs_currency=usd&duration=24h&top_coins=1000"
-                ),
-                client.fetch_json("/search/trending"),
-            );
-            let mut context = InsightMarketContext::default();
-            if let Ok(body) = global {
-                context.global = parse_global(&body);
-            }
-            if let Ok(body) = movers {
-                let (gainers, losers) = parse_movers(&body);
-                context.gainers = gainers;
-                context.losers = losers;
-            }
-            if let Ok(body) = trending {
-                context.trending = parse_trending(&body);
-            }
-            if context.global.is_some()
-                || !context.gainers.is_empty()
-                || !context.losers.is_empty()
-                || !context.trending.is_empty()
-            {
-                remember_market_context(&context, now);
+    let market_context = if free {
+        errors.insert(
+            "market_context".to_owned(),
+            "Market context is not available on the free data profile.".to_owned(),
+        );
+        None
+    } else {
+        match cached_market_context(now) {
+            Some((context, fetched_at)) => {
                 receipts.insert(
                     "market_context".to_owned(),
                     receipt(
                         "/global + /coins/top_gainers_losers + /search/trending",
-                        now,
+                        fetched_at,
                     ),
                 );
                 Some(context)
-            } else {
-                errors.insert(
-                    "market_context".to_owned(),
-                    "Market context is unavailable.".to_owned(),
+            }
+            None => {
+                let (global, movers, trending) = futures::join!(
+                    client.fetch_json("/global"),
+                    client.fetch_json(
+                        "/coins/top_gainers_losers?vs_currency=usd&duration=24h&top_coins=1000"
+                    ),
+                    client.fetch_json("/search/trending"),
                 );
-                None
+                let mut context = InsightMarketContext::default();
+                if let Ok(body) = global {
+                    context.global = parse_global(&body);
+                }
+                if let Ok(body) = movers {
+                    let (gainers, losers) = parse_movers(&body);
+                    context.gainers = gainers;
+                    context.losers = losers;
+                }
+                if let Ok(body) = trending {
+                    context.trending = parse_trending(&body);
+                }
+                if context.global.is_some()
+                    || !context.gainers.is_empty()
+                    || !context.losers.is_empty()
+                    || !context.trending.is_empty()
+                {
+                    remember_market_context(&context, now);
+                    receipts.insert(
+                        "market_context".to_owned(),
+                        receipt(
+                            "/global + /coins/top_gainers_losers + /search/trending",
+                            now,
+                        ),
+                    );
+                    Some(context)
+                } else {
+                    errors.insert(
+                        "market_context".to_owned(),
+                        "Market context is unavailable.".to_owned(),
+                    );
+                    None
+                }
             }
         }
     };
 
-    let rwa = match &token {
-        Some(token) => {
-            let symbol = token.symbol.as_deref().unwrap_or_default();
-            let name = token.name.as_deref().unwrap_or_default();
-            fetch_rwa(
-                &client,
-                &address,
-                symbol,
-                name,
-                token.coingecko_coin_id.as_deref(),
-                &mut errors,
-                &mut receipts,
-            )
-            .await
+    let rwa = if free {
+        errors.insert(
+            "rwa".to_owned(),
+            "Tokenized-stock data is not available on the free data profile.".to_owned(),
+        );
+        None
+    } else {
+        match &token {
+            Some(token) => {
+                let symbol = token.symbol.as_deref().unwrap_or_default();
+                let name = token.name.as_deref().unwrap_or_default();
+                fetch_rwa(
+                    &client,
+                    &address,
+                    symbol,
+                    name,
+                    token.coingecko_coin_id.as_deref(),
+                    &mut errors,
+                    &mut receipts,
+                )
+                .await
+            }
+            None => None,
         }
-        None => None,
     };
 
     let payload = TokenInsight {
@@ -709,11 +742,27 @@ mod tests {
 
     #[test]
     fn safety_receipt_lists_every_token_fact_source() {
-        let endpoint = safety_receipt_endpoint("mint");
+        let endpoint = safety_receipt_endpoint("mint", false);
         assert!(endpoint.contains("/tokens/mint/info"));
         assert!(endpoint.contains("/tokens/mint/pools"));
         assert!(endpoint.contains("/token_price/mint"));
         assert!(endpoint.contains("/tokens/mint/top_holders"));
+    }
+
+    #[test]
+    fn free_safety_receipt_names_the_rpc_and_prefixes_every_segment() {
+        let host = Some("https://api.geckoterminal.com/api/v2");
+        let receipt = host_prefixed_receipt(host, &safety_receipt_endpoint("mint", true));
+        assert!(receipt
+            .contains("https://api.geckoterminal.com/api/v2/networks/solana/tokens/mint/info"));
+        assert!(receipt
+            .contains("https://api.geckoterminal.com/api/v2/networks/solana/tokens/mint/pools"));
+        assert!(receipt.contains(
+            "https://api.geckoterminal.com/api/v2/simple/networks/solana/token_price/mint"
+        ));
+        assert!(receipt.contains("Solana RPC getTokenLargestAccounts + getTokenSupply"));
+        assert!(!receipt.contains("/onchain/"));
+        assert!(!receipt.contains("top_holders"));
     }
 
     #[test]

@@ -256,12 +256,6 @@ impl PriceClient {
         self.profile == Profile::Free
     }
 
-    /// Top holders for the free profile (RPC); CoinGecko callers keep their own
-    /// `/top_holders` fetch.
-    pub(crate) async fn fetch_top_holders_rpc(&self, address: &str) -> Result<Value> {
-        self.fetch_top_holders_free(address).await
-    }
-
     /// Rewrites a CoinGecko onchain path for the active profile. GeckoTerminal
     /// serves the same resources without the `/onchain` prefix.
     fn endpoint(&self, path: &str) -> String {
@@ -343,7 +337,7 @@ impl PriceClient {
                 json!({})
             });
         let top_holders = match self.profile {
-            Profile::Free => match self.fetch_top_holders_free(&address).await {
+            Profile::Free => match self.fetch_top_holders_rpc(&address).await {
                 Ok(body) => Some(body),
                 Err(err) => {
                     console_warn!("RPC top holders unavailable for {address}: {err}");
@@ -536,7 +530,7 @@ impl PriceClient {
     /// Top holders for the free profile: GeckoTerminal has no `top_holders`,
     /// so the largest token accounts come from Solana RPC. The two calls are
     /// independent and run together to keep a scan to one round trip.
-    async fn fetch_top_holders_free(&self, address: &str) -> Result<Value> {
+    pub(crate) async fn fetch_top_holders_rpc(&self, address: &str) -> Result<Value> {
         let (largest, supply) = futures::join!(
             self.rpc_call("getTokenLargestAccounts", json!([address])),
             self.rpc_call("getTokenSupply", json!([address])),
