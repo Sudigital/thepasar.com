@@ -159,6 +159,7 @@ export function ScanFeatureEntry() {
                 sealError={sealError}
                 sealedUrl={sealedUrl}
                 sealing={isSealing}
+                signature={signature}
               />
             </Animated.View>
           ) : (

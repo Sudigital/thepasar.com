@@ -1,10 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
+import { usePrivy } from '@privy-io/expo'
+import { useQueryClient } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import Constants from 'expo-constants'
 import { useRouter } from 'expo-router'
-import type { ComponentProps } from 'react'
+import { type ComponentProps, useState } from 'react'
 import { ScrollView } from 'react-native'
-import { Card, Separator, Text, XStack, YStack, useTheme } from 'tamagui'
+import { Button, Card, Separator, Text, XStack, YStack, useTheme } from 'tamagui'
+
+import { signOut } from '@/features/auth/data-access/sign-out'
 
 import packageJson from '../../../package.json'
 
@@ -41,8 +45,21 @@ function SettingsRow({
 export function SettingsFeatureEntry() {
   const router = useRouter()
   const { account } = useMobileWallet()
+  const { logout, user } = usePrivy()
+  const queryClient = useQueryClient()
+  const [signingOut, setSigningOut] = useState(false)
   const appName = Constants.expoConfig?.name ?? 'Pasar Scan'
   const appVersion = packageJson.version
+
+  async function handleSignOut() {
+    if (signingOut) return
+    setSigningOut(true)
+    try {
+      await signOut(logout, () => queryClient.clear())
+    } finally {
+      setSigningOut(false)
+    }
+  }
 
   return (
     <ScrollView contentContainerStyle={{ gap: 16, padding: 16, paddingBottom: 32 }} style={{ flex: 1 }}>
@@ -78,6 +95,16 @@ export function SettingsFeatureEntry() {
             title="Wallet lab"
           />
         </Card>
+        {user ? (
+          <Button
+            accessibilityRole="button"
+            disabled={signingOut}
+            onPress={() => void handleSignOut()}
+            variant="outlined"
+          >
+            {signingOut ? 'Signing out…' : 'Sign out'}
+          </Button>
+        ) : null}
         <Text color="color-10" fontSize={11} style={{ textAlign: 'center' }}>
           {`${appName} v${appVersion}`}
         </Text>

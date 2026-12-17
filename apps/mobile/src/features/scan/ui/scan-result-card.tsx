@@ -9,6 +9,7 @@ import {
   shortAddress,
 } from '@/features/scan/data-access/scan-client'
 import { SafetyMarginCard } from '@/features/scan/ui/safety-margin-card'
+import { SealedStamp } from '@/features/scan/ui/sealed-stamp'
 import { ThresholdsCard } from '@/features/scan/ui/thresholds-card'
 import { VERDICT_STYLE } from '@/features/scan/ui/verdict-style'
 import type { ScanResult } from '@/lib/api-types'
@@ -21,6 +22,7 @@ export function ScanResultCard({
   sealError,
   sealedUrl,
   sealing,
+  signature,
 }: {
   onOpenDossier(): void
   onSeal(): void
@@ -29,6 +31,7 @@ export function ScanResultCard({
   sealError: string | null
   sealedUrl: string | null
   sealing: boolean
+  signature: string | null
 }) {
   const evidence = result.evidence
   const style = VERDICT_STYLE[result.verdict]
@@ -179,10 +182,8 @@ export function ScanResultCard({
           </Button>
         </XStack>
 
-        {sealedUrl ? (
-          <Text color="green-900" fontSize={11}>
-            Sealed on Solana. Open the transaction from Activity.
-          </Text>
+        {sealedUrl && signature ? (
+          <SealedStamp explorerUrl={sealedUrl} signature={signature} />
         ) : (
           <Button disabled={sealing} onPress={onSeal} theme="active">
             {sealing ? 'Sealing…' : 'Seal check on Solana'}

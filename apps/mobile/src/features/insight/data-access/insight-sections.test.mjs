@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { friendlySectionError, tabsFor, when } from './insight-sections.ts'
+import { INSIGHT_TABS, friendlySectionError, tabsFor, when } from './insight-sections.ts'
 
 const EMPTY = {
   address: 'mint',
@@ -21,12 +21,12 @@ const EMPTY = {
   fetched_at: 1,
 }
 
-test('a missing section hides its tab', () => {
-  expect(tabsFor(EMPTY)).toEqual(['overview'])
+test('all five tabs show even when sections are empty', () => {
+  expect(tabsFor(EMPTY)).toEqual(['overview', 'safety', 'market', 'pools', 'activity'])
 })
 
-test('a section error keeps its tab so the error is visible', () => {
-  expect(tabsFor({ ...EMPTY, errors: { market: 'CoinGecko returned HTTP 429' } })).toEqual(['overview', 'market'])
+test('a section error still shows every tab', () => {
+  expect(tabsFor({ ...EMPTY, errors: { market: 'CoinGecko returned HTTP 429' } })).toEqual([...INSIGHT_TABS])
 })
 
 test('populated sections appear in web order', () => {

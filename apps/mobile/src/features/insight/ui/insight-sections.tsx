@@ -360,7 +360,7 @@ export function PoolsSection({ insight }: { insight: TokenInsight }) {
           </Card>
         ))
       )}
-      <InsightSectionError message={insight.errors.pools} />
+      {insight.pools.length > 0 ? null : <InsightSectionError message={insight.errors.pools} />}
       <InsightReceiptLine receipt={insight.receipts.pools} />
     </YStack>
   )

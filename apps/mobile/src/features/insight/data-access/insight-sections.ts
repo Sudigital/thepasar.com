@@ -33,28 +33,9 @@ export function friendlySectionError(message: string): string {
   return `CoinGecko data is temporarily unavailable (HTTP ${status}).`
 }
 
-function tabAvailable(insight: TokenInsight, tab: InsightTab): boolean {
-  switch (tab) {
-    case 'overview':
-      return true
-    case 'safety':
-      return Boolean(insight.safety) || 'safety' in insight.errors
-    case 'market':
-      return Boolean(insight.market ?? insight.market_context) || 'market' in insight.errors
-    case 'pools':
-      return insight.pools.length > 0 || 'pools' in insight.errors
-    case 'activity':
-      return (
-        insight.traders.length > 0 ||
-        insight.trades.length > 0 ||
-        'traders' in insight.errors ||
-        'trades' in insight.errors
-      )
-  }
-}
-
-export function tabsFor(insight: TokenInsight): InsightTab[] {
-  return INSIGHT_TABS.filter((tab) => tabAvailable(insight, tab))
+/** Every section has a tab; an empty or failed section shows its own message inside the tab. */
+export function tabsFor(_insight: TokenInsight): InsightTab[] {
+  return [...INSIGHT_TABS]
 }
 
 export function insightTitle(insight: TokenInsight): string {
